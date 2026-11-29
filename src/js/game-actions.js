@@ -1250,7 +1250,10 @@
         // fine turno di chi ha giocato.
         if (player) applyWarehouseCap(player);
 
-        const idx = ordine.indexOf(R().turnoDi());
+        let idx = ordine.indexOf(R().turnoDi());
+        // Chi chiude il turno è stato appena eliminato (e tolto dal giro): si
+        // riparte da dove stava, così tocca al regno che lo seguiva.
+        if (idx < 0 && player && player.eliminato && player.eliminato.posto >= 0) idx = player.eliminato.posto - 1;
         const primo = R().primoDelGiro();
         const nextIdx = (idx + 1) % ordine.length;
 
@@ -4790,6 +4793,58 @@
     // sparisce con lui, se regge perde i suoi caduti per primi.
     // `mercIn` può essere anche il GRUPPO dei superstiti { n, merc, cav }: così
     // entrano nella provincia presa anche i cavalieri sopravvissuti.
+    // Tutto il tesoro del vinto (monete + scorte) passa al vincitore.
+    // Restituisce { monete, scorte } con quanto è passato, o null se non c'era nulla.
+    function seizeTreasury(winner, loser) {
+        const monete = Math.max(0, Math.floor(loser.monete || 0));
+        const scorte = {};
+        let qualcosa = monete > 0;
+        if (!winner.scorte) winner.scorte = GR().emptyScorte();
+        Object.keys(loser.scorte || {}).forEach(k => {
+            const n = Math.max(0, Math.floor(loser.scorte[k] || 0));
+            if (!n) return;
+            scorte[k] = n;
+            winner.scorte[k] = (winner.scorte[k] || 0) + n;
+            qualcosa = true;
+        });
+        if (!qualcosa) return null;
+        winner.monete = (winner.monete || 0) + monete;
+        loser.monete = 0;
+        loser.scorte = GR().emptyScorte();
+        return { monete, scorte };
+    }
+    function treasuryText(t) {
+        if (!t) return '';
+        const parti = [];
+        if (t.monete) parti.push(t.monete + ' monete');
+        Object.keys(t.scorte || {}).forEach(k => parti.push(t.scorte[k] + ' ' + k));
+        return parti.join(', ');
+    }
+    // Testo comune dei rapporti di conquista: tesoro della Capitale ed eliminazione.
+    function conquestExtrasText(res) {
+        let s = '';
+        if (res.tesoro) s += ' Il tesoro della Capitale è tuo: ' + treasuryText(res.tesoro) + '.';
+        if (res.eliminato) s += ' ' + res.eliminato + ' non ha più province ed esce dal gioco.';
+        return s;
+    }
+
+    // Toglie un regno senza più province dal giro dei turni. Il record resta
+    // (prestigio, registro, storia), segnato con `eliminato`. Se tocca a lui
+    // proprio adesso, endTurn usa `eliminato.posto` per passare al seguente.
+    function eliminateKingdom(loser, winner) {
+        if (loser.eliminato) return;
+        const ord = R().ordine();
+        const i = ord.indexOf(loser.id);
+        loser.eliminato = { turno: R().turn(), da: winner ? winner.name : null, posto: i };
+        loser.conquista = null; loser.capitalePresa = null;
+        if (i < 0) return;
+        ord.splice(i, 1);
+        let primo = R().primoDelGiro();
+        if (i < primo) primo--;
+        if (primo >= ord.length) primo = 0;
+        R().setTurnState(R().turnoDi(), ord, primo);
+    }
+
     function applyBattleOutcome(winner, to, res, defTroops, mercIn) {
         const fedeVincitore = imposedFaithOf(winner);
         const inGroup = (mercIn && typeof mercIn === 'object') ? mercIn : { merc: mercIn || 0, cav: 0 };
@@ -4811,18 +4866,34 @@
             // srotola la pergamena (player-board.showPendingConquisteSubite).
             // Si scrive qui, nell'unica porta della conquista, quindi vale per
             // terra, sbarco, spedizione ed editto. I bot non leggono: niente coda.
+            let avviso = null;
             if (defender && !defender.bot) {
                 if (!Array.isArray(defender.conquisteSubite)) defender.conquisteSubite = [];
-                defender.conquisteSubite.push({
+                avviso = {
                     letto: false, turno: R().turn(), da: winner.name,
                     prov: to.id, nome: R().provinceLabel(to),
                     capitale: hadEnemyCapital, difensori: defTroops
-                });
+                };
+                defender.conquisteSubite.push(avviso);
                 while (defender.conquisteSubite.length > 20) defender.conquisteSubite.shift();
+            }
+            // IL TESORO DELLA CAPITALE (regola dell'utente): chi prende la
+            // Capitale nemica incassa TUTTO il tesoro del vinto — monete e scorte.
+            // Il tetto del magazzino si applica a fine turno, come sempre.
+            if (hadEnemyCapital && defender) {
+                const tesoro = seizeTreasury(winner, defender);
+                if (tesoro) { res.tesoro = tesoro; if (avviso) avviso.tesoro = tesoro; }
             }
             clearGrudge(winner, to.id);
             if (defender && defender.temporanei) delete defender.temporanei[to.id];
             E().setOwner(to, winner.name);
+            // ELIMINAZIONE (§10, regola dell'utente): un regno resta in gioco
+            // finché ha province. Persa l'ultima, esce dal giro dei turni.
+            if (defender && !R().ownedPaths(defender.name).length) {
+                eliminateKingdom(defender, winner);
+                res.eliminato = defender.name;
+                if (avviso) avviso.eliminato = true;
+            }
             pruneDeadRoutes();   // un Mercato di capolinea caduto scioglie la sua rotta
             E().addPiece(to, 'soldato', res.attackerSurvivors);
             // La ventura della provincia adesso è solo quella arrivata: quella del
@@ -5088,7 +5159,7 @@
             msg = (viaMare ? 'Sbarco riuscito a ' : 'Conquistata ') + R().provinceLabel(to) + ': ' +
                 res.attackerSurvivors + (res.attackerSurvivors === 1 ? ' superstite' : ' superstiti') +
                 ' (' + res.losses + ' caduti). Le costruzioni restano, ora sono tue.' +
-                (res.bottino ? ' Il bottino frutta ' + res.bottino + ' monete.' : '') +
+                (res.bottino ? ' Il bottino frutta ' + res.bottino + ' monete.' : '') + conquestExtrasText(res) +
                 (viaMare ? (scafo.num > 1
                     ? ' Le ' + scafo.num + ' navi sono ora ancorate lì: la prossima portata si misura da quella costa.'
                     : ' La nave è ora ancorata lì: la prossima portata si misura da quella costa.') : '') +
@@ -5366,7 +5437,7 @@
             msg = 'Spedizione approdata a ' + toLabel + ': ' + res.attackerSurvivors +
                 (res.attackerSurvivors === 1 ? ' superstite conquista' : ' superstiti conquistano') +
                 ' la costa (' + res.losses + ' caduti). Le costruzioni restano, ora sono tue.' +
-                (res.bottino ? ' Il bottino frutta ' + res.bottino + ' monete.' : '') +
+                (res.bottino ? ' Il bottino frutta ' + res.bottino + ' monete.' : '') + conquestExtrasText(res) +
                 (conversione ? ' La provincia si converte alla tua fede: ' + conversione.label + '.' : '');
         } else {
             applyBattleOutcome(player, to, res, defTroops, 0);
@@ -6569,7 +6640,7 @@
                 msg = res.attackerWins
                     ? 'Sbarco riuscito a ' + R().provinceLabel(to) + ': ' + res.attackerSurvivors +
                       (res.attackerSurvivors === 1 ? ' superstite' : ' superstiti') +
-                      ' (' + res.losses + ' caduti). La provincia è di ' + target.name + '.' +
+                      ' (' + res.losses + ' caduti). La provincia è di ' + target.name + '.' + conquestExtrasText(res).replace('è tuo', 'va a ' + target.name) +
                       (conversione ? ' La provincia si converte alla fede di ' + target.name + ': ' + conversione.label + '.' : '')
                     : R().provinceLabel(to) + ' ha retto: ' +
                       (mossi === 1 ? 'l\'unico uomo sbarcato è perduto' : 'i ' + mossi + ' uomini sbarcati sono perduti') +
@@ -6874,6 +6945,8 @@
             if (v.Peff === v.P) delete v.Peff;
         }
         if (r.bottino) v.bottino = r.bottino;
+        if (b.tesoro) v.tesoro = b.tesoro;
+        if (b.eliminato) v.eliminato = b.eliminato;
         return v;
     }
     const TURN_LOG = {

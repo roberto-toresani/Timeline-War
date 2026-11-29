@@ -5620,6 +5620,16 @@ document.addEventListener('DOMContentLoaded', () => {
     // COME HA RESO LA VENTURA (§5.3). È la sola parte dell'esito che il giocatore
     // non può dedurre da quel che vede: il tiro di tenuta è già stato fatto, e
     // spiega perché una battaglia data per vinta è andata storta (o viceversa).
+    // Tesoro della Capitale presa (game-actions.seizeTreasury): "300 monete, 4 legno".
+    function tesoroTxt(t) {
+        const parti = [];
+        if (t.monete) parti.push(t.monete + ' monete');
+        Object.keys(t.scorte || {}).forEach(k => parti.push(t.scorte[k] + ' ' + k));
+        return esc(parti.join(', ') || 'nulla');
+    }
+    function esc(s) {
+        return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    }
     function mercLine(L) {
         const b = L.battle;
         if (!b || (!b.mercA && !b.mercD)) return '';
@@ -5713,6 +5723,8 @@ document.addEventListener('DOMContentLoaded', () => {
             ${mercLine(L)}
             ${cavLine(L)}
             ${L.bottino ? '<div class="bb-loot">🪙 Bottino di conquista: +' + L.bottino + ' monete</div>' : ''}
+            ${L.battle && L.battle.tesoro ? '<div class="bb-loot">👑 Tesoro della Capitale: +' + tesoroTxt(L.battle.tesoro) + '</div>' : ''}
+            ${L.battle && L.battle.eliminato ? '<div class="bb-loot">☠ ' + esc(L.battle.eliminato) + ' non ha più province: esce dal gioco</div>' : ''}
             ${L.conversione ? '<div class="bb-faith">☩ La provincia si converte: ora è ' +
                 L.conversione.label + '</div>' : ''}`;
 
@@ -6002,15 +6014,19 @@ document.addEventListener('DOMContentLoaded', () => {
         const anno = (typeof Chronicle !== 'undefined' && Chronicle.yearOfTurn)
             ? Chronicle.yearOfTurn(primo.turno || R.turn()) : (primo.turno || R.turn());
         const riga = a => (a.capitale ? 'LA CAPITALE ' : '') + a.nome + ' è caduta in mano a ' + a.da +
-            (a.difensori ? ' (' + a.difensori + (a.difensori === 1 ? ' difensore travolto' : ' difensori travolti') + ')' : '') + '.';
+            (a.difensori ? ' (' + a.difensori + (a.difensori === 1 ? ' difensore travolto' : ' difensori travolti') + ')' : '') + '.' +
+            (a.tesoro ? ' Il tesoro del regno passa a ' + a.da + '.' : '');
+        const fuori = attesa.some(a => a.eliminato);
         R.showFoundation({
             tipo: 'conquistaSubita',
             anno,
             regno: player.name,
             colore: player.color,
-            titolo: attesa.length > 1 ? 'Il regno perde ' + attesa.length + ' province' : 'Una provincia è perduta',
+            titolo: fuori ? 'Il regno è caduto'
+                : attesa.length > 1 ? 'Il regno perde ' + attesa.length + ' province' : 'Una provincia è perduta',
             testo: attesa.map(riga).join('\n\n'),
-            nota: 'Puoi riprendertela attaccando dalle province confinanti.'
+            nota: fuori ? 'Non ti resta nessuna provincia: sei fuori dal gioco.'
+                : 'Puoi riprendertela attaccando dalle province confinanti.'
         });
         return true;
     }

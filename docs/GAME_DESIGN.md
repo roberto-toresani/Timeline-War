@@ -906,7 +906,9 @@ degli avversari): misura il successo politico, economico e strategico del regno.
   il canale principale: guidano il **binario storico** di ogni regno (vedi cicli qui sotto).
 - **Conquista di una Capitale nemica: +1 Prestigio**, a prescindere dagli obiettivi. Vale sia
   che venga *adottata* (prima Capitale del vincitore) sia che venga *declassata* a Città (chi
-  ne aveva già una).
+  ne aveva già una). In più il conquistatore incassa **tutto il tesoro** del vinto: monete e
+  scorte (2026-11-29).
+- **Eliminazione:** il regno rimasto senza province esce dal gioco (tolto dal giro dei turni).
 - **Rottura di un'ALLEANZA: −1 Prestigio.** Solo alleanza (piena o a tempo); i patti leggeri
   — non belligeranza, invio di rinforzi, condivisione della vista — si sciolgono **gratis**.
 

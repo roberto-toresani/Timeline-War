@@ -21,6 +21,10 @@
 - Costruzione: una per regno, in `costruisci`. `seatCapital(id)`.
 - Spostamento Capitale: costa 500 monete + un'azione costruzione.
 - Conquista Capitale nemica: il regno perde metà truppe su tutte le province.
+- Conquista Capitale nemica: +1 prestigio e **tutto il tesoro** del vinto (monete + scorte) al
+  conquistatore (`seizeTreasury` in `applyBattleOutcome`). Il tetto del magazzino scatta a fine turno.
+- Senza più province il regno è **eliminato**: esce dal giro dei turni (`eliminateKingdom`,
+  campo `player.eliminato`). Perdere la Capitale da sola non elimina.
 - Senza Capitale: `province÷3` reclute libere (non il normale calcolo).
 
 ## Spostamento finale (`moveArmed`)
