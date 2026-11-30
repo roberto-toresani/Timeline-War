@@ -2793,6 +2793,13 @@
     // storica).
     function relationFactor(player, s, doc, t, cache) {
         if (!t.owner || t.owner === 'Neutrale') return 1;     // le terre di nessuno non hanno diplomazia
+        // GUERRA DICHIARATA: il nemico di guerra è il bersaglio preferito; chi si
+        // è appena arreso a noi non si tocca (costerebbe prestigio).
+        const nemico = R().players().find(p => p.name === t.owner);
+        if (nemico) {
+            if (surrenderedTo(player, nemico)) return 0.05;
+            if (atWarWith(player, nemico)) return WAR_TARGET_BONUS;
+        }
         // LA DEROGA STORICA: il binario passa sopra il rapporto.
         if (doc && (DOC().isEnemy(doc, t.owner) || DOC().isMeta(doc, t.id) || guardedArea(player, doc, t))) return 1;
         const other = R().players().find(p => p.name === t.owner);
@@ -2804,6 +2811,129 @@
             return Math.max(0.25, 1 - cura * (rel / 100));
         }
         return 1 + REL_SPITE * (-rel / 100);
+    }
+
+    // ============================================================
+    // GUERRA DICHIARATA (docs/regole/DIPLOMAZIA_FEDE.md § Guerra, js/wars.js)
+    //
+    // Il bot la usa col suo carattere, contando solo le forze in campo (soldati
+    // dei regni schierati, ritirati esclusi):
+    //   DICHIARA   solo il Guerrafondaio (e chi ha un nemico di dottrina): a un
+    //              vicino senza patti, molto più debole. Una guerra da capo alla volta.
+    //   SI SCHIERA dal lato che vince largo, con un capo con cui può trattare;
+    //              mai contro un amico o un regno con cui ha un patto (il
+    //              Guerrafondaio sì, se il nemico è una preda).
+    //   PACE       da capo, nei primi 3 turni: la propone/accetta se non vince.
+    //   RESA       da capo, quando è schiacciato: meglio pagare ora che dopo.
+    //   RITIRO     da alleato, quando il proprio lato sta perdendo.
+    // Un'azione di guerra per turno, come gli araldi.
+    // ============================================================
+    const W = () => root.Wars;
+    const WAR_TARGET_BONUS = 1.35;   // quanto più volentieri si colpisce il nemico di guerra
+    const WAR_DECLARE_RATIO = 1.8;   // quanto più forte del bersaglio per dichiarare
+    const WAR_JOIN_RATIO = 1.25;     // margine del lato scelto (con me dentro) sull'altro
+    const WAR_MAX_JOINED = 2;        // guerre aperte al massimo, da capo o da alleato
+    const WAR_SURRENDER = { espansione: 0.5, costruttore: 0.6, opportunista: 0.65, predone: 0.35 };
+
+    function warsOn() { return !!(W() && GA() && GA().openWars); }
+    function atWarWith(player, other) {
+        if (!warsOn()) return false;
+        return GA().openWars().some(w => {
+            const a = W().sideOf(w, player.id), b = W().sideOf(w, other.id);
+            if (!a || !b || a === b) return false;
+            return W().memberOf(w, player.id).ritiro == null && W().memberOf(w, other.id).ritiro == null;
+        });
+    }
+    function surrenderedTo(player, other) {
+        if (!warsOn() || !GA().allWars) return false;
+        const t = R().turn();
+        return GA().allWars().some(w => w.fine && !w.fine.bianca && w.fine.vince && t <= w.fine.turno + 1 &&
+            W().sideOf(w, player.id) === w.fine.vince && W().sideOf(w, other.id) === W().other(w.fine.vince));
+    }
+    function sideStrength(w, lato, extra) {
+        let n = W().members(w, lato).filter(m => m.ritiro == null).reduce((tot, m) => {
+            const p = R().players().find(x => String(x.id) === String(m.id));
+            return tot + (p ? kingdomStrength(p) : 0);
+        }, 0);
+        if (extra) n += kingdomStrength(extra);
+        return n;
+    }
+    function hasPactWith(player, other) {
+        return !!(D() && (D().pactsWith(player, other.id).length || D().pactsWith(other, player.id).length));
+    }
+    function playerById(id) { return R().players().find(p => String(p.id) === String(id)) || null; }
+
+    function warPlan(player, s) {
+        if (!warsOn()) return null;
+        const key = strategyOf(player);
+        const t = R().turn();
+        const mie = GA().warsOf(player);
+
+        // 1. Da capo: pace bianca, poi resa.
+        for (const w of mie) {
+            const me = W().memberOf(w, player.id);
+            if (!me.capo) continue;
+            const mio = sideStrength(w, me.lato), suo = sideStrength(w, W().other(me.lato));
+            const altroCapo = W().leaderOf(w, W().other(me.lato));
+            if (W().whitePeaceOpen(w, t)) {
+                const proposta = w.paceDa != null && String(w.paceDa) === String(altroCapo);
+                const soglia = key === 'predone' ? 0.8 : 1.1;      // il Guerrafondaio la vuole solo se sta male
+                if (mio < suo * soglia && (proposta || w.paceDa == null)) return { kind: 'pace', warId: w.id };
+            }
+            const limite = WAR_SURRENDER[key] != null ? WAR_SURRENDER[key] : 0.5;
+            if (W().warTurns(w, t) >= 2 && mio < suo * limite) return { kind: 'resa', warId: w.id };
+        }
+        // 2. Da alleato: ritiro se il proprio lato è sotto.
+        for (const w of mie) {
+            const me = W().memberOf(w, player.id);
+            if (me.capo || me.ritiro != null) continue;
+            if (sideStrength(w, me.lato) < sideStrength(w, W().other(me.lato)) * 0.7) return { kind: 'ritiro', warId: w.id };
+        }
+        if (mie.length >= WAR_MAX_JOINED) return null;
+
+        // 3. Schierarsi: il lato che vince largo, con un capo con cui si tratta.
+        let best = null;
+        GA().warJoinable(player).forEach(w => {
+            ['A', 'B'].forEach(lato => {
+                const capo = playerById(W().leaderOf(w, lato));
+                const nemico = playerById(W().leaderOf(w, W().other(lato)));
+                if (!capo || !nemico) return;
+                if (isDoctrineFriend(player, nemico)) return;
+                const preda = isJuicyPrey(player, s, nemico);
+                if (hasPactWith(player, nemico) && !(preda && (s.tradimento || 0) >= 0.9)) return;
+                const amico = isDoctrineFriend(player, capo) || hasPactWith(player, capo);
+                const nemicoDoc = !!(DOC() && DOC().isEnemy(doctrineOf(player), nemico.name));
+                const rancore = holdsGrudge(player, nemico);
+                // Con un capo con cui non si tratta (fede, dottrina) ci si schiera
+                // solo per interesse: il nemico è una preda, un nemico storico o
+                // ci deve una provincia. Il nemico del mio nemico...
+                if (!amico && !canDealWith(player, capo) && !(preda || nemicoDoc || rancore)) return;
+                // Il Chiuso entra solo per un amico di dottrina; il Mercante per un alleato.
+                if (key === 'costruttore' && !isDoctrineFriend(player, capo)) return;
+                if (key === 'opportunista' && !amico) return;
+                const mio = sideStrength(w, lato, player), suo = sideStrength(w, W().other(lato));
+                if (mio < suo * WAR_JOIN_RATIO) return;
+                const score = mio / Math.max(1, suo) + (amico ? 0.5 : 0) + (preda ? 0.5 : 0) +
+                    (nemicoDoc ? 1 : 0) + (rancore ? 0.5 : 0);
+                if (!best || score > best.score) best = { kind: 'schierati', warId: w.id, lato, score };
+            });
+        });
+        if (best) return best;
+
+        // 4. Dichiarare: Guerrafondaio, o un nemico di dottrina a portata.
+        if (mie.some(w => W().memberOf(w, player.id).capo)) return null;
+        const doc = doctrineOf(player);
+        let preda = null;
+        GA().warTargets(player).forEach(p => {
+            if (!botBorders(player, p) || hasPactWith(player, p) || isDoctrineFriend(player, p)) return;
+            const nemicoDoc = !!(DOC() && doc && DOC().isEnemy(doc, p.name));
+            if (key !== 'predone' && !nemicoDoc) return;
+            const ratio = kingdomStrength(player) / Math.max(1, kingdomStrength(p));
+            if (ratio < WAR_DECLARE_RATIO) return;
+            const score = ratio + (nemicoDoc ? 2 : 0) + (holdsGrudge(player, p) ? 1 : 0);
+            if (!preda || score > preda.score) preda = { kind: 'dichiara', toId: p.id, score };
+        });
+        return preda;
     }
 
     // ============================================================
@@ -3076,6 +3206,16 @@
             }
             const patto = diploProposals(player, s);
             if (patto) yield GA().proposePact(player, patto.toId, patto.tipo);
+            // GUERRA DICHIARATA: una mossa per turno (pace, resa, ritiro,
+            // schierarsi o dichiarare), col carattere del regno.
+            const guerra = warPlan(player, s);
+            if (guerra) {
+                if (guerra.kind === 'pace') yield GA().whitePeace(player, guerra.warId);
+                else if (guerra.kind === 'resa') yield GA().surrenderWar(player, guerra.warId);
+                else if (guerra.kind === 'ritiro') yield GA().leaveWar(player, guerra.warId);
+                else if (guerra.kind === 'schierati') yield GA().joinWar(player, guerra.warId, guerra.lato);
+                else if (guerra.kind === 'dichiara') yield GA().declareWar(player, guerra.toId);
+            }
             // E, se un confine cede, si chiede aiuto all'alleato che ci arriva
             // (§Diplomazia): un araldo per turno, come i patti.
             const sos = helpAskPlan(player);
@@ -3391,6 +3531,7 @@
         // La famiglia di fede di un regno (Capitale → dottrina → maggioranza delle
         // province): la stessa che pesa sui patti, riusata dalla chat del Papa.
         faithFamilyOf,
+        warPlan,
         isRunning: () => active,
         speed(ms) { if (ms > 0) velocita = ms; return velocita; },
         onEvent: null

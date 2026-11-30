@@ -88,8 +88,14 @@ A guerra finita:
 - Plancia: foglio 🕊 → **⚔ Guerre in corso**: stemmi, mini mappa coi colori dei due capi (ogni schieramento: 75% colore del capo + 25% media degli alleati; tratteggio sui difensori se i due colori si somigliano). Chat di gruppo per schieramento: 💬 Consiglio di guerra (messaggi con `gruppo`), quote e bottino, azioni.
 - Avvisi in `pattiAvvisi` (tipi `guerra*`).
 
-### Da decidere
-- I bot: come decidono se schierarsi (`bot.js`). Oggi non si schierano, non si arrendono e non dichiarano guerra.
+### Bot (`bot.js`, `warPlan`)
+Una mossa di guerra per turno, in fase costruisci, dopo gli araldi. Le forze sono i soldati dei regni schierati (ritirati esclusi).
+- **Pace bianca** (da capo, primi 3 turni): la propone o la accetta se il suo lato ha meno di 1,1× le forze nemiche (Guerrafondaio: 0,8×).
+- **Resa** (da capo, dal 2° turno): se il suo lato scende sotto una quota delle forze nemiche — Equilibrato 0,5, Chiuso 0,6, Mercante 0,65, Guerrafondaio 0,35.
+- **Ritiro** (da alleato): se il suo lato ha meno di 0,7× le forze nemiche.
+- **Schierarsi**: dal lato che, con lui dentro, ha almeno 1,25× le forze dell'altro; mai contro un amico di dottrina o un regno con cui ha un patto (il Guerrafondaio sì, se è una preda). Con un capo con cui non si tratta (fede, dottrina) solo per interesse: preda, nemico di dottrina o rancore. Il Chiuso entra solo per un amico di dottrina, il Mercante solo per un regno con cui ha un patto. Al massimo 2 guerre aperte.
+- **Dichiarare**: solo il Guerrafondaio, o chi ha un nemico di dottrina; a un vicino senza patti, almeno 1,8× più debole; una guerra da capo alla volta.
+- **In attacco**: il nemico di guerra vale ×1,35 nel punteggio dei bersagli; chi si è appena arreso a lui quasi non si tocca (eviterebbe il −2 prestigio).
 
 ## Standing (`Diplomacy.standing`)
 - Numero −100 / +100 per coppia di regni.
