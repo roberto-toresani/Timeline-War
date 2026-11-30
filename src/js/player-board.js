@@ -2198,15 +2198,26 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function renderTreasury(player, units, snapshot, connectedSet, pop) {
         const inc = KingdomStats.income(units, player.tassazione || 'normale');
+        // Rotte commerciali (§7): +ROUTE_BONUS monete a rotta e le merci
+        // concordate, a ogni giro — vanno nelle stesse righe delle tasse.
+        const rot = KingdomStats.routeIncome(player, GR().ROUTE_BONUS || 0);
+        const totMonete = inc.total + rot.monete;
         setText('bp-coins', (player.monete || 0).toLocaleString('it-IT'));
         const note = $('bp-income');
-        note.textContent = inc.cities ? signed(inc.total) + ' per turno' : 'nessuna città, nessuna entrata';
-        note.className = inc.cities ? 'good' : '';
-        note.title = inc.cities ? inc.cities + ' città × ' + inc.rate + ' (§7)' : 'Le entrate vengono dalle città (§7).';
+        const hasIncome = inc.cities || rot.rotte;
+        note.textContent = hasIncome ? signed(totMonete) + ' per turno' : 'nessuna città, nessuna entrata';
+        note.className = hasIncome ? 'good' : '';
+        const voci = [];
+        if (inc.cities) voci.push(inc.cities + ' città × ' + inc.rate + ' = ' + signed(inc.total));
+        if (rot.rotte) voci.push(rot.rotte + (rot.rotte === 1 ? ' rotta commerciale' : ' rotte commerciali') + ' × ' +
+            (GR().ROUTE_BONUS || 0) + ' = ' + signed(rot.monete) + ' (se la carovana arriva)');
+        note.title = voci.length ? voci.join('\n') + ' (§7)' : 'Le entrate vengono dalle città e dalle rotte commerciali (§7).';
 
         // La resa conta solo le province COLLEGATE (§4): senza Capitale è zero.
         const collegate = snapshot.filter(p => connectedSet.has(p.id));
-        const yields = KingdomStats.resourceYield(collegate, RES_KEYS);
+        const yields = Object.assign({}, KingdomStats.resourceYield(collegate, RES_KEYS));
+        // Le merci delle rotte: arrivano (+) o partono (−) a ogni giro.
+        Object.keys(rot.risorse).forEach(k => { yields[k] = (yields[k] || 0) + rot.risorse[k]; });
 
         // MAGAZZINO: il tetto per tipo accanto a ogni scorta; chi sfora si
         // colora — a fine turno l'eccedenza si vende da sola.
@@ -2218,10 +2229,10 @@ document.addEventListener('DOMContentLoaded', () => {
             const capTxt = cap != null ? ' (tetto ' + cap + (over ? ': a fine turno si vende l\'eccedenza' : '') + ')' : '';
             return `
             <div class="bps-r${over ? ' over' : ''}" style="${over ? '' : 'border-bottom-color:' + RESOURCES[k].colore}"
-                 title="${RESOURCES[k].nome}: ${have} in scorta${capTxt}, ${gain ? '+' + gain : 'nessuna'} per turno">
+                 title="${RESOURCES[k].nome}: ${have} in scorta${capTxt}, ${gain ? signed(gain) : 'nessuna'} per turno${rot.risorse[k] ? ' (rotte ' + signed(rot.risorse[k]) + ')' : ''}">
                 <svg viewBox="0 0 100 100" aria-hidden="true"><use href="#res-${k}"></use></svg>
                 <span class="bps-r-n">${have}${cap != null ? '<span class="bps-cap">/' + cap + '</span>' : ''}</span>
-                <span class="bps-r-g${gain ? '' : ' zero'}">${gain ? '+' + gain : '—'}</span>
+                <span class="bps-r-g${gain ? (gain < 0 ? ' neg' : '') : ' zero'}">${gain ? signed(gain) : '—'}</span>
             </div>`;
         }).join('');
         renderStoreNote(player, cap);

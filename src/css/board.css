@@ -1117,6 +1117,7 @@ body.spectating #map-wrapper { box-shadow: inset 0 0 0 2px var(--gold-edge); }
 
 .bps-r-g { display: block; font-size: .72rem; color: var(--ok-soft); }
 .bps-r-g.zero { color: var(--parchment-muted); }
+.bps-r-g.neg { color: var(--danger-text); }
 
 /* ---------- riga di spiegazione ----------
    Il nome della fase è già scritto grande sulla linguetta accesa: qui sotto

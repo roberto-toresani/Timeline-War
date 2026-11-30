@@ -76,6 +76,19 @@
         return { total: payingCities * rate, cities: payingCities, rate };
     }
 
+    // Entrate attese dalle rotte commerciali (§7): a ogni giro ogni rotta porta
+    // +bonus monete a testa e sposta le merci concordate (`da` = chi le manda).
+    // Ritorna { rotte, monete, risorse: {tipo: saldo netto} }.
+    function routeIncome(player, bonus) {
+        const rotte = Array.isArray(player && player.rotteCommerciali) ? player.rotteCommerciali : [];
+        const risorse = {};
+        rotte.forEach(r => (r.risorse || []).forEach(x => {
+            const segno = String(x.da) === String(player.id) ? -1 : 1;
+            risorse[x.tipo] = (risorse[x.tipo] || 0) + segno * (x.n || 0);
+        }));
+        return { rotte: rotte.length, monete: rotte.length * (bonus || 0), risorse };
+    }
+
     // Reclute a inizio turno (§5.1). La Fortezza dà +1 lì e +1 in ogni tua
     // provincia confinante (fortressYield).
     // La CAPITALE conta come Città anche qui: §6 dice che "conta come una Città a
@@ -196,7 +209,7 @@
 
     const api = {
         TAX_INCOME, POP_EFFECT,
-        roundRule, popEffect, countUnits, income, fortressYield, reinforcements, reinforcementPlan,
+        roundRule, popEffect, countUnits, income, routeIncome, fortressYield, reinforcements, reinforcementPlan,
         resourceYield, resourceVariety
     };
 
