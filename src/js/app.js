@@ -432,6 +432,10 @@ document.addEventListener('DOMContentLoaded', () => {
         // restano sue (colore e proprietà), non entrano in data-pieces della provincia
         // ospite: struttura parallela come spie/spedizioni, serializzata col record.
         if (!Array.isArray(p.corpiSpedizione)) p.corpiSpedizione = [];
+        // GUERRE DICHIARATE (§Guerra, js/wars.js): stanno sul record
+        // dell'aggressore; i debiti di guerra su quello del debitore.
+        if (!Array.isArray(p.guerre)) p.guerre = [];
+        if (!Array.isArray(p.debitiGuerra)) p.debitiGuerra = [];
         // FRONTI MOSTRATI (§Diplomazia): [{a: idAlleato, nemico: nomeNemico}] — i
         // fronti che QUESTO regno ha aperto a un alleato: "mostro a `a` il mio
         // confine col nemico `nemico`". È il prerequisito perché l'alleato possa

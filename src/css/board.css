@@ -4152,3 +4152,105 @@ body.mobile-lite #ui-foundation .uf-sheet { max-height: 72dvh; overflow-y: auto;
     cursor: pointer;
 }
 .chat-older:disabled { opacity: .6; cursor: default; }
+.bk-row.me { color: var(--parchment-dim); font-weight: 600; }
+.bu-item.unread .bu-item-text { color: var(--parchment-dim); }
+    color: var(--parchment-dim);
+.chat-meta .chat-who { font-weight: 600; color: var(--parchment-dim); }
+    color: var(--parchment-dim);
+    color: var(--parchment-dim);
+.bo-leva-txt { color: var(--parchment-dim); font-size: .84rem; line-height: 1.35; }
+.bo-title { font-weight: 600; font-size: .95rem; color: var(--parchment-dim); }
+.bh-item.done { color: var(--parchment-dim); }
+
+/* ============================================================
+   ⚔ GUERRE IN CORSO (foglio Diplomazia, player-board.js diploWarCard)
+   ============================================================ */
+.bp-war {
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+    padding: 9px 10px 10px;
+    margin-top: 8px;
+}
+.bp-war-title {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    font-size: 1.02rem;
+    color: var(--parchment-dim);
+    text-align: center;
+}
+.bp-war-flag { display: inline-flex; align-items: center; flex: none; }
+.bp-war-vs { font-weight: 600; }
+.bp-war-sub {
+    text-align: center;
+    color: var(--parchment-muted);
+    font-size: .8rem;
+    margin: 2px 0 8px;
+}
+.bp-war-map {
+    border: 1px solid var(--rule-strong);
+    border-radius: 5px;
+    overflow: hidden;
+    line-height: 0;
+    background: #b9ccd1;
+}
+.bp-war-map svg { width: 100%; height: auto; max-height: 190px; display: block; }
+.bp-war-sides {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 8px;
+}
+.bp-war-side {
+    border-top: 3px solid var(--war-col);
+    background: color-mix(in srgb, var(--war-col) 10%, transparent);
+    border-radius: 0 0 5px 5px;
+    padding: 5px 6px 6px;
+    min-width: 0;
+}
+.bp-war-side-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    color: var(--war-col);
+    font-weight: 700;
+    font-size: .78rem;
+    text-transform: uppercase;
+    letter-spacing: .05em;
+    filter: brightness(1.5);
+}
+.bp-war-side-tot { text-transform: none; letter-spacing: 0; }
+.bp-war-member {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 5px;
+    font-size: .88rem;
+    color: var(--parchment-dim);
+}
+.bp-war-member.me .bp-war-name { font-weight: 700; }
+.bp-war-member.gone { opacity: .5; }
+.bp-war-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bp-war-quota { color: var(--gold); font-variant-numeric: tabular-nums; }
+.bp-war-cost, .bp-war-stake, .bp-war-debt {
+    color: var(--parchment-muted);
+    font-size: .85rem;
+    line-height: 1.45;
+    margin-top: 8px;
+}
+.bp-war-cost b, .bp-war-debt b { color: var(--gold); }
+.bp-war-stake { color: var(--parchment-dim); }
+.bp-war-debt { color: #e08a7a; }
+.bp-war-acts { margin-top: 6px; }
+.bp-war-join { border-left: 4px solid var(--war-col) !important; }
+.bp-war-subsidy { margin-top: 6px; align-items: center; }
+.bp-war-num { width: 80px; flex: none; }
+.bp-war-declare { margin-top: 10px; }
+/* colori dei due capi troppo simili: il lato dei difensori è tratteggiato, come sulla mini mappa */
+.bp-war-side.hatched {
+    background-image: repeating-linear-gradient(45deg, rgba(255,255,255,.10) 0 4px, transparent 4px 10px);
+}
+/* il colore con cui il regno compare sulla mini mappa (alleati: mescolato col capo) */
+.bp-war-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; box-shadow: 0 0 0 1px rgba(0,0,0,.5); }
+.bp-war-chat { margin: 4px 0 2px; }

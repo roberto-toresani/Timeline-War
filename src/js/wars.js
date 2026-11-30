@@ -1,0 +1,167 @@
+// ============================================================
+// GUERRA DICHIARATA — conti puri (docs/regole/DIPLOMAZIA_FEDE.md § Guerra).
+//
+// Un regno dichiara guerra a un altro con cui è in contatto. Gli altri regni
+// in contatto con l'uno o l'altro possono schierarsi. Ogni partecipante matura
+// una QUOTA a ogni turno di guerra: 100 il capo di schieramento, 50 l'alleato
+// (da quando si è schierato). A guerra finita chi perde paga le sue quote, e il
+// totale (il BOTTINO) si spartisce fra i vincitori in proporzione alle loro.
+//
+// Fine: RESA di un capo (è l'unico modo di perdere), oppure PACE BIANCA nei
+// primi 3 turni, se tutti e due i capi la vogliono. L'alleato può RITIRARSI
+// gratis quando vuole: la sua quota si congela; se il suo lato perde la paga,
+// se vince non incassa. Chi non può pagare subito va a DEBITO: si preleva
+// d'obbligo, al massimo 200 monete a turno.
+//
+// Questo file è PURO: legge i record di guerra, non muta niente e non tocca il
+// DOM. Chi dichiara/si schiera/si arrende passa da game-actions.js.
+//
+// DOVE VIVE una guerra: sul record dell'AGGRESSORE, `player.guerre = [rec]`:
+//   { id, nome, dal, aggr, dif,
+//     membri: [{ id, lato: 'A'|'B', capo, dal, ritiro }],   // ritiro = turno o null
+//     paceDa: idCapo | null,                                 // pace bianca proposta
+//     fine: null | { turno, vince: 'A'|'B'|null, bianca, penalizzati: [] } }
+// Lato A = aggressore, lato B = aggredito.
+// ============================================================
+
+(function (root) {
+    'use strict';
+
+    const LEADER_QUOTA = 100;     // monete / turno, capo di schieramento
+    const ALLY_QUOTA = 50;        // monete / turno, alleato
+    const WHITE_PEACE_TURNS = 3;  // pace bianca solo nei primi N turni di guerra
+    const RESA_PRESTIGE = 2;      // attaccare lo sconfitto subito dopo la resa
+    const DEBT_MAX = 200;         // prelievo massimo di debito per turno
+    // NOME DELLO SCHIERAMENTO (regola dell'utente): "Alleanza polacco-svedese",
+    // "franco-spagnola", "unghero-germanica". Per ogni regno: la forma che fa
+    // da PRIMO pezzo del composto e l'aggettivo femminile che lo CHIUDE.
+    const ETNONIMI = {
+        'Califfato Abbaside':    ['arabo', 'araba'],
+        'Ducato di Polonia':     ['polacco', 'polacca'],
+        'Ducato di Ungheria':    ['unghero', 'ungherese'],
+        'Emirato dei Mori':      ['moro', 'moresca'],
+        'Impero Bizantino':      ['bizantino', 'bizantina'],
+        'Impero Giapponese':     ['nippo', 'giapponese'],
+        'Impero del Mali':       ['maliano', 'maliana'],
+        'Mongoli':               ['mongolo', 'mongola'],
+        'Regno di Bulgaria':     ['bulgaro', 'bulgara'],
+        'Regno di Castiglia':    ['ispano', 'spagnola'],
+        'Regno di Danimarca':    ['danese', 'danese'],
+        'Regno di Francia':      ['franco', 'francese'],
+        'Regno di Inghilterra':  ['anglo', 'inglese'],
+        'Regno di Norvegia':     ['norvegese', 'norvegese'],
+        'Regno di Portogallo':   ['luso', 'portoghese'],
+        'Regno di Svezia':       ['svedese', 'svedese'],
+        'Sacro Romano Impero':   ['germano', 'germanica'],
+        'Sultanato Selgiuchide': ['turco', 'turca'],
+        'Sultanato di Delhi':    ['indo', 'indiana'],
+        "Kievan Ru's":           ['russo', 'russa']
+    };
+    // Regno sconosciuto: l'ultima parola del nome, minuscola, per entrambi i pezzi.
+    function etnonimo(nome) {
+        if (ETNONIMI[nome]) return ETNONIMI[nome];
+        const w = String(nome || '').trim().split(/\s+/).pop().toLowerCase();
+        return [w, w];
+    }
+    const NAME_MAX = 3;   // oltre tre regni il nome diventa illeggibile: "+N"
+    // `nomi`: il capo per primo, poi gli alleati nell'ordine in cui sono entrati.
+    function allianceName(nomi) {
+        const lista = (nomi || []).filter(Boolean);
+        if (!lista.length) return '';
+        if (lista.length === 1) return lista[0];
+        const usati = lista.slice(0, NAME_MAX);
+        const pezzi = usati.map((n, i) => etnonimo(n)[i === usati.length - 1 ? 1 : 0]);
+        const extra = lista.length - usati.length;
+        return 'Alleanza ' + pezzi.join('-') + (extra > 0 ? ' (+' + extra + ')' : '');
+    }
+
+    const same = (a, b) => String(a) === String(b);
+    const other = lato => (lato === 'A' ? 'B' : 'A');
+
+    // Quanti turni di guerra ha contato un membro: dal turno in cui è entrato
+    // fino a `turn` (o al ritiro, o alla fine della guerra), estremi compresi.
+    function turnsOf(war, m, turn) {
+        let fino = turn;
+        if (m.ritiro != null) fino = Math.min(fino, m.ritiro);
+        if (war.fine) fino = Math.min(fino, war.fine.turno);
+        return Math.max(0, fino - m.dal + 1);
+    }
+    function rateOf(m) { return m.capo ? LEADER_QUOTA : ALLY_QUOTA; }
+    function quotaOf(war, m, turn) { return turnsOf(war, m, turn) * rateOf(m); }
+
+    // Turni di guerra trascorsi (il turno della dichiarazione è il primo).
+    function warTurns(war, turn) {
+        const fino = war.fine ? war.fine.turno : turn;
+        return Math.max(0, fino - war.dal + 1);
+    }
+    function sideOf(war, playerId) {
+        const m = (war.membri || []).find(x => same(x.id, playerId));
+        return m ? m.lato : null;
+    }
+    function memberOf(war, playerId) {
+        return (war.membri || []).find(x => same(x.id, playerId)) || null;
+    }
+    function leaderOf(war, lato) { return lato === 'A' ? war.aggr : war.dif; }
+    function members(war, lato) { return (war.membri || []).filter(m => m.lato === lato); }
+    function active(m) { return m.ritiro == null; }
+
+    // Quanto pesa ogni lato adesso: somma delle quote (anche congelate).
+    function sideTotal(war, lato, turn) {
+        return members(war, lato).reduce((s, m) => s + quotaOf(war, m, turn), 0);
+    }
+
+    // Pace bianca ancora possibile?
+    function whitePeaceOpen(war, turn) {
+        return !war.fine && warTurns(war, turn) <= WHITE_PEACE_TURNS;
+    }
+
+    // Conti della resa: chi paga quanto e a chi va.
+    //  payers    — tutto il lato perdente, ritirati compresi (quota congelata)
+    //  receivers — il lato vincente SENZA i ritirati, con il peso della quota
+    function settlement(war, vince, turn) {
+        const perde = other(vince);
+        const payers = members(war, perde)
+            .map(m => ({ id: m.id, dovuto: quotaOf(war, m, turn) }))
+            .filter(p => p.dovuto > 0);
+        const receivers = members(war, vince).filter(active)
+            .map(m => ({ id: m.id, peso: quotaOf(war, m, turn), capo: !!m.capo }))
+            .filter(r => r.peso > 0);
+        const bottino = payers.reduce((s, p) => s + p.dovuto, 0);
+        return { vince, perde, payers, receivers, bottino };
+    }
+
+    // Divide `amount` (intero) fra i ricevitori in proporzione al peso. Gli
+    // spiccioli dell'arrotondamento vanno al capo, così il totale torna sempre.
+    function split(amount, receivers) {
+        const out = receivers.map(r => ({ id: r.id, parte: 0 }));
+        const tot = receivers.reduce((s, r) => s + r.peso, 0);
+        if (!(amount > 0) || !(tot > 0)) return out;
+        let dato = 0;
+        receivers.forEach((r, i) => { out[i].parte = Math.floor(amount * r.peso / tot); dato += out[i].parte; });
+        const iCapo = Math.max(0, receivers.findIndex(r => r.capo));
+        out[iCapo].parte += amount - dato;
+        return out;
+    }
+
+    // Cosa rischia e cosa spera un membro, se la guerra finisse adesso.
+    function stakeOf(war, playerId, turn) {
+        const m = memberOf(war, playerId);
+        if (!m) return null;
+        const mia = quotaOf(war, m, turn);
+        // Se il mio lato vince: la mia parte del bottino del lato opposto.
+        let incasso = 0;
+        if (active(m)) {
+            const s = settlement(war, m.lato, turn);
+            const parti = split(s.bottino, s.receivers);
+            const p = parti.find(x => same(x.id, playerId));
+            incasso = p ? p.parte : 0;
+        }
+        return { quota: mia, incasso, paga: mia, ritirato: !active(m) };
+    }
+
+    root.Wars = {
+        LEADER_QUOTA, ALLY_QUOTA, WHITE_PEACE_TURNS, RESA_PRESTIGE, DEBT_MAX, allianceName,
+        other, turnsOf, rateOf, quotaOf, warTurns, sideOf, memberOf, leaderOf, members, active,
+        sideTotal, whitePeaceOpen, settlement, split, stakeOf
+    };
+})(typeof window !== 'undefined' ? window : globalThis);

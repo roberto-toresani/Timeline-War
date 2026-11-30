@@ -44,6 +44,7 @@ src/
 │  ├─ battle.js          risoluzione probabilistica battaglie — puro
 │  ├─ sync.js            sincronizzazione multiplayer (Firestore)
 │  ├─ diplomacy.js       patti, privilegi, standing — puro
+│  ├─ wars.js            guerra dichiarata: quote, bottino, spartizione — puro
 │  ├─ politics.js        Politica del regno: nobiltà ↔ popolo — puro
 │  └─ firebase-config.js chiavi Firebase + UID admin
 ├─ data/

@@ -71,7 +71,8 @@ document.addEventListener('DOMContentLoaded', () => {
         'steerExpedition', 'sendSpy', 'setTax', 'tradeWithBank', 'proposeTrade', 'acceptTrade',
         'refuseTrade', 'cancelTrade', 'proposePact', 'acceptPact', 'declinePact', 'breakPact', 'seaContact',
         'grantAttack', 'askReinforcements', 'cancelHelp', 'upgradeWarehouse', 'payUpkeep',
-        'proposeRoute', 'acceptRoute', 'declineRoute', 'withdrawRoute', 'cancelRoute', 'setRouteRaid'
+        'proposeRoute', 'acceptRoute', 'declineRoute', 'withdrawRoute', 'cancelRoute', 'setRouteRaid',
+        'declareWar', 'joinWar', 'leaveWar', 'surrenderWar', 'whitePeace', 'warSubsidy'
     ]);
     const SPECTATE_MSG = '👁 Stai osservando: le decisioni di questo regno spettano al suo giocatore (per giocarlo tu, mettilo su 🧑 Admin dall’editor).';
     let gaGuarded = null, gaGuardedFor = null;
@@ -6548,14 +6549,43 @@ document.addEventListener('DOMContentLoaded', () => {
         return chatMessages.some(m => m.regno === PAPA && m.to === me.name);
     }
 
+    // CHAT DI GUERRA (§Guerra): un canale di gruppo per ogni schieramento di
+    // una guerra dichiarata — capo e alleati dello stesso lato. Il messaggio
+    // porta `gruppo` = '<idGuerra>:<lato>' e `gruppoIds` (chi era schierato
+    // quando è stato scritto): lo legge chi è nel lato adesso o chi c'era allora.
+    function warGroupMember(gruppo, me) {
+        const i = String(gruppo).lastIndexOf(':');
+        const wid = gruppo.slice(0, i), lato = gruppo.slice(i + 1);
+        const ga = GA();
+        const w = ga && ga.allWars ? ga.allWars().find(x => String(x.id) === wid) : null;
+        return !!(w && window.Wars && window.Wars.sideOf(w, me.id) === lato);
+    }
     function chatVisibleTo(m, me) {
+        if (m.gruppo) {
+            return m.regno === me.name ||
+                (Array.isArray(m.gruppoIds) && m.gruppoIds.some(id => String(id) === String(me.id))) ||
+                warGroupMember(m.gruppo, me);
+        }
         // Un messaggio globale (senza `to`) lo vedono tutti; un privato solo i due
         // capi del filo.
         return !m.to || m.to === me.name || m.regno === me.name;
     }
     function chatChannelOf(m, me) {
+        if (m.gruppo) return 'grp:' + m.gruppo;
         if (!m.to) return 'all';
         return 'priv:' + (m.regno === me.name ? m.to : m.regno);
+    }
+    function warOfChannel(key) {
+        if (!key || key.indexOf('grp:') !== 0) return null;
+        const g = key.slice(4), i = g.lastIndexOf(':');
+        const ga = GA();
+        const w = ga && ga.allWars ? ga.allWars().find(x => String(x.id) === g.slice(0, i)) : null;
+        return w ? { w, lato: g.slice(i + 1), gruppo: g } : { w: null, lato: g.slice(i + 1), gruppo: g };
+    }
+    function warGroupLabel(w, lato) {
+        const nemico = R.players().find(p => String(p.id) === String(window.Wars.leaderOf(w, window.Wars.other(lato))));
+        const mio = warSideName(w, lato);
+        return '⚔ ' + (mio.indexOf('Alleanza ') === 0 ? mio : 'Alleati contro ' + (nemico ? nemico.name : '?'));
     }
     function channelKingdom(key) {
         if (!key || key.indexOf('priv:') !== 0) return null;
@@ -6609,15 +6639,30 @@ document.addEventListener('DOMContentLoaded', () => {
         // Un filo privato per OGNI regno visibile, esattamente come la diplomazia
         // (regola dell'utente): coi regni umani è una chat vera, coi regni-bot è
         // un canale su cui rispondono in personalità (vedi maybeBotReplyPrivate).
+        // Un canale di gruppo per ogni guerra in cui sono schierato.
+        const ga = GA();
+        if (ga && ga.openWars && window.Wars) {
+            ga.openWars().forEach(w => {
+                const lato = window.Wars.sideOf(w, me.id);
+                if (!lato) return;
+                chans.push({ key: 'grp:' + w.id + ':' + lato, label: warGroupLabel(w, lato), color: null, war: true });
+            });
+        }
         diploKingdomsVisibili(me).forEach(p => {
             chans.push({ key: 'priv:' + p.name, label: p.name, color: p.color });
         });
         // Un filo che ha già messaggi resta raggiungibile anche se quel regno è
         // fuori vista: se no un privato arrivato da lontano non si leggerebbe mai.
         const keys = new Set([chatChannel]);
-        chatMessages.forEach(m => { if (m.to && chatVisibleTo(m, me)) keys.add(chatChannelOf(m, me)); });
+        chatMessages.forEach(m => { if ((m.to || m.gruppo) && chatVisibleTo(m, me)) keys.add(chatChannelOf(m, me)); });
         keys.forEach(key => {
             if (key === 'all' || chans.some(c => c.key === key)) return;
+            if (key.indexOf('grp:') === 0) {
+                // Guerra finita: il canale resta per rileggerlo, col nome scritto nei messaggi.
+                const m = chatMessages.find(x => x.gruppo && 'grp:' + x.gruppo === key && x.gruppoNome);
+                chans.push({ key, label: '⚔ ' + (m ? m.gruppoNome : 'Alleati di guerra'), color: null, war: true });
+                return;
+            }
             const k = channelKingdom(key);
             if (k && k.id !== me.id) chans.push({ key, label: k.name, color: k.color });
         });
@@ -6728,12 +6773,14 @@ document.addEventListener('DOMContentLoaded', () => {
                         ? 'Ancora nessun messaggio. Rompi il ghiaccio: gli altri regni ti leggono.'
                         : chatChannel === PAPA_CHAN
                             ? 'Il Santo Padre non ti ha ancora scritto. Puoi rivolgergli tu una supplica: la leggerà in privato.'
-                            : 'Nessun messaggio privato con questo regno.') + '</div>';
+                            : chatChannel.indexOf('grp:') === 0
+                                ? 'Il consiglio di guerra del tuo schieramento: lo leggono solo il capo e gli alleati.'
+                                : 'Nessun messaggio privato con questo regno.') + '</div>';
             } else {
                 log.innerHTML = olderBtn + msgs.map(m => {
                     const cls = 'chat-msg' + (m.regno === me.name ? ' mine' : '') + (m.bot ? ' bot' : '') +
                         (m.regno === PAPA ? ' papa' : '');
-                    const priv = m.to ? '<span class="chat-priv">🔒</span>' : '';
+                    const priv = m.gruppo ? '<span class="chat-priv">⚔</span>' : m.to ? '<span class="chat-priv">🔒</span>' : '';
                     return '<div class="' + cls + '">' +
                         '<div class="chat-meta">' +
                         '<span class="chat-dot" style="background:' + (m.colore || '#888') + '"></span>' +
@@ -6767,7 +6814,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 ? 'Scrivi a tutti…'
                 : chatChannel === PAPA_CHAN
                     ? 'Messaggio privato al Papa…'
-                    : ('Messaggio privato a ' + (k ? k.name : '—') + '…');
+                    : chatChannel.indexOf('grp:') === 0
+                        ? 'Scrivi agli alleati di guerra…'
+                        : ('Messaggio privato a ' + (k ? k.name : '—') + '…');
         }
         if (send) send.disabled = !canWrite;
 
@@ -6792,6 +6841,15 @@ document.addEventListener('DOMContentLoaded', () => {
         if (chatChannel === PAPA_CHAN) {
             if (!papaReachable(me)) return;
             msg.to = PAPA; msg.papa = true;
+        } else if (chatChannel.indexOf('grp:') === 0) {
+            const g = warOfChannel(chatChannel);
+            if (!g || !g.w || window.Wars.sideOf(g.w, me.id) !== g.lato) {
+                showNotice('Questa guerra è finita: il consiglio di guerra si è sciolto.');
+                return;
+            }
+            msg.gruppo = g.gruppo;
+            msg.gruppoIds = window.Wars.members(g.w, g.lato).map(m => m.id);
+            msg.gruppoNome = warGroupLabel(g.w, g.lato).replace(/^⚔ /, '');
         } else if (chatChannel !== 'all') {
             const k = channelKingdom(chatChannel);
             if (k) { msg.to = k.name; msg.toId = k.id; }
@@ -7041,6 +7099,7 @@ document.addEventListener('DOMContentLoaded', () => {
             chatAnswered.add(m.id);
             if (m.bot) continue;       // non si risponde a un altro bot
             if (m.papa) continue;      // il Papa e chi gli scrive: li gestisce l'admin
+            if (m.gruppo) continue;    // consiglio di guerra: i bot non ci ribattono
             if (m.to) maybeBotReplyPrivate(m);   // filo privato con un regno-bot
             else maybeBotReply(m);               // chat pubblica: chi viene nominato
         }
@@ -7081,12 +7140,362 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!box) return;
         box.innerHTML = '';
         const myTurn = isPlaying(player);
+        const guerra = diploWarCard(player, myTurn);
+        if (guerra) box.appendChild(guerra);
         box.appendChild(diploProposeCard(player, myTurn));
         const mare = diploSeaContactCard(player, myTurn);
         if (mare) box.appendChild(mare);
         box.appendChild(diploActiveCard(player, myTurn));
         box.appendChild(diploHelpCard(player, myTurn));
         box.appendChild(diploInboxCard(player, myTurn));
+    }
+
+    // ============================================================
+    // ⚔ GUERRE IN CORSO (docs/regole/DIPLOMAZIA_FEDE.md § Guerra)
+    //
+    // Dichiarare guerra a un regno in contatto, vedere le fazioni (stemmi, mini
+    // mappa rosso contro blu), il bottino che matura, e le mosse possibili:
+    // schierarsi, ritirarsi, finanziare, arrendersi, pace bianca.
+    // ============================================================
+    // Colori dei due lati: quelli dei regni che guidano la guerra (regola
+    // dell'utente). Rosso/blu solo se un capo non ha colore.
+    const WAR_COL = { A: '#b3342b', B: '#2c5aa0' };
+    // Il colore di uno schieramento (regola dell'utente): 75% quello del capo,
+    // 25% la media degli alleati ancora schierati. Senza alleati, quello del capo.
+    function warSideColor(w, lato) {
+        const capo = warPlayer(window.Wars.leaderOf(w, lato));
+        const base = (capo && capo.color) || WAR_COL[lato];
+        const alleati = window.Wars.members(w, lato)
+            .filter(m => !m.capo && m.ritiro == null)
+            .map(m => warPlayer(m.id)).filter(p => p && p.color);
+        if (!alleati.length) return base;
+        const c = warRgb(base);
+        const media = [0, 1, 2].map(i => alleati.reduce((s, p) => s + warRgb(p.color)[i], 0) / alleati.length);
+        return 'rgb(' + c.map((v, i) => Math.round(v * 0.75 + media[i] * 0.25)).join(',') + ')';
+    }
+    function warColors(w) {
+        return { A: warSideColor(w, 'A'), B: warSideColor(w, 'B') };
+    }
+    // Due colori troppo vicini (es. due verdi) non si distinguono sulla mini
+    // mappa: in quel caso il lato dei difensori prende anche un tratteggio.
+    function warRgb(c) {
+        const ctx = warRgb.ctx || (warRgb.ctx = document.createElement('canvas').getContext('2d'));
+        ctx.fillStyle = '#000'; ctx.fillStyle = c;
+        const h = ctx.fillStyle;
+        if (/^#[0-9a-f]{6}$/i.test(h)) return [1, 3, 5].map(i => parseInt(h.substr(i, 2), 16));
+        const m = h.match(/\d+/g);
+        return m ? m.slice(0, 3).map(Number) : [0, 0, 0];
+    }
+    function warColorsClash(w) {
+        const c = warColors(w), a = warRgb(c.A), b = warRgb(c.B);
+        return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < 140;
+    }
+    const warUI = { verso: null, sussidio: {} };
+    const warBoxCache = new Map();
+    function warPathBox(pt) {
+        if (warBoxCache.has(pt.id)) return warBoxCache.get(pt.id);
+        let b = null;
+        try { const r = pt.getBBox(); if (r.width || r.height) b = { x: r.x, y: r.y, w: r.width, h: r.height }; } catch (e) { b = null; }
+        warBoxCache.set(pt.id, b);
+        return b;
+    }
+    // Il nome dello schieramento: capo + alleati ancora schierati (wars.js).
+    function warSideName(w, lato) {
+        const nomi = window.Wars.members(w, lato)
+            .filter(m => m.capo || m.ritiro == null)
+            .sort((x, y) => (y.capo ? 1 : 0) - (x.capo ? 1 : 0))
+            .map(m => (warPlayer(m.id) || {}).name);
+        return window.Wars.allianceName(nomi);
+    }
+    function warPlayer(id) { return R.players().find(p => String(p.id) === String(id)) || null; }
+    function warYear(t) {
+        return (typeof Chronicle !== 'undefined' && Chronicle.yearOfTurn) ? Chronicle.yearOfTurn(t) : t;
+    }
+
+    // Mini mappa: il riquadro che contiene tutte le terre dei regni schierati,
+    // con le province dei due lati in rosso e in blu (gli alleati più chiari),
+    // le altre in color pergamena e il mare sotto.
+    function warMiniMap(w) {
+        const lato = {};
+        (w.membri || []).forEach(m => {
+            const p = warPlayer(m.id);
+            if (p && m.ritiro == null) lato[p.name] = m;
+        });
+        let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+        Object.keys(lato).forEach(n => R.ownedPaths(n).forEach(pt => {
+            const b = warPathBox(pt); if (!b) return;
+            x0 = Math.min(x0, b.x); y0 = Math.min(y0, b.y);
+            x1 = Math.max(x1, b.x + b.w); y1 = Math.max(y1, b.y + b.h);
+        }));
+        if (!isFinite(x0)) return null;
+        // Margine e proporzione minima (non una striscia sottile).
+        let wd = x1 - x0, ht = y1 - y0;
+        const pad = Math.max(wd, ht) * 0.12;
+        x0 -= pad; y0 -= pad; wd += pad * 2; ht += pad * 2;
+        const minHt = wd / 2.2, minWd = ht * 1.2;
+        if (ht < minHt) { y0 -= (minHt - ht) / 2; ht = minHt; }
+        if (wd < minWd) { x0 -= (minWd - wd) / 2; wd = minWd; }
+        const sw = Math.max(wd, ht) / 500;
+        const all = (R.engine && R.engine.allPaths) ? R.engine.allPaths() : [];
+        const col = warColors(w);
+        const clash = warColorsClash(w);
+        const hatchId = 'war-hatch-' + w.id;
+        const hs = Math.max(wd, ht) / 90;
+        const parti = [];
+        all.forEach(pt => {
+            const b = warPathBox(pt); if (!b) return;
+            if (b.x > x0 + wd || b.x + b.w < x0 || b.y > y0 + ht || b.y + b.h < y0) return;
+            const d = pt.getAttribute('d'); if (!d) return;
+            const owner = R.engine.owner ? R.engine.owner(pt) : null;
+            const m = owner ? lato[owner] : null;
+            // Tutto lo schieramento, capo e alleati, nel colore del lato.
+            const fill = !m ? (owner ? '#d8cba8' : '#e9e0c9') : col[m.lato];
+            parti.push('<path d="' + d + '" fill="' + fill + '"/>');
+            if (m && m.lato === 'B' && clash) parti.push('<path d="' + d + '" fill="url(#' + hatchId + ')" stroke="none"/>');
+        });
+        const wrap = document.createElement('div');
+        wrap.className = 'bp-war-map';
+        wrap.innerHTML = '<svg viewBox="' + [x0, y0, wd, ht].map(v => v.toFixed(1)).join(' ') +
+            '" preserveAspectRatio="xMidYMid meet" aria-hidden="true">' +
+            (clash ? '<defs><pattern id="' + hatchId + '" patternUnits="userSpaceOnUse" width="' + hs.toFixed(2) +
+                '" height="' + hs.toFixed(2) + '" patternTransform="rotate(45)"><rect width="' + (hs / 2.6).toFixed(2) +
+                '" height="' + hs.toFixed(2) + '" fill="#fff" fill-opacity="0.75"/></pattern></defs>' : '') +
+            '<rect x="' + x0 + '" y="' + y0 + '" width="' + wd + '" height="' + ht + '" fill="#b9ccd1"/>' +
+            '<g stroke="#6f5f45" stroke-width="' + sw.toFixed(2) + '" stroke-linejoin="round">' + parti.join('') + '</g></svg>';
+        return wrap;
+    }
+
+    function warSideColumn(w, lato, player) {
+        const Wr = window.Wars;
+        const t = R.turn();
+        const col = document.createElement('div');
+        col.className = 'bp-war-side';
+        col.style.setProperty('--war-col', warColors(w)[lato]);
+        if (lato === 'B' && warColorsClash(w)) col.classList.add('hatched');
+        const tot = Wr.sideTotal(w, lato, t);
+        col.innerHTML = '<div class="bp-war-side-head"><span class="bp-war-side-name"></span>' +
+            '<span class="bp-war-side-tot" title="Quote maturate dal lato">' + tot + ' 🪙</span></div>';
+        col.querySelector('.bp-war-side-name').textContent = warSideName(w, lato);
+        Wr.members(w, lato).forEach(m => {
+            const p = warPlayer(m.id);
+            const row = document.createElement('div');
+            row.className = 'bp-war-member' + (m.ritiro != null ? ' gone' : '') +
+                (String(m.id) === String(player.id) ? ' me' : '');
+            row.innerHTML = '<span class="bp-war-dot" style="background:' + (p && p.color || '#888') + '"></span>' +
+                '<span class="bp-war-flag">' + (p ? flagHTML(p.name, p.color, 22) : '') + '</span>' +
+                '<span class="bp-war-name"></span>' +
+                '<span class="bp-war-quota" title="' + (m.capo ? Wr.LEADER_QUOTA : Wr.ALLY_QUOTA) + ' a turno">' +
+                Wr.quotaOf(w, m, t) + '</span>';
+            row.querySelector('.bp-war-name').textContent = (m.capo ? '👑 ' : '') + (p ? p.name : 'Regno scomparso') +
+                (m.ritiro != null ? ' (ritirato)' : '');
+            col.appendChild(row);
+        });
+        return col;
+    }
+
+    function warBlock(player, w, myTurn) {
+        const Wr = window.Wars;
+        const ga = GA();
+        const t = R.turn();
+        const a = warPlayer(w.aggr), b = warPlayer(w.dif);
+        const box = document.createElement('div');
+        box.className = 'bp-war';
+        const turni = Wr.warTurns(w, t);
+        box.innerHTML =
+            '<div class="bp-war-title">' +
+            '<span class="bp-war-flag">' + (a ? flagHTML(a.name, a.color, 26) : '') + '</span>' +
+            '<span class="bp-war-vs"></span>' +
+            '<span class="bp-war-flag">' + (b ? flagHTML(b.name, b.color, 26) : '') + '</span></div>' +
+            '<div class="bp-war-sub">Dichiarata nel ' + warYear(w.dal) + ' · turno ' + turni + ' di guerra</div>';
+        box.querySelector('.bp-war-vs').textContent = (a ? a.name : '?') + ' ⚔ ' + (b ? b.name : '?');
+
+        const mappa = warMiniMap(w);
+        if (mappa) box.appendChild(mappa);
+
+        const sides = document.createElement('div');
+        sides.className = 'bp-war-sides';
+        sides.appendChild(warSideColumn(w, 'A', player));
+        sides.appendChild(warSideColumn(w, 'B', player));
+        box.appendChild(sides);
+
+        // Il costo che si accumula.
+        const costo = document.createElement('div');
+        costo.className = 'bp-war-cost';
+        const totA = Wr.sideTotal(w, 'A', t), totB = Wr.sideTotal(w, 'B', t);
+        const alleati = (w.membri || []).filter(m => !m.capo && m.ritiro == null).length;
+        const perTurno = Wr.LEADER_QUOTA * 2 + Wr.ALLY_QUOTA * alleati;
+        costo.innerHTML = 'Bottino maturato: <b>' + totA + '</b> da una parte, <b>' + totB +
+            '</b> dall’altra. Cresce di <b>' + perTurno + '</b> monete a turno. Chi perde paga la sua parte, ' +
+            'chi vince se la spartisce.';
+        box.appendChild(costo);
+
+        const me = Wr.memberOf(w, player.id);
+        if (me) {
+            const st = Wr.stakeOf(w, player.id, t);
+            const mio = document.createElement('div');
+            mio.className = 'bp-war-stake';
+            mio.textContent = st.ritirato
+                ? 'Ti sei ritirato: se il tuo schieramento perde paghi ' + st.paga + ' monete, se vince non incassi.'
+                : 'Se vincete incassi ' + st.incasso + ' monete. Se perdete ne paghi ' + st.paga + '.';
+            box.appendChild(mio);
+        }
+
+        const acts = document.createElement('div');
+        acts.className = 'bp-war-acts';
+        const turnWhy = myTurn ? null : 'Solo nel tuo turno.';
+        if (!me) {
+            const puo = ga.warJoinable(player).some(x => x.id === w.id);
+            if (puo) {
+                ['A', 'B'].forEach(lato => {
+                    const capo = warPlayer(Wr.leaderOf(w, lato));
+                    const nemico = warPlayer(Wr.leaderOf(w, Wr.other(lato)));
+                    const btn = actionButton('Schierati con ' + (capo ? capo.name : '?'), null, turnWhy, () => {
+                        const patti = nemico && window.Diplomacy &&
+                            window.Diplomacy.pactsWith(player, nemico.id).length;
+                        R.confirm({
+                            title: 'Schierarti con ' + (capo ? capo.name : '?') + '?',
+                            text: 'Ogni turno di guerra ti vale ' + Wr.ALLY_QUOTA + ' monete se vincete, ' +
+                                'e ne paghi altrettante se perdete. Non sei obbligato a combattere.' +
+                                (patti ? '\nI tuoi patti con ' + nemico.name + ' si rompono.' : ''),
+                            ok: 'Schierati', cancel: 'Aspetta', tone: patti ? 'danger' : undefined
+                        }, () => run(GA().joinWar(player, w.id, lato)));
+                    });
+                    btn.classList.add('bp-war-join');
+                    btn.style.setProperty('--war-col', warColors(w)[lato]);
+                    acts.appendChild(btn);
+                });
+            }
+        }
+        if (me) {
+            // Consiglio di guerra: la chat di gruppo del proprio schieramento.
+            const chat = document.createElement('button');
+            chat.type = 'button'; chat.className = 'bp-mini bp-war-chat';
+            chat.textContent = '💬 Consiglio di guerra';
+            chat.title = 'Chat di gruppo con il tuo schieramento';
+            chat.addEventListener('click', () => {
+                chatChannel = 'grp:' + w.id + ':' + me.lato;
+                if (openSheet !== 'chat') showSheet('chat');
+                else renderChat(player);
+            });
+            acts.appendChild(chat);
+        }
+        if (me && me.ritiro == null) {
+            if (me.capo) {
+                const altroId = Wr.leaderOf(w, Wr.other(me.lato));
+                const altro = warPlayer(altroId);
+                if (Wr.whitePeaceOpen(w, t)) {
+                    const accetta = w.paceDa != null && String(w.paceDa) === String(altroId);
+                    const mia = w.paceDa != null && String(w.paceDa) === String(player.id);
+                    acts.appendChild(actionButton(accetta ? '🕊 Accetta la pace bianca' : '🕊 Proponi pace bianca',
+                        null, turnWhy || (mia ? 'Proposta inviata: aspetta ' + (altro ? altro.name : '') + '.' : null),
+                        () => run(GA().whitePeace(player, w.id))));
+                }
+                const st = Wr.stakeOf(w, player.id, t);
+                acts.appendChild(actionButton('🏳 Chiedi la resa', null, turnWhy, () => R.confirm({
+                    title: 'Arrenderti?',
+                    text: 'Il tuo schieramento perde. Paghi ' + st.paga + ' monete subito; ' +
+                        'quel che manca diventa debito, prelevato fino a ' + Wr.DEBT_MAX + ' monete a turno.',
+                    ok: 'Mi arrendo', cancel: 'Combatto ancora', tone: 'danger'
+                }, () => run(GA().surrenderWar(player, w.id)))));
+            } else {
+                acts.appendChild(actionButton('↩ Ritirati', null, turnWhy, () => R.confirm({
+                    title: 'Ritirarti dalla guerra?',
+                    text: 'Non costa nulla, ma la tua quota (' + Wr.quotaOf(w, me, t) + ' monete) resta: ' +
+                        'se il tuo schieramento perde la paghi, se vince non incassi.',
+                    ok: 'Mi ritiro', cancel: 'Resto', tone: 'danger'
+                }, () => run(GA().leaveWar(player, w.id)))));
+            }
+            // Sussidio a un membro attivo del proprio lato.
+            const compagni = Wr.members(w, me.lato).filter(m => m.ritiro == null && String(m.id) !== String(player.id));
+            if (compagni.length) {
+                const key = w.id;
+                const st = warUI.sussidio[key] || (warUI.sussidio[key] = { a: compagni[0].id, n: 100 });
+                if (!compagni.some(m => String(m.id) === String(st.a))) st.a = compagni[0].id;
+                const row = document.createElement('div');
+                row.className = 'bp-trade-row bp-war-subsidy';
+                const sel = document.createElement('select');
+                sel.className = 'bp-trade-sel';
+                compagni.forEach(m => {
+                    const o = document.createElement('option');
+                    const p = warPlayer(m.id);
+                    o.value = m.id; o.textContent = p ? p.name : '?';
+                    if (String(m.id) === String(st.a)) o.selected = true;
+                    sel.appendChild(o);
+                });
+                sel.addEventListener('change', () => { st.a = sel.value; });
+                const num = document.createElement('input');
+                num.type = 'number'; num.min = '1'; num.step = '50'; num.value = st.n;
+                num.className = 'bp-trade-sel bp-war-num';
+                num.addEventListener('input', () => { st.n = parseInt(num.value, 10) || 0; });
+                const btn = document.createElement('button');
+                btn.type = 'button'; btn.className = 'bp-mini';
+                btn.textContent = '🪙 Finanzia';
+                btn.title = 'Manda monete a un regno del tuo schieramento';
+                btn.disabled = !myTurn;
+                btn.addEventListener('click', () => run(GA().warSubsidy(player, w.id, st.a, st.n)));
+                row.appendChild(sel); row.appendChild(num); row.appendChild(btn);
+                acts.appendChild(row);
+            }
+        }
+        if (acts.childNodes.length) box.appendChild(acts);
+        return box;
+    }
+
+    function diploWarCard(player, myTurn) {
+        const ga = GA();
+        const Wr = window.Wars;
+        if (!ga || !ga.openWars || !Wr) return null;
+        const wars = ga.openWars();
+        const mine = w => !!Wr.memberOf(w, player.id);
+        wars.sort((x, y) => (mine(y) ? 1 : 0) - (mine(x) ? 1 : 0));
+        const card = document.createElement('div');
+        card.className = 'bp-trade-card bp-war-card';
+        card.innerHTML = '<div class="bp-trade-head">⚔ Guerre in corso' +
+            (wars.length ? ' <span class="bp-trade-badge">' + wars.length + '</span>' : '') + '</div>';
+
+        const debiti = (player.debitiGuerra || []).reduce((s, d) => s + (d.resto || 0), 0);
+        if (debiti > 0) {
+            card.insertAdjacentHTML('beforeend', '<div class="bp-war-debt">Debito di guerra: <b>' + debiti +
+                '</b> monete. Si preleva da sé, fino a ' + Wr.DEBT_MAX + ' a turno.</div>');
+        }
+        if (!wars.length) {
+            card.insertAdjacentHTML('beforeend', '<div class="bp-empty-hint">Nessuna guerra dichiarata. ' +
+                'Ogni turno di guerra vale ' + Wr.LEADER_QUOTA + ' monete al capo che vince e ' + Wr.ALLY_QUOTA +
+                ' a ogni suo alleato: le paga chi perde.</div>');
+        }
+        wars.forEach(w => card.appendChild(warBlock(player, w, myTurn)));
+
+        // Dichiarare guerra.
+        const bersagli = ga.warTargets(player);
+        if (bersagli.length) {
+            if (!warUI.verso || !bersagli.some(p => String(p.id) === String(warUI.verso))) warUI.verso = bersagli[0].id;
+            const row = document.createElement('div');
+            row.className = 'bp-trade-row bp-war-declare';
+            const sel = document.createElement('select');
+            sel.className = 'bp-trade-sel';
+            bersagli.forEach(p => {
+                const o = document.createElement('option');
+                o.value = p.id; o.textContent = p.name;
+                if (String(p.id) === String(warUI.verso)) o.selected = true;
+                sel.appendChild(o);
+            });
+            sel.addEventListener('change', () => { warUI.verso = sel.value; });
+            row.appendChild(sel);
+            card.appendChild(row);
+            card.appendChild(actionButton('⚔ Dichiara guerra', null, myTurn ? null : 'Solo nel tuo turno.', () => {
+                const altro = warPlayer(warUI.verso);
+                if (!altro) return;
+                const patti = window.Diplomacy && window.Diplomacy.pactsWith(player, altro.id).length;
+                R.confirm({
+                    title: 'Dichiarare guerra a ' + altro.name + '?',
+                    text: 'Lo sapranno tutti i regni in contatto con voi due, e potranno schierarsi. ' +
+                        'Ogni turno di guerra vale ' + Wr.LEADER_QUOTA + ' monete: le paga chi si arrende.' +
+                        (patti ? '\nI tuoi patti con ' + altro.name + ' si rompono.' : ''),
+                    ok: 'Dichiara guerra', cancel: 'Lascia stare', tone: 'danger'
+                }, () => run(GA().declareWar(player, altro.id)));
+            }));
+        }
+        return card;
     }
 
     function diploProposeCard(player, myTurn) {
@@ -7420,6 +7829,26 @@ document.addEventListener('DOMContentLoaded', () => {
     function pactLabel(tipo) {
         return (typeof Diplomacy !== 'undefined' && Diplomacy.LABEL && Diplomacy.LABEL[tipo]) || 'patto';
     }
+    // Testo degli avvisi di GUERRA (§Guerra); stringa vuota se non è uno di loro.
+    function warNoticeText(a) {
+        const lato = a.capoNome || (a.lato === 'A' ? 'chi ha dichiarato guerra' : 'chi l’ha subita');
+        switch (a.tipo) {
+            case 'guerraSubita': return a.conNome + ' ti ha DICHIARATO GUERRA. I regni vicini lo sanno e possono schierarsi. ' +
+                'Guarda il foglio 🕊 Diplomazia → Guerre in corso.';
+            case 'guerraDichiarata': return a.conNome + ' ha dichiarato guerra a ' + a.controNome +
+                '. Puoi schierarti dal foglio 🕊 Diplomazia: chi entra prima incassa di più.';
+            case 'guerraAlleato': return a.conNome + ' si è schierato con ' + lato + ' nella guerra ' + (a.guerraNome || '') + '.';
+            case 'guerraRitiro': return a.conNome + ' si è ritirato dalla guerra ' + (a.guerraNome || '') + '.';
+            case 'guerraPaceProposta': return a.conNome + ' propone la pace bianca: nessuno paga. Rispondi dal foglio 🕊 Diplomazia.';
+            case 'guerraPace': return 'Pace bianca nella guerra ' + (a.guerraNome || '') + ': nessuno paga.';
+            case 'guerraVinta': return 'Vittoria nella guerra ' + (a.guerraNome || '') + ': ' + a.conNome +
+                ' si è arreso. La tua parte del bottino: ' + (a.importo || 0) + ' monete.';
+            case 'guerraPersa': return 'Sconfitta nella guerra ' + (a.guerraNome || '') + ': devi ' + (a.importo || 0) +
+                ' monete. Quel che non hai ora diventa debito.';
+            case 'guerraSussidio': return a.conNome + ' ti manda ' + (a.importo || 0) + ' monete per la guerra.';
+            default: return '';
+        }
+    }
     function showPendingPactNotices(player) {
         const attesa = (player.pattiAvvisi || []).filter(a => !a.letto);
         if (!attesa.length || !R.showFoundation) return;
@@ -7454,10 +7883,10 @@ document.addEventListener('DOMContentLoaded', () => {
                     : 'Finito il patto con ' + a.conNome + ', il tuo corpo di spedizione non aveva dove tornare e si è sciolto.';
                 case 'contattoMare': return 'Una nave di ' + a.conNome + ' è approdata a ' + provLabel(a.prov) +
                     ' con un ambasciatore: ora i vostri regni sono in contatto e potete trattare.';
-                default: return isRouteNotice(a) ? routeNoticeText(a) : '';
+                default: return warNoticeText(a) || (isRouteNotice(a) ? routeNoticeText(a) : '');
             }
         };
-        const tradito = attesa.some(a => a.tipo === 'tradito');
+        const tradito = attesa.some(a => a.tipo === 'tradito' || a.tipo === 'guerraSubita');
         const primo = attesa[0];
         const anno = (typeof Chronicle !== 'undefined' && Chronicle.yearOfTurn)
             ? Chronicle.yearOfTurn(primo.turno || R.turn())
@@ -7979,7 +8408,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 case 'contattoMare': ico = '⛵';
                     text = 'Una nave di ' + a.conNome + ' è approdata a ' + provLabel(a.prov) + ': ora siete in contatto.'; break;
                 default:
-                    if (isRouteNotice(a)) {
+                    if (warNoticeText(a)) {
+                        ico = '⚔'; cat = 'Guerra'; bad = a.tipo === 'guerraSubita' || a.tipo === 'guerraPersa';
+                        text = warNoticeText(a);
+                    } else if (isRouteNotice(a)) {
                         ico = '🐫'; cat = 'Mercato'; bad = a.tipo === 'rottaRazziata';
                         text = routeNoticeText(a);
                     }

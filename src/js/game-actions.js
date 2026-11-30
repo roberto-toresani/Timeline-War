@@ -1286,6 +1286,9 @@
             // ...e le alleanze a tempo giunte a scadenza si sciolgono da sé,
             // gratis, avvisando entrambi i firmatari (§Diplomazia).
             expirePacts();
+            // ...le GUERRE DICHIARATE: rate dei debiti, capi senza più terre,
+            // archivio delle guerre concluse (§Guerra).
+            tickWars();
             // ...le carovane delle rotte commerciali partono (§7): scambio di merci,
             // +50 monete a testa, razzie dei terzi, corridoi interrotti.
             runTradeRoutes(turnoPrima);
@@ -4332,6 +4335,283 @@
         return done(testa + (perde ? ' (−' + D().BREAK_PRESTIGE + ' prestigio).' : '.') + rientro, { prov: homeId(player) });
     }
 
+    // ---------- GUERRA DICHIARATA (docs/regole/DIPLOMAZIA_FEDE.md § Guerra) ----------
+    // I conti puri stanno in js/wars.js; qui si muta. Una guerra vive sul record
+    // dell'AGGRESSORE (`player.guerre`), come i corpi di spedizione sul loro
+    // padrone: chi la cerca scorre tutti i regni. I debiti di guerra vivono sul
+    // debitore (`player.debitiGuerra = [{verso, resto, guerra, nome}]`).
+    const W = () => root.Wars;
+    const sameId = (a, b) => String(a) === String(b);
+    function playerOf(id) { return R().players().find(p => sameId(p.id, id)) || null; }
+    function allWars() {
+        const out = [];
+        R().players().forEach(p => (Array.isArray(p.guerre) ? p.guerre : []).forEach(w => out.push(w)));
+        return out;
+    }
+    function openWars() { return allWars().filter(w => !w.fine); }
+    function warById(id) { return allWars().find(w => sameId(w.id, id)) || null; }
+    function warsOf(player) { return openWars().filter(w => W().memberOf(w, player.id)); }
+    function warName(w) { return nameOf(w.aggr) + ' contro ' + nameOf(w.dif); }
+    // Chi sente la dichiarazione: i regni in contatto con l'uno o l'altro capo.
+    function warAudience(w) {
+        const a = playerOf(w.aggr), b = playerOf(w.dif);
+        return R().players().filter(p => !sameId(p.id, w.aggr) && !sameId(p.id, w.dif) &&
+            E().ownedPaths(p.name).length &&
+            ((a && alreadyInContact(p, a)) || (b && alreadyInContact(p, b))));
+    }
+    function warNotifyMembers(w, entry, exceptId) {
+        (w.membri || []).forEach(m => {
+            if (exceptId != null && sameId(m.id, exceptId)) return;
+            const p = playerOf(m.id);
+            if (p) pushPactNotice(p, Object.assign({ guerra: w.id, guerraNome: warName(w) }, entry));
+        });
+    }
+    // Regni a cui `player` può dichiarare guerra: in contatto, vivi, non già in
+    // guerra aperta contro di lui.
+    function warTargets(player) {
+        return R().players().filter(p => !sameId(p.id, player.id) && E().ownedPaths(p.name).length &&
+            alreadyInContact(player, p) &&
+            !openWars().some(w => {
+                const a = W().sideOf(w, player.id), b = W().sideOf(w, p.id);
+                return a && b && a !== b;
+            }));
+    }
+    // Guerre a cui `player` può unirsi: aperte, non ci è dentro, è in contatto
+    // con almeno uno dei due capi.
+    function warJoinable(player) {
+        return openWars().filter(w => !W().memberOf(w, player.id) &&
+            warAudience(w).some(p => sameId(p.id, player.id)));
+    }
+    // Schierarsi contro qualcuno con cui si ha un patto lo rompe (penalità già
+    // previste da breakPact). Torna il testo da accodare al messaggio.
+    function breakPactsForWar(player, nemicoId) {
+        const nemico = playerOf(nemicoId);
+        if (!nemico) return '';
+        if (!D().pactsWith(player, nemico.id).length && !D().pactsWith(nemico, player.id).length) return '';
+        const r = breakPact(player, nemico.id, null, { silent: true });
+        return r && r.ok ? ' ' + r.msg : '';
+    }
+
+    function declareWar(player, toId) {
+        const turnErr = requireTurn(player); if (turnErr) return turnErr;
+        const altro = playerOf(toId);
+        if (!altro) return fail('Regno sconosciuto.');
+        if (sameId(altro.id, player.id)) return fail('Non si dichiara guerra a se stessi.');
+        if (!E().ownedPaths(altro.name).length) return fail(altro.name + ' non ha più province.');
+        if (!alreadyInContact(player, altro)) return fail('Puoi dichiarare guerra solo a un regno con cui sei in contatto.');
+        if (!warTargets(player).some(p => sameId(p.id, altro.id))) return fail('Sei già in guerra con ' + altro.name + '.');
+        const turno = R().turn();
+        const rotti = breakPactsForWar(player, altro.id);
+        const w = {
+            id: newTradeId(), dal: turno, aggr: player.id, dif: altro.id,
+            membri: [
+                { id: player.id, lato: 'A', capo: true, dal: turno, ritiro: null },
+                { id: altro.id, lato: 'B', capo: true, dal: turno, ritiro: null }
+            ],
+            paceDa: null, fine: null
+        };
+        if (!Array.isArray(player.guerre)) player.guerre = [];
+        player.guerre.push(w);
+        pushPactNotice(altro, { tipo: 'guerraSubita', conNome: player.name, guerra: w.id });
+        warAudience(w).forEach(p => pushPactNotice(p, {
+            tipo: 'guerraDichiarata', conNome: player.name, controNome: altro.name, guerra: w.id
+        }));
+        turnLog(player, { az: 'guerra', contro: altro.name });
+        E().refresh(); E().save();
+        return done('Hai dichiarato guerra a ' + altro.name + '. I regni vicini sono stati avvisati: ' +
+            'ogni turno di guerra vale ' + W().LEADER_QUOTA + ' monete di bottino.' + rotti, { prov: homeId(player) });
+    }
+
+    function joinWar(player, warId, lato) {
+        const turnErr = requireTurn(player); if (turnErr) return turnErr;
+        const w = warById(warId);
+        if (!w || w.fine) return fail('Questa guerra è finita.');
+        if (lato !== 'A' && lato !== 'B') return fail('Scegli uno schieramento.');
+        const gia = W().memberOf(w, player.id);
+        if (gia) return fail(gia.ritiro != null ? 'Ti sei ritirato da questa guerra.' : 'Sei già schierato.');
+        if (!warJoinable(player).some(x => x.id === w.id)) {
+            return fail('Puoi schierarti solo se sei in contatto con uno dei due regni in guerra.');
+        }
+        const nemicoId = W().leaderOf(w, W().other(lato));
+        const rotti = breakPactsForWar(player, nemicoId);
+        w.membri.push({ id: player.id, lato, capo: false, dal: R().turn(), ritiro: null });
+        warNotifyMembers(w, { tipo: 'guerraAlleato', conNome: player.name, lato,
+            capoNome: nameOf(W().leaderOf(w, lato)) }, player.id);
+        E().refresh(); E().save();
+        return done('Ti sei schierato con ' + nameOf(W().leaderOf(w, lato)) + ' contro ' + nameOf(nemicoId) +
+            ': ogni turno ti vale ' + W().ALLY_QUOTA + ' monete se vincete.' + rotti, { prov: homeId(player) });
+    }
+
+    function leaveWar(player, warId) {
+        const turnErr = requireTurn(player); if (turnErr) return turnErr;
+        const w = warById(warId);
+        if (!w || w.fine) return fail('Questa guerra è finita.');
+        const m = W().memberOf(w, player.id);
+        if (!m || m.ritiro != null) return fail('Non sei schierato in questa guerra.');
+        if (m.capo) return fail('Chi guida lo schieramento non si ritira: può solo arrendersi o fare pace.');
+        m.ritiro = R().turn();
+        warNotifyMembers(w, { tipo: 'guerraRitiro', conNome: player.name }, player.id);
+        E().refresh(); E().save();
+        return done('Ti sei ritirato dalla guerra. La tua quota resta di ' + W().quotaOf(w, m, R().turn()) +
+            ' monete: se il tuo schieramento perde la paghi, se vince non incassi.', { prov: homeId(player) });
+    }
+
+    // Chiude la guerra. `vince` null = pace bianca. Con un vincitore, ogni
+    // perdente paga subito quel che ha; il resto diventa debito, spartito fra i
+    // vincitori con la stessa proporzione.
+    function finishWar(w, vince) {
+        const turno = R().turn();
+        w.fine = { turno, vince: vince || null, bianca: !vince, penalizzati: [] };
+        w.paceDa = null;
+        if (!vince) {
+            warNotifyMembers(w, { tipo: 'guerraPace' });
+            return { bottino: 0 };
+        }
+        const s = W().settlement(w, vince, turno);
+        s.payers.forEach(pay => {
+            const p = playerOf(pay.id);
+            if (!p) return;
+            const subito = Math.max(0, Math.min(p.monete || 0, pay.dovuto));
+            p.monete = (p.monete || 0) - subito;
+            W().split(subito, s.receivers).forEach(x => {
+                const r = playerOf(x.id); if (r && x.parte) r.monete = (r.monete || 0) + x.parte;
+            });
+            const resto = pay.dovuto - subito;
+            if (resto > 0) {
+                if (!Array.isArray(p.debitiGuerra)) p.debitiGuerra = [];
+                W().split(resto, s.receivers).forEach(x => {
+                    if (x.parte > 0) p.debitiGuerra.push({ verso: x.id, resto: x.parte, guerra: w.id, nome: warName(w) });
+                });
+            }
+        });
+        w.membri.forEach(m => {
+            const p = playerOf(m.id); if (!p) return;
+            const vinto = m.lato === vince;
+            let importo = 0;
+            if (vinto) {
+                const mio = W().split(s.bottino, s.receivers).find(x => sameId(x.id, m.id));
+                importo = mio ? mio.parte : 0;
+            } else {
+                const mio = s.payers.find(x => sameId(x.id, m.id));
+                importo = mio ? mio.dovuto : 0;
+            }
+            pushPactNotice(p, {
+                tipo: vinto ? 'guerraVinta' : 'guerraPersa', guerra: w.id, guerraNome: warName(w),
+                conNome: nameOf(W().leaderOf(w, W().other(vince))), importo
+            });
+        });
+        return { bottino: s.bottino };
+    }
+
+    function surrenderWar(player, warId) {
+        const turnErr = requireTurn(player); if (turnErr) return turnErr;
+        const w = warById(warId);
+        if (!w || w.fine) return fail('Questa guerra è finita.');
+        const m = W().memberOf(w, player.id);
+        if (!m || !m.capo) return fail('Solo chi guida lo schieramento può chiedere la resa.');
+        const r = finishWar(w, W().other(m.lato));
+        E().refresh(); E().save();
+        return done('Ti sei arreso. Il bottino di ' + r.bottino + ' monete va ai vincitori; ' +
+            'quel che non puoi pagare ora diventa debito (al massimo ' + W().DEBT_MAX + ' a turno).', { prov: homeId(player) });
+    }
+
+    function whitePeace(player, warId) {
+        const turnErr = requireTurn(player); if (turnErr) return turnErr;
+        const w = warById(warId);
+        if (!w || w.fine) return fail('Questa guerra è finita.');
+        const m = W().memberOf(w, player.id);
+        if (!m || !m.capo) return fail('Solo chi guida lo schieramento può trattare la pace.');
+        if (!W().whitePeaceOpen(w, R().turn())) {
+            return fail('La pace bianca si fa solo nei primi ' + W().WHITE_PEACE_TURNS + ' turni di guerra.');
+        }
+        const altroId = W().leaderOf(w, W().other(m.lato));
+        if (w.paceDa != null && sameId(w.paceDa, altroId)) {
+            finishWar(w, null);
+            E().refresh(); E().save();
+            return done('Pace bianca con ' + nameOf(altroId) + ': la guerra finisce, nessuno paga.', { prov: homeId(player) });
+        }
+        if (w.paceDa != null && sameId(w.paceDa, player.id)) return fail('Hai già proposto la pace: aspetta la risposta.');
+        w.paceDa = player.id;
+        const altro = playerOf(altroId);
+        if (altro) pushPactNotice(altro, { tipo: 'guerraPaceProposta', conNome: player.name, guerra: w.id });
+        E().refresh(); E().save();
+        return done('Hai proposto la pace bianca a ' + nameOf(altroId) + '.', { prov: homeId(player) });
+    }
+
+    // Sussidio di guerra: monete a un membro attivo del proprio schieramento.
+    function warSubsidy(player, warId, toId, amount) {
+        const turnErr = requireTurn(player); if (turnErr) return turnErr;
+        const w = warById(warId);
+        if (!w || w.fine) return fail('Questa guerra è finita.');
+        const m = W().memberOf(w, player.id);
+        if (!m || m.ritiro != null) return fail('Non sei schierato in questa guerra.');
+        const dest = W().memberOf(w, toId);
+        if (!dest || dest.ritiro != null || dest.lato !== m.lato || sameId(toId, player.id)) {
+            return fail('Puoi finanziare solo un regno del tuo schieramento.');
+        }
+        const n = Math.floor(Number(amount));
+        if (!(n > 0)) return fail('Indica quante monete mandare.');
+        if (n > (player.monete || 0)) return fail('Hai solo ' + (player.monete || 0) + ' monete.');
+        const altro = playerOf(toId);
+        if (!altro) return fail('Regno sconosciuto.');
+        player.monete -= n;
+        altro.monete = (altro.monete || 0) + n;
+        pushPactNotice(altro, { tipo: 'guerraSussidio', conNome: player.name, importo: n, guerra: w.id });
+        turnLog(player, { az: 'sussidio', a: altro.name, n });
+        E().refresh(); E().save();
+        return done('Hai mandato ' + n + ' monete a ' + altro.name + ' per la guerra.', { prov: homeId(player) });
+    }
+
+    // Attaccare chi si è appena arreso (nel turno della resa o in quello dopo)
+    // costa prestigio ai vincitori — una volta per guerra.
+    function warResaPenalty(player, difRegno) {
+        const turno = R().turn();
+        let testo = '';
+        allWars().forEach(w => {
+            if (!w.fine || w.fine.bianca || !w.fine.vince) return;
+            if (turno > w.fine.turno + 1) return;
+            const mio = W().sideOf(w, player.id), suo = W().sideOf(w, difRegno.id);
+            if (mio !== w.fine.vince || suo !== W().other(w.fine.vince)) return;
+            if (!Array.isArray(w.fine.penalizzati)) w.fine.penalizzati = [];
+            if (w.fine.penalizzati.some(id => sameId(id, player.id))) return;
+            w.fine.penalizzati.push(player.id);
+            player.puntiPrestigio = Math.max(0, (player.puntiPrestigio || 0) - W().RESA_PRESTIGE);
+            testo = ' Hai colpito ' + difRegno.name + ' subito dopo la resa: −' + W().RESA_PRESTIGE + ' prestigio.';
+        });
+        return testo;
+    }
+
+    // A fine giro: si prelevano i debiti di guerra (al massimo DEBT_MAX a testa),
+    // le guerre di un capo senza più province finiscono con la sua resa, e le
+    // guerre concluse da più di un turno si archiviano.
+    function tickWars() {
+        const turno = R().turn();
+        R().players().forEach(p => {
+            const debiti = Array.isArray(p.debitiGuerra) ? p.debitiGuerra : [];
+            if (!debiti.length) return;
+            let budget = Math.max(0, Math.min(W().DEBT_MAX, p.monete || 0));
+            debiti.forEach(d => {
+                if (!(budget > 0)) return;
+                const rata = Math.min(budget, d.resto);
+                const cred = playerOf(d.verso);
+                p.monete -= rata; budget -= rata; d.resto -= rata;
+                if (cred) cred.monete = (cred.monete || 0) + rata;
+            });
+            p.debitiGuerra = debiti.filter(d => d.resto > 0);
+        });
+        openWars().forEach(w => {
+            const a = playerOf(w.aggr), b = playerOf(w.dif);
+            const aVivo = a && E().ownedPaths(a.name).length, bVivo = b && E().ownedPaths(b.name).length;
+            if (!aVivo && bVivo) finishWar(w, 'B');
+            else if (!bVivo && aVivo) finishWar(w, 'A');
+            else if (!aVivo && !bVivo) finishWar(w, null);
+        });
+        R().players().forEach(p => {
+            if (!Array.isArray(p.guerre)) return;
+            p.guerre = p.guerre.filter(w => !w.fine || w.fine.turno >= turno - 1);
+        });
+    }
+
     // CONSENSO ALL'ATTACCO (regola dell'utente): il PROPRIETARIO concede a un
     // partner di colpire una PROPRIA provincia senza che il patto si rompa. Vive
     // come un permesso una-tantum sul record di chi lo concede: [{chi, prov}].
@@ -5203,6 +5483,8 @@
         if (res.attackerWins) rientri = rientri.concat(homeCorps(player, c => c.prov === toId));
         noticeCorpsReturn(rientri, null, player);
         msg += corpsReturnText(rientri, player);
+        // GUERRA DICHIARATA: colpire chi si è appena arreso costa prestigio.
+        if (difRegno) msg += warResaPenalty(player, difRegno);
 
         E().redrawProvince(from);
         E().redrawProvince(to);
@@ -6871,6 +7153,9 @@
         pactRefusedRecently,
         // Contatto via mare: una nave porta l'ambasciatore a chi non confina.
         seaContact, seaContactTargets, seaContactUsed,
+        // GUERRA DICHIARATA (§Guerra): conti puri in js/wars.js.
+        declareWar, joinWar, leaveWar, surrenderWar, whitePeace, warSubsidy, tickWars,
+        allWars, openWars, warsOf, warTargets, warJoinable, warAudience,
         // A cosa serve l'alleanza: chiedere rinforzi (indicando DOVE servono) e
         // marciare in aiuto in fase d'attacco invece di colpire.
         askReinforcements, cancelHelp, sendReinforcements, helpInbox, helpOutbox, expireHelpRequests,

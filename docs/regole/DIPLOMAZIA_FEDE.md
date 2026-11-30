@@ -44,6 +44,53 @@ Vedere un regno (nebbia, spia, portata di una nave) **non** basta.
 
 **Condivisione vista**: oggi la vista sulle province dell'alleato arriva **automaticamente** col privilegio `vista` dell'alleanza (`sharesVision` / `GRANTS.alleanza`), non come condivisione opt-in separata. (Una "condividi vista" esplicita e opt-in resta un'estensione futura.)
 
+## Guerra dichiarata (`js/wars.js`, dal 2026-11-30)
+
+Una guerra ufficiale fra due regni, con un **bottino** che cresce ogni turno e che lo sconfitto paga alla fine. Gli altri regni possono schierarsi: conviene farlo presto.
+
+### Dichiarazione
+- Si dichiara dal foglio **Diplomazia**, solo a un regno **in contatto** (vedi *Con chi si può trattare*). Niente guerre a regni lontani che non si conoscono.
+- Dichiarare guerra a un regno con cui si ha un patto attivo **rompe il patto**, con la penalità di standing (e di prestigio, se è un'alleanza) già prevista.
+- La dichiarazione arriva come avviso (`pattiAvvisi`) a **tutti i regni in contatto con l'aggressore o con l'aggredito**.
+
+### Schierarsi
+- Ogni schieramento ha un **nome di alleanza** fatto dagli aggettivi dei regni: prima il capo, poi gli alleati nell'ordine di entrata ("Alleanza polacco-svedese", "franco-spagnola", "unghero-germanica"; oltre tre regni "(+N)"). Senza alleati è il nome del capo. Tabella in `Wars.allianceName` (`js/wars.js`).
+- Ogni regno avvisato può schierarsi con una delle due parti, in qualunque turno finché la guerra è aperta.
+- Un regno che ha un patto con entrambi deve scegliere: schierarsi contro uno dei due **rompe il patto** con quello.
+- L'alleato **non è obbligato a combattere**. Può anche solo **finanziare** la guerra, mandando monete al capo del suo schieramento (*sussidio di guerra*, azione nuova).
+- **Ritirarsi**: un alleato può uscire dalla guerra in qualunque momento, **gratis**. La sua quota si **congela** al turno del ritiro e resta nel conto:
+  - se il suo schieramento **perde**, paga la quota congelata come gli altri;
+  - se il suo schieramento **vince**, **non incassa** nulla.
+  Ritirarsi limita il debito, non lo cancella: conviene sostenere l'alleato fino in fondo.
+
+### Bottino
+Ogni partecipante matura una **quota** a ogni turno di guerra:
+
+| Chi | Quota | Da quando |
+|---|---|---|
+| Capo di schieramento (aggressore o aggredito) | 100 monete / turno | dalla dichiarazione |
+| Alleato | 50 monete / turno | dal turno in cui si è schierato |
+
+A guerra finita:
+- **Chi perde paga**: lo sconfitto e ciascun suo alleato versano la propria quota maturata. La somma è il **bottino**.
+- **Chi vince spartisce**: il bottino si divide fra il vincitore e i suoi alleati **in proporzione alle loro quote maturate** (100 a turno il capo, 50 a turno l'alleato).
+- **Debito**: chi non può pagare subito versa quanto ha e il resto diventa debito. Il debito si preleva **d'obbligo a ogni turno**, **al massimo 200 monete a turno**, finché non è saldato. Le rate vanno ai vincitori con la stessa proporzione.
+
+### Fine della guerra
+- **Resa**: uno dei due capi chiede la resa e diventa lo sconfitto. È l'unico modo di perdere: la caduta della Capitale **non** obbliga alla resa.
+- **Pace bianca**: possibile solo **nei primi 3 turni** di guerra, se tutti e due i capi la accettano. Nessun bottino, nessun pagamento.
+- **Attaccare dopo la resa**: attaccare lo sconfitto nel turno subito dopo la resa costa **−2 punti prestigio**.
+
+### Nel motore
+- Conti puri in `js/wars.js` (quote, spartizione, pace bianca). Mutatori in `game-actions.js`: `declareWar`, `joinWar`, `leaveWar`, `surrenderWar`, `whitePeace`, `warSubsidy`; `tickWars` a fine giro (rate dei debiti, archivio).
+- La guerra vive sul record dell'aggressore (`player.guerre`); i debiti su quello del debitore (`player.debitiGuerra`).
+- Un capo che resta senza province perde la guerra a fine giro.
+- Plancia: foglio 🕊 → **⚔ Guerre in corso**: stemmi, mini mappa coi colori dei due capi (ogni schieramento: 75% colore del capo + 25% media degli alleati; tratteggio sui difensori se i due colori si somigliano). Chat di gruppo per schieramento: 💬 Consiglio di guerra (messaggi con `gruppo`), quote e bottino, azioni.
+- Avvisi in `pattiAvvisi` (tipi `guerra*`).
+
+### Da decidere
+- I bot: come decidono se schierarsi (`bot.js`). Oggi non si schierano, non si arrendono e non dichiarano guerra.
+
 ## Standing (`Diplomacy.standing`)
 - Numero −100 / +100 per coppia di regni.
 - `why[]`: lista motivi (tradimento, patto rispettato, aiuto...); si sfuma nel tempo (`fade`).
