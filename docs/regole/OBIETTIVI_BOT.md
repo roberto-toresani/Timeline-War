@@ -32,6 +32,8 @@ Le chiavi sono rimaste quelle vecchie (le usano partita in corso, dottrine, even
 - **Punta di lancia**: reclute e spostamenti ammassati su una provincia di partenza (`spearhead`), non spalmati.
 - **Strade solo verso risorse o Città**, passando dalle intermedie (`nextRoad`).
 - **Province cruciali** (Mercato, Città, risorse) al confine con un regno: almeno 3 uomini (`CRUCIAL_MIN`).
+- **I costi in uomini** (Mercato 3, Strada 1) si pagano solo con gli uomini OLTRE il presidio della provincia (`mobili`, non `spare`); il Mercato va prima in una provincia che non confina con regni (bug dei Mongoli: Mercato a Merz, confine lasciato a 2).
+- **La peste si prepara prima**: da 8 turni prima della Peste Nera la Sanità in Capitale passa davanti alle altre migliorie e le sue risorse diventano un bisogno (banca, carovane).
 - **Spostamenti dal ciclo III**: una mossa a catena col grosso (`chainMovePlan`) o fino a 3 da 5 uomini.
 - **Saper fermarsi**: dopo un assalto respinto, niente ritorno sulla stessa provincia nel turno e margine in più contro quel regno.
 - **Patti**: dopo una guerra in stallo e coi vicini della stessa fede; il rancore li blocca (`holdsGrudge`).

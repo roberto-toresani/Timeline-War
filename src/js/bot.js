@@ -829,14 +829,18 @@
         // secondo turno) ma sparpaglia le reclute non trovava mai una provincia
         // che potesse pagarlo, e lo costruiva al sesto turno. Se il Mercato è
         // in programma e nessun sito può pagarlo, si riempie quello più vicino.
+        // Il sito si sceglie come lo sceglierà siteFor — interno prima, poi meno
+        // minacciato — e si riempie fino a pagare il costo OLTRE il presidio.
         if (cap && wantsBuild(player, 'mercato', st, s) && !siteFor(player, 'mercato', s, og)) {
             const serve = (GR().COSTS.mercato || {}).soldati || 3;
             const sito = prov.filter(p => {
                 const u = unitsAt(p.id) || {};
                 return !(u.capitale || u.citta || u.fortezza);
-            }).sort((a, b) => b.spare - a.spare)[0];
+            }).sort((a, b) =>
+                (kingdomBorder(player, a.id) - kingdomBorder(player, b.id)) ||
+                (a.minaccia - b.minaccia) || (b.mobili - a.mobili))[0];
             if (sito) {
-                const n = Math.min(serve - sito.spare, pool, roomAt(sito.id));
+                const n = Math.min(serve + Math.max(1, sito.presidio) - sito.truppe, pool, roomAt(sito.id));
                 if (n > 0) { piano.push({ id: sito.id, n }); pool -= n; }
             }
         }
@@ -979,7 +983,10 @@
                     if (collegate.has(n)) {
                         // `x` è scollegata e tocca la rete: qui va la prima strada.
                         if (E().hasRoad(x, n)) continue;
-                        const paga = GR().spendableTroops(troopsAt(n));
+                        // Il soldato della strada esce dall'aggancio: solo se resta
+                        // sopra il presidio che quel confine richiede (holdFloor).
+                        const paga = Math.min(GR().spendableTroops(troopsAt(n)),
+                            troopsAt(n) - holdFloor(player, n));
                         if (!gratis && paga < serve) continue;
                         trovato = { a: n, b: x, paga };
                         break;
@@ -1100,8 +1107,13 @@
             if (insediamento && u.mercato) return false;
             return true;
         });
+        // Il costo in uomini si paga con quelli OLTRE il presidio della provincia
+        // (`mobili`: oltre il minimo del §5 E oltre quel che il confine richiede,
+        // holdFloor), non oltre il solo minimo. Bug dei Mongoli (turno 32): il
+        // Mercato a Merz, 5 uomini davanti ai 7 degli Abbasidi, ne pagò 3 e lasciò
+        // quel confine a 2.
         if (serve) {
-            const paganti = prov.filter(p => p.spare >= serve);
+            const paganti = prov.filter(p => p.mobili >= serve);
             if (!paganti.length) return null;
             prov = paganti;
         }
@@ -1127,10 +1139,17 @@
         // Città e Mercato: nell'entroterra collegato, dove non verranno presi il
         // turno dopo. (Il Mercato deve stare in una provincia del regno e basta,
         // ma metterlo in prima linea è un modo per regalarlo al vicino.)
+        // Prima le province che non toccano nessun regno (interne o solo verso
+        // terre di nessuno), poi la minaccia più bassa.
         const rete = GA().connectedOf(player);
         const buone = prov.filter(p => rete.has(p.id));
         const pool = buone.length ? buone : prov;
-        return pool.slice().sort((a, b) => a.minaccia - b.minaccia)[0] || null;
+        return pool.slice().sort((a, b) =>
+            (kingdomBorder(player, a.id) - kingdomBorder(player, b.id)) || (a.minaccia - b.minaccia))[0] || null;
+    }
+    // 1 se la provincia confina con un regno (non in pace con noi), 0 se no.
+    function kingdomBorder(player, id) {
+        return enemyThreatInfo(player, id).regni > 0 ? 1 : 0;
     }
 
     function canBuild(player, type, provId) {
@@ -1384,6 +1403,8 @@
     // i giocatori, al turno 28, avevano 6-9 migliorie in Capitale, i bot 0-2.
     const WELFARE_RESERVE = 1;
     const WELFARE_ROAD_STONE = 3;
+    const PLAGUE_PREP_TURNS = 8;     // quanti decenni prima della peste si comincia a prepararla
+    const PLAGUE_SAFE_SANITA = 5;    // con 5 migliorie di Sanità la peste fa il danno minimo (plagueTier)
     const WELFARE_PER_TURN = 2;  // quante migliorie al massimo per turno
     // MANUTENZIONE: c'è un debito o una struttura dormiente che le scorte di
     // adesso possono pagare? (payUpkeep paga quel che può, quindi basta una
@@ -1422,6 +1443,26 @@
         return true;
     }
 
+    // La peste è vicina (o in corso) e la Capitale non ha ancora tutte le
+    // migliorie di Sanità? Una sola lettura, usata da welfarePlan e resourceNeed.
+    function plagueThreat(player, st) {
+        if (!st || !st.cap) return false;
+        const peste = (root.Events && root.Events.byId) ? root.Events.byId('peste-nera') : null;
+        if (!peste) return false;
+        const turno = R().turn();
+        return turno >= peste.turn - PLAGUE_PREP_TURNS && turno <= (peste.fino || peste.turn) &&
+            (st.m.sanita || 0) < PLAGUE_SAFE_SANITA;
+    }
+    // Le risorse delle migliorie di Sanità non ancora costruite sulla Capitale.
+    function plagueResources(player, st) {
+        if (!plagueThreat(player, st)) return [];
+        const built = new Set(E().welfare(st.cap).map(e => e.key));
+        const idx = GR().WELFARE_INDEX;
+        const out = new Set();
+        Object.keys(idx).forEach(k => { if (idx[k].cat === 'sanita' && !built.has(k)) out.add(idx[k].res); });
+        return Array.from(out);
+    }
+
     function welfarePlan(player, s, st) {
         if (!st || !st.cap || typeof root.Popularity === 'undefined') return [];
         const cap = st.cap;
@@ -1432,6 +1473,12 @@
         const idx = GR().WELFARE_INDEX;
         const out = [];
         const riserva = { pietra: nextRoad(player, st) ? WELFARE_ROAD_STONE : WELFARE_RESERVE };
+        // LA PESTE SI PREPARA PRIMA (astuzia da giocatore): ogni miglioria di
+        // Sanità sulla Capitale riduce i morti della Peste Nera, fino al minimo con
+        // 5 (plagueTier). Nei decenni che la precedono, e finché dura, la Sanità
+        // passa davanti a tutto. Le date vengono da events.js, non da un numero
+        // copiato qui.
+        const temiPeste = plagueThreat(player, st);
 
         while (out.length < WELFARE_PER_TURN) {
             let best = null;
@@ -1444,10 +1491,14 @@
                 const cur = (cat === 'sanita') ? m.sanita : m.felicita;
                 const delta = (cat === 'sanita') ? { sanita: cur + 1 } : { felicita: cur + 1 };
                 const gain = root.Popularity.gainIf(m, delta);
-                if (gain <= 0) return;                       // non muove il Benessere
+                if (gain <= 0 && !(temiPeste && cat === 'sanita')) return;   // non muove il Benessere (salvo la peste)
                 // Priorità alla risorsa di cui ha PIÙ eccedenza; a parità, il
                 // guadagno maggiore. È così che "completa in base a ciò che ha".
-                if (!best || have > best.have || (have === best.have && gain > best.gain)) {
+                // Con la peste alle porte la Sanità viene prima di tutto.
+                const urgente = temiPeste && cat === 'sanita';
+                const bestUrgente = best && temiPeste && best.cat === 'sanita';
+                if (bestUrgente && !urgente) return;
+                if (!best || (urgente && !bestUrgente) || have > best.have || (have === best.have && gain > best.gain)) {
                     best = { k, cat, cur, gain, res, have };
                 }
             });
@@ -1669,6 +1720,13 @@
                 if (serve && (scorte[k] || 0) < serve) need[k] = Math.max(need[k], 1);
             });
         }
+
+        // LA PESTE IN ARRIVO: le risorse delle migliorie di Sanità che mancano
+        // sulla Capitale diventano un bisogno vero, così banca e carovane le
+        // procurano in tempo (welfarePlan le costruisce per prime).
+        plagueResources(player, st).forEach(k => {
+            if ((scorte[k] || 0) < GR().WELFARE_COST + WELFARE_RESERVE) need[k] = Math.max(need[k], 0.9);
+        });
 
         // L'abbondanza raffredda il desiderio, ma non cancella un fabbisogno già
         // contato: dieci Pietra con dieci province da collegare restano poche.
