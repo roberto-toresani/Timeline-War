@@ -536,6 +536,23 @@
         return c.y >= nord;
     }
 
+    // IL LIMITE NORD (dottrina `limiteNord`, il Mali): oltre il bordo
+    // settentrionale di quella provincia il regno non si espande. La geografia non
+    // cambia mai, quindi il bordo si misura una volta sola per dottrina.
+    const northEdgeCache = new Map();
+    function beyondNorthLimit(doc, provId) {
+        if (!doc || !doc.limiteNord) return false;
+        let bordo = northEdgeCache.get(doc.limiteNord);
+        if (bordo === undefined) {
+            const ref = pathOf(doc.limiteNord);
+            bordo = ref ? ref.getBBox().y : null;
+            northEdgeCache.set(doc.limiteNord, bordo);
+        }
+        if (bordo === null) return false;
+        const c = E().provinceCenter ? E().provinceCenter(pathOf(provId)) : null;
+        return !!c && c.y < bordo;
+    }
+
     // COSA PUÒ ATTACCARE QUESTO CARATTERE (s.guerra). Difendersi vale per tutti:
     // riprendersi una provincia strappata (rancore o aggressione recente) e
     // rispondere a chi ci ha invaso negli ultimi decenni è sempre permesso — è
@@ -763,6 +780,7 @@
                 }
                 if (doc) {
                     if (DOC().forbids(doc, n)) return;
+                    if (beyondNorthLimit(doc, n)) return;
                     if (DOC().keepsPeaceWith(doc, t.owner, n)) return;
                     if (DOC().onlyGoals(doc) && !DOC().isMeta(doc, n) && !grudgeAgainst(player, n)) return;
                     if (DOC().isFriend(doc, t.owner) && !DOC().isMeta(doc, n)) return;
@@ -1177,6 +1195,7 @@
             // libere con una risorsa, per il Chiuso nulla salvo riprendersi il suo.
             const doc = doctrineOf(player);
             const prede = seaPreyFrom(player, p.id).filter(id =>
+                !beyondNorthLimit(doc, id) &&
                 profileAllows(player, s, doc, { id, owner: ownerAt(id) || 'Neutrale', viaMare: true }));
             if (!prede.length) return;
             // Uomini che resterebbero da imbarcare dopo aver pagato la ciurma e
@@ -1264,6 +1283,7 @@
             GA().expeditionTargets(player, exp).forEach(t => {
                 if (t.mia) return;                       // tornare a casa non è una colonia
                 if (DOC().forbids(doc, t.id)) return;
+                if (beyondNorthLimit(doc, t.id)) return;
                 const altro = (t.owner && t.owner !== 'Neutrale')
                     ? R().players().find(p => p.name === t.owner) : null;
                 if (altro && D() && D().grantsNonAggression(player, altro)) return;
@@ -1905,6 +1925,7 @@
                 // le province che contavano): difendersi non è espandersi.
                 if (doc) {
                     if (DOC().forbids(doc, t.id)) return;
+                    if (beyondNorthLimit(doc, t.id)) return;
                     if (DOC().onlySea(doc) && !t.viaMare) return;
                     if (DOC().keepsPeaceWith(doc, t.owner, t.id)) return;
                     if (DOC().onlyGoals(doc) && !DOC().isMeta(doc, t.id) &&

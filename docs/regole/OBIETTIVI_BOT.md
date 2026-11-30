@@ -35,7 +35,7 @@ Le chiavi sono rimaste quelle vecchie (le usano partita in corso, dottrine, even
 - **Spostamenti dal ciclo III**: una mossa a catena col grosso (`chainMovePlan`) o fino a 3 da 5 uomini.
 - **Saper fermarsi**: dopo un assalto respinto, niente ritorno sulla stessa provincia nel turno e margine in più contro quel regno.
 - **Patti**: dopo una guerra in stallo e coi vicini della stessa fede; il rancore li blocca (`holdsGrudge`).
-- Dottrina: `pattiAmici` (patto per amico), `custodia` (il Mali contro i Mori a sud della sua frontiera).
+- Dottrina: `pattiAmici` (patto per amico), `custodia` (il Mali contro i Mori a sud della sua frontiera), `limiteNord` (il Mali non conquista oltre il bordo nord della Mauritania: fuori West Sahara e Sahara, dentro Timbuktu e Niger).
 
 ## 6 regole essenziali bot (per non bloccarsi)
 0. **Dove costruire la Capitale** (`capitalScore`): protezione + risorse + uomini presenti.

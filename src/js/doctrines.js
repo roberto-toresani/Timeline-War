@@ -25,6 +25,8 @@
 //   custodia     { contro:[regni], peso }: chi tocca le tue terre o quelle più a
 //                sud della tua frontiera settentrionale diventa, LÌ, un nemico
 //                (il Mali contro i Mori)
+//   limiteNord   id di una provincia: non si conquista niente il cui centro stia
+//                più a nord del suo bordo settentrionale (il Mali e la Mauritania)
 //   nemici       regni da colpire per primi, e con cui non si firma niente
 //   pesoNemici   moltiplicatore del punteggio d'attacco contro un nemico
 //   mete         province che valgono più di ogni altra cosa finché non sono tue
@@ -277,6 +279,11 @@
             bot: 'espansione',
             fede: 'animisti',
             custodia: { contro: ['Emirato dei Mori'], peso: 1.8 },
+            // Non si espande PIÙ A NORD della Mauritania (regola dell'utente): il
+            // deserto e il Maghreb non sono la sua storia. Il limite è il bordo
+            // settentrionale della Mauritania — fuori West Sahara, Sahara e
+            // Sahara orientale; dentro Inner Mauritania, Timbuktu e il Niger.
+            limiteNord: 'Mauritania',
             chat: {
                 generico: [
                     'L\'oro del Mali passa per le nostre carovane. Chi vuole commerciare è il benvenuto.',

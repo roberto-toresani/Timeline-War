@@ -40,6 +40,7 @@ Province: Tabriz, Urmia, Erzurum, Diyarbakir (6 uomini). Marcia → Terra Santa 
 - **Bulgaria**: carattere Chiuso, `soloMete` → Bulgaria; alleanza cercata con la Rus' e non belligeranza coi Bizantini (`pattiAmici`); nemica l'Ungheria, nessun patto coi musulmani.
 - **Portogallo**: carattere Mercante (`opportunista`).
 - **Impero del Mali** (creato dall'admin, nessun evento): Equilibrato; `custodia` contro i Mori a sud della sua frontiera settentrionale.
+  Non si espande oltre il bordo nord della Mauritania (`limiteNord`).
 - **Norvegia+Svezia**: 10 uomini, Danimarca vietata, meta condivisa Finlandia.
 
 ## Peste Nera (turni 35-40 inclusi)
