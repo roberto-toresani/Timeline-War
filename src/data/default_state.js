@@ -170,7 +170,6 @@ const DEFAULT_RESOURCES = {
     "Tasmania": "bestiame",
     "Taurida": "bestiame",
     "Tennessee": "legno",
-    "Tobolsk": "bestiame",
     "Tohoku": "legno",
     "Toledo": "grano",
     "Tonkin": "pietra",
