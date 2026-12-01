@@ -106,9 +106,12 @@
     // Senza questo l'estremo sarebbe "il moderato ma di più" e la terra di un
     // regno amatissimo finirebbe per rendere il doppio di sé stessa.
     //
-    // Pesano uguale, a occhio: su un ciclo intero fanno 5 cavalieri contro 1000
-    // monete, che è il prezzo di una Città. Da ritarare col simulatore.
-    const PERK_CAVALIERE_OGNI = 2;     // turni fra un cavaliere e l'altro
+    // Dal 2026-12-01 (regola dell'utente) la nobiltà dà UN CAVALIERE A OGNI
+    // TURNO, da schierare dove si vuole (serbatoio `cavalieriDaSchierare`): con
+    // la diserzione per il Grano più dura, il ramo militare doveva farsi
+    // sentire. Su un ciclo fanno 10 cavalieri contro le 1000 monete del popolo:
+    // non pesano più uguale, da ritarare col simulatore se serve.
+    const PERK_CAVALIERE_OGNI = 1;     // turni fra un cavaliere e l'altro (prima 2)
     const PERK_MONETE = 100;           // monete per turno
 
     // Il privilegio si PERDE a ogni inizio ciclo, perché il ritorno
@@ -121,7 +124,9 @@
             return {
                 cavaliere: ((turno || 1) % PERK_CAVALIERE_OGNI === 0) ? 1 : 0,
                 monete: 0,
-                testo: '1 cavaliere ogni ' + PERK_CAVALIERE_OGNI + ' turni'
+                testo: PERK_CAVALIERE_OGNI === 1
+                    ? '1 cavaliere a turno, da schierare dove vuoi'
+                    : '1 cavaliere ogni ' + PERK_CAVALIERE_OGNI + ' turni, da schierare dove vuoi'
             };
         }
         if (g === 2) {

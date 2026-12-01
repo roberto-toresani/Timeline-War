@@ -25,6 +25,13 @@ Asse **nobiltà ↔ popolo**: ogni scelta sposta l'ago.
 - Popolo: costo reclute ridotto (apposta), produzione maggiore, meno toleranza militare.
 `player.politica` = valore corrente dell'asse; impatta `popularityFactors`.
 
+**Privilegi dei gradi estremi** (`Politics.perks`):
+- **Nobiltà forte** (−2) **[REGOLA, utente 2026-12-01]**: **1 cavaliere a ogni turno**, da schierare
+  **liberamente** dove si vuole (serbatoio `cavalieriDaSchierare`, azione `deployKnight` in fase Schieramento).
+  Prima era 1 ogni 2 turni (`PERK_CAVALIERE_OGNI` 2 → 1). Arriva solo da quando i cavalieri sono sbloccati (ciclo II).
+- **Popolo forte** (+2): +100 monete a turno (`PERK_MONETE`).
+- Su un ciclo: 10 cavalieri contro 1000 monete — non più alla pari, da ritarare se serve.
+
 **Decreti** (`Politics.DECREES`, mutati da `issueDecree`). *Concedi un feudo* (→ nobiltà, dal 2026-11-27): su qualunque provincia propria **non Capitale** con **almeno 5 uomini schierati** (cavalieri compresi), Città incluse. La provincia **torna terra di nessuno per sempre** (`cedeToNoOne`): gli uomini restano col barone come presidio (mercenari → fanti normali, cavalieri restano cavalieri); **tutto il resto si distrugge** (Città, Fortezza, Mercato, Strada, Generale, navi, migliorie civiche), strade e rotte potate. Non tocca il raccolto e non lascia voci in `decretiAttivi`; si riprende solo conquistandola. Il bot lo concede solo su terre senza risorsa, Città, Mercato, Generale né Fortezza, preferendo quella con meno uomini.
 
 ## Festa / Malcontento §6.1
