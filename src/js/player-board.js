@@ -2278,7 +2278,8 @@ document.addEventListener('DOMContentLoaded', () => {
         const dorm = ga.dormantList(player);
         if (dorm.length) parts.push('💤 ' + dorm.length + (dorm.length === 1 ? ' struttura dormiente' : ' strutture dormienti'));
         const st = player.manutenzione || {};
-        if (st.grano > 0) parts.push('<span class="warn">mancano ' + st.grano + ' Grano: un fante diserta a ogni turno</span>');
+        if (st.grano > 0) parts.push('<span class="warn">mancano ' + st.grano + ' Grano: fino a ' +
+            (Math.min(GR().GRAIN_DESERT_CAPITAL_MAX, st.grano) + st.grano) + ' fanti disertano a ogni turno</span>');
         if (st.bestiame > 0) parts.push('<span class="warn">mancano ' + st.bestiame + ' Bestiame: un cavaliere diserta a ogni turno</span>');
         if (st.pietraStrade > 0) parts.push('strade dissestate (' + st.pietraStrade + ' Pietra)');
         el.style.display = parts.length ? '' : 'none';
@@ -2322,7 +2323,9 @@ document.addEventListener('DOMContentLoaded', () => {
             if (c.voce === 'truppe') {
                 title += ' ' + c.fanti + ' fanti (1 Grano ogni ' + GR().UPKEEP_MEN_PER + '), ' +
                     c.cavalieri + ' cavalieri (1 Bestiame ogni ' + GR().UPKEEP_KNIGHTS_PER + '). ' +
-                    'Se non paghi diserta un uomo a turno, i mercenari per primi.';
+                    'Se manca Grano, a ogni turno disertano fino a ' + GR().GRAIN_DESERT_CAPITAL_MAX +
+                    ' fanti dalla Capitale e 1 da una provincia a caso (con più di ' + GR().GRAIN_DESERT_MIN_MEN +
+                    ' uomini) per ogni Grano che manca, i mercenari per primi; se manca Bestiame, un cavaliere a turno.';
             } else if (c.voce === 'strutture') {
                 title += ' Capitale e Fortezze 1 Pietra, Città 1 Argilla, Mercati e navi 1 Legno, 1 Pietra ogni ' +
                     GR().UPKEEP_ROADS_PER + ' strade (' + c.strade + '). Chi non paga va dormiente 💤.';
@@ -2429,7 +2432,9 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         const st = pv.debito || {};
-        if (st.grano > 0) line('🏃', 'Grano non pagato: un fante diserta a ogni turno', st.grano + ' Grano', true);
+        if (st.grano > 0) line('🏃', 'Grano non pagato: a ogni turno fino a ' +
+            (Math.min(GR().GRAIN_DESERT_CAPITAL_MAX, st.grano) + st.grano) +
+            ' fanti disertano (Capitale e province a caso)', st.grano + ' Grano', true);
         if (st.bestiame > 0) line('🏃', 'Bestiame non pagato: un cavaliere diserta a ogni turno', st.bestiame + ' Bestiame', true);
         if (st.pietraStrade > 0) line('🛤', 'Strade dissestate: niente strade nuove finché non paghi', st.pietraStrade + ' Pietra', true);
         pv.dormienti.forEach(d => {
@@ -8710,6 +8715,19 @@ document.addEventListener('DOMContentLoaded', () => {
             case 'strade':
                 return 'Strade dissestate: mancano ' + ev.manca + ' Pietra. Niente strade nuove finché non saldi.';
             case 'truppe': {
+                // Grano (regola 2026-12-01): più disertori, Capitale + province a caso.
+                if (Array.isArray(ev.disertori)) {
+                    const n = ev.disertori.length;
+                    const conta = {};
+                    ev.disertori.forEach(id => { conta[id] = (conta[id] || 0) + 1; });
+                    const dove = Object.keys(conta).map(id => conta[id] + ' da ' + where(id) +
+                        (id === ev.capitale ? ' (Capitale)' : '')).join(', ');
+                    return 'Mancano ' + ev.manca + ' ' + resName(ev.res) + ' per le truppe: ' +
+                        (n ? (n === 1 ? 'un fante ha' : n + ' fanti hanno') + ' disertato — ' + dove + '.'
+                           : 'nessuno ha potuto disertare (presidi al minimo).') +
+                        ' Continuerà a ogni turno finché non paghi: fino a ' + GR().GRAIN_DESERT_CAPITAL_MAX +
+                        ' dalla Capitale e 1 da una provincia a caso per ogni Grano che manca.';
+                }
                 const chi = ev.res === 'grano' ? 'fante' : 'cavaliere';
                 return 'Mancano ' + ev.manca + ' ' + resName(ev.res) + ' per le truppe: ' +
                     (ev.disertore ? 'un ' + chi + ' ha disertato da ' + where(ev.prov) + '.'

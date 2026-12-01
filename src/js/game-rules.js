@@ -468,7 +468,8 @@
     //   TRUPPE    — ogni 7 turni GLOBALI, sempre, a ogni livello: è il freno
     //     anti-valanga delle grandi armate.
     // Chi non paga una struttura la trova DORMIENTE (💤): resta in piedi ma non
-    // rende. Chi non paga le truppe perde un disertore a turno finché non salda.
+    // rende. Chi non paga le truppe perde disertori a ogni turno finché non salda
+    // (Grano: vedi GRAIN_DESERT_*; Bestiame: un cavaliere a turno).
     const UPKEEP_EVERY = 4;   // regola dell'utente 2026-11-27 (prima 3)
     const UPKEEP_STRUCT = {
         capitale: { pietra: 1 },
@@ -486,6 +487,16 @@
     const UPKEEP_MEN_PER = 15;      // 1 Grano ogni 15 fanti
     const UPKEEP_KNIGHTS_PER = 5;   // 1 Bestiame ogni 5 cavalieri
     const STRUCT_UPKEEP_LEVEL = 2;  // da questo livello di magazzino le strutture pagano
+
+    // DISERZIONE PER IL GRANO (regola dell'utente 2026-12-01): un fante solo a
+    // turno, magari dalla Capitale, non si sentiva. Ora a ogni turno scoperto,
+    // con N Grano mancanti, se ne vanno:
+    //   · dalla Capitale N fanti, ma al massimo GRAIN_DESERT_CAPITAL_MAX;
+    //   · N fanti da N province DIVERSE scelte a caso, fra quelle (Capitale
+    //     esclusa) con più di GRAIN_DESERT_MIN_MEN uomini.
+    // Es. 3 Grano mancanti → 2 dalla Capitale + 1 ciascuna da 3 province.
+    const GRAIN_DESERT_CAPITAL_MAX = 2;
+    const GRAIN_DESERT_MIN_MEN = 4;
 
     // Le TRUPPE (Grano dei fanti, Bestiame dei cavalieri) hanno una cadenza
     // loro, più lenta delle strutture: ogni 7 turni globali (regola dell'utente).
@@ -1044,6 +1055,7 @@
         UPKEEP_EVERY, UPKEEP_STRUCT, UPKEEP_ORDER, UPKEEP_ROADS_PER, UPKEEP_MEN_PER, UPKEEP_KNIGHTS_PER,
         STRUCT_UPKEEP_LEVEL, isUpkeepTurn, nextUpkeepTurn, structuresPayUpkeep, roadUpkeep,
         TROOP_UPKEEP_EVERY, isTroopUpkeepTurn, nextTroopUpkeepTurn,
+        GRAIN_DESERT_CAPITAL_MAX, GRAIN_DESERT_MIN_MEN,
         troopUpkeep, upkeepBill,
         emptyScorte, formatCost, canAfford, missingText, spendableTroops,
         connected, turnProduction, popEffectOf, defenceBonus, FORT_BONUS, GENERAL_VALUE, generalDefence, plagueTier, plagueVictims,

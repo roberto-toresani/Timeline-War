@@ -2526,6 +2526,46 @@
         return best.id;
     }
 
+    // Un FANTE se ne va da `path`: mercenari per primi, mai sotto il presidio
+    // minimo, mai un cavaliere (quelli rispondono al Bestiame). false se lì
+    // non c'è nessuno che possa partire.
+    function desertFanteFrom(player, path) {
+        const sold = E().countPiece(path, 'soldato'), cav = E().cav(path);
+        if (GR().spendableTroops(sold) <= 0 || sold - cav <= 0) return false;
+        const merc = E().merc(path);
+        E().addPiece(path, 'soldato', -1);
+        if (merc > 0) E().setMerc(path, merc - 1);
+        E().redrawProvince(path);
+        turnLog(player, { az: 'diserzione', p: path.id, u: 'fante', f: null });
+        return true;
+    }
+
+    // DISERZIONE PER IL GRANO (regola dell'utente 2026-12-01, GameRules
+    // GRAIN_DESERT_*): con `manca` Grano scoperti partono fino a 2 fanti dalla
+    // Capitale e 1 fante ciascuna da `manca` province diverse prese a caso fra
+    // quelle con più di 4 uomini (Capitale esclusa). Se le province adatte sono
+    // meno di `manca`, partono solo da quelle che ci sono.
+    // Torna l'elenco delle province da cui è partito qualcuno, una voce per uomo.
+    function desertForGrain(player, manca) {
+        const via = [];
+        const cap = R().getCapitalPathFor(player);
+        if (cap) {
+            const nCap = Math.min(GR().GRAIN_DESERT_CAPITAL_MAX, manca);
+            for (let i = 0; i < nCap; i++) if (desertFanteFrom(player, cap)) via.push(cap.id);
+        }
+        const pool = E().ownedPaths(player.name).filter(p => {
+            if (cap && p.id === cap.id) return false;
+            const sold = E().countPiece(p, 'soldato');
+            return sold > GR().GRAIN_DESERT_MIN_MEN && sold - E().cav(p) > 0;
+        });
+        for (let i = pool.length - 1; i > 0; i--) {          // mescola (Fisher-Yates)
+            const j = Math.floor(Math.random() * (i + 1));
+            const t = pool[i]; pool[i] = pool[j]; pool[j] = t;
+        }
+        pool.slice(0, manca).forEach(p => { if (desertFanteFrom(player, p)) via.push(p.id); });
+        return via;
+    }
+
     // LA MANUTENZIONE di inizio turno. Gira per TUTTI in beginTurn, dopo la
     // raccolta (si paga anche con quel che si è appena raccolto).
     //  · Turno di manutenzione: si presenta il conto. Truppe ogni 7 turni
@@ -2617,10 +2657,13 @@
             st.bestiame = Math.min(st.bestiame || 0, ora.bestiame);
         }
 
-        // DISERZIONE: un turno scoperto costa un uomo per reparto non pagato.
+        // DISERZIONE: ogni turno scoperto costa uomini. Grano: fino a 2 fanti
+        // dalla Capitale + 1 da tante province a caso quanti sono i Grano
+        // mancanti (desertForGrain). Bestiame: un cavaliere a turno.
         if (st.grano > 0) {
-            const prov = desert(player, 'fante');
-            eventi.push({ kind: 'truppe', res: 'grano', manca: st.grano, disertore: prov ? 'fante' : null, prov });
+            const via = desertForGrain(player, st.grano);
+            eventi.push({ kind: 'truppe', res: 'grano', manca: st.grano, disertori: via,
+                capitale: (R().getCapitalPathFor(player) || {}).id || null });
         }
         if (st.bestiame > 0) {
             const prov = desert(player, 'cavaliere');
