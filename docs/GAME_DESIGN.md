@@ -426,8 +426,7 @@ dopo il pagamento — così un acquisto non può mai far crescere il tesoro. Per
 | **4** | Sconto di **1 unità** su **2 tipi** di risorsa (sorteggiati). |
 | **5** | Come 4, **più −50 monete** sugli acquisti grandi (Città, Fortezza, Mercato, Vascello). |
 
-Lo sconto di risorsa non tocca mai le costruzioni con **un solo tipo** di risorsa (Strada, Nave,
-le migliorie §6.1 stesse): ridurre l'unico tipo lo azzererebbe. Lo sconto in monete del tier 5
+Lo sconto di risorsa vale solo sui costi che chiedono **in tutto almeno 2 unità di risorse** **[REGOLA, utente 2026-12-02]** — più tipi diversi o più unità dello stesso: Nave 3→2 Legno, Veliero 10→9, Argilla del Generale 1→0, Guarnigione su una riga fino a 0. La Strada (1 Pietra e basta) e il Cavaliere (1 Bestiame) no. Le migliorie §6.1 restano fuori dalla Festa. Lo sconto in monete del tier 5
 vale solo sugli acquisti grandi **che le monete le hanno** (la Nave non costa monete, quindi non
 ne riceve: uno sconto in monete su un acquisto senza monete sarebbe oro regalato). Le migliorie
 §6.1 restano del tutto fuori dalla Festa (né sconto né malus). Sanità e Felicità costano le stesse

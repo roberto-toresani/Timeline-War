@@ -916,22 +916,24 @@
     }
 
     // Sconta di 1 unità ogni riga di risorsa del costo che sia fra i `favoriti`
-    // di oggi (§Felicità) — MAI se il costo ha una sola riga di risorsa (una
-    // Strada, una miglioria §6.1): ridurre l'UNICO tipo lo azzererebbe, ed è
-    // apposta per questo che l'utente le ha escluse. `favoriti` è un
-    // array/Set di chiavi RES; senza sconti attivi (o senza almeno 2 righe
-    // scontabili) torna `cost` tal quale — stesso riferimento, per non forzare
-    // un clone a ogni lettura che non cambia nulla.
+    // di oggi (§Felicità) — ma solo se il costo chiede IN TUTTO almeno 2 unità
+    // di risorse (regola dell'utente 2026-12-02): più tipi diversi, o più unità
+    // dello stesso. La Nave (3 Legno) scende a 2; la Strada (1 Pietra e basta) e
+    // il Cavaliere (1 Bestiame) no. Dove si sconta, una riga da 1 può scendere a 0
+    // (l'Argilla del Generale, una riga della Guarnigione). Le migliorie §6.1
+    // restano fuori dalla Festa (welfareCost). `favoriti` è un array/Set di chiavi
+    // RES; senza sconti attivi torna `cost` tal quale — stesso riferimento, per
+    // non forzare un clone a ogni lettura che non cambia nulla.
     function discountedCost(cost, favoriti) {
         if (!cost || !favoriti) return cost;
         const set = (favoriti instanceof Set) ? favoriti : new Set(favoriti);
         if (!set.size) return cost;
-        const types = RES.filter(k => cost[k] > 0);
-        if (types.length < 2) return cost;
+        const unita = RES.reduce((s, k) => s + (cost[k] > 0 ? cost[k] : 0), 0);
+        if (unita < 2) return cost;
         let changed = false;
         const out = Object.assign({}, cost);
-        types.forEach(k => {
-            if (set.has(k)) { out[k] = Math.max(0, out[k] - 1); changed = true; }
+        RES.forEach(k => {
+            if (set.has(k) && cost[k] > 0) { out[k] = cost[k] - 1; changed = true; }
         });
         return changed ? out : cost;
     }
@@ -944,8 +946,8 @@
     //     turno (player.festaMalusRes), e solo se il costo la richiede — i
     //     soldati non si toccano (non sono una risorsa). Un costo a un tipo solo
     //     (Strada, Nave) è rincarato nei turni in cui esce proprio quel tipo.
-    //   SCONTO (player.festaRisorse, tier 3-5) → -1 su 1-2 tipi sorteggiati, mai
-    //     se il costo ha un solo tipo di risorsa (vedi discountedCost).
+    //   SCONTO (player.festaRisorse, tier 3-5) → -1 su 1-2 tipi sorteggiati, solo
+    //     se il costo chiede in tutto almeno 2 unità di risorse (vedi discountedCost).
     //   BONUS GRANDI (player.festaBonusGrandi, tier 5) → -50 monete sugli acquisti
     //     grandi (FESTA_GRANDI) che le monete le hanno.
     // Il privilegio vive QUI, nel prezzo, non come rimborso dopo il pagamento:

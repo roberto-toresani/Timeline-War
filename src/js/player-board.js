@@ -2988,7 +2988,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
             if (festaRis.length) {
                 const nomiRisorse = festaRis.map(k => GR().RES_LABEL[k] || k);
-                pezzi.push('sconto di 1 su ' + nomiRisorse.join(' e '));
+                pezzi.push('sconto di 1 su ' + nomiRisorse.join(' e ') + ' (non sulle costruzioni da 1 sola risorsa, come la Strada)');
             }
             if (player.festaBonusGrandi > 0) {
                 pezzi.push('−' + player.festaBonusGrandi + ' monete sugli acquisti grandi (Città, Fortezza, Mercato, Vascello)');

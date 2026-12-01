@@ -41,7 +41,7 @@ Asse **nobiltà ↔ popolo**: ogni scelta sposta l'ago.
 - **3**: sconto −1 su 1 tipo di risorsa sorteggiato. **4**: su 2 tipi.
 - **5**: come 4 + −50 monete sugli acquisti grandi (Città, Fortezza, Mercato, Vascello; la Nave no, non costa monete).
 
-Lo sconto di risorsa non tocca mai i costi a un solo tipo (Strada, Nave, migliorie §6.1). `beginTurn` sorteggia i tipi scontati una volta a turno → `player.festaRisorse` / `festaMalus` / `festaBonusGrandi` (via `refreshFesta(player, true)`). Il piano si aggiorna **subito**, dentro il turno, quando cambiano le Felicità attive (costruzione/riattivazione, manutenzione, trasloco della Capitale): `refreshFesta(player, false)` tiene i sorteggi già fatti e aggiunge solo i tipi nuovi. `payConstruction` paga e basta (il costo è già piegato da `costFor`).
+Lo sconto di risorsa vale solo sui costi che chiedono **in tutto almeno 2 unità di risorse** **[REGOLA, utente 2026-12-02]** — più tipi diversi o più unità dello stesso: Nave 3→2 Legno, Veliero 10→9, Argilla del Generale 1→0, Guarnigione su una riga fino a 0. La Strada (1 Pietra e basta) e il Cavaliere (1 Bestiame) no. Le migliorie §6.1 restano fuori dalla Festa. `beginTurn` sorteggia i tipi scontati una volta a turno → `player.festaRisorse` / `festaMalus` / `festaBonusGrandi` (via `refreshFesta(player, true)`). Il piano si aggiorna **subito**, dentro il turno, quando cambiano le Felicità attive (costruzione/riattivazione, manutenzione, trasloco della Capitale): `refreshFesta(player, false)` tiene i sorteggi già fatti e aggiunge solo i tipi nuovi. `payConstruction` paga e basta (il costo è già piegato da `costFor`).
 
 ## Impatto Peste Nera (turni 35-40)
 `plagueTier`: morti in Capitale, Città e province più popolose; tabella in `EVENTI.md`.

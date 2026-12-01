@@ -2923,8 +2923,8 @@
 
         const gratis = (player.stradeGratis || 0) > 0;
         if (!gratis) {
-            // Un solo tipo di risorsa (pietra): la Festa non la SCONTA mai
-            // (§Felicità), ma lo SCONTENTO del tier 0-1 la rincara — costFor lo
+            // Una Pietra sola: la Festa non la SCONTA mai (§Felicità, si sconta solo
+            // un costo da almeno 2 unità di risorse), ma lo SCONTENTO del tier 0-1 la rincara — costFor lo
             // sa (una Strada arriva a 2 Pietre). GRATIS non passa di qui.
             const cost = GR().costFor('strada', player);
             const afford = GR().canAfford(player, cost, spare(A));

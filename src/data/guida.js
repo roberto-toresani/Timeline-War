@@ -238,7 +238,7 @@ const GUIDA = [
 <tr><td>Spia</td><td>200</td><td>—</td></tr>
 <tr><td>Miglioria civica</td><td>—</td><td>3 della risorsa indicata</td></tr>
 <tr><td>Ampliare il magazzino</td><td>1000</td><td>—</td></tr></table>
-<p>La Felicità può alzare o abbassare questi prezzi.</p>`,
+<p>Sono i prezzi base. In plancia puoi vedere un prezzo diverso: è lo sconto o il rincaro della Felicità di questo turno (vedi Festa e Malcontento).</p>`,
   vedi: ['festa', 'migliorie', 'magazzino'] },
 
 { id: 'capitale', cat: 'Costruzioni', titolo: 'Capitale',
@@ -387,7 +387,9 @@ const GUIDA = [
 <tr><td>2</td><td>niente</td></tr>
 <tr><td>3</td><td>−1 su 1 tipo di risorsa sorteggiato</td></tr>
 <tr><td>4</td><td>−1 su 2 tipi di risorsa</td></tr>
-<tr><td>5</td><td>come 4, più −50 monete su Città, Fortezza, Mercato, Veliero</td></tr></table>`,
+<tr><td>5</td><td>come 4, più −50 monete su Città, Fortezza, Mercato, Veliero</td></tr></table>
+<p>Lo sconto vale sulle costruzioni che chiedono <b>almeno 2 unità di risorse</b>: più risorse diverse, o più unità della stessa. La Nave (3 Legno) scende a 2, il Veliero da 10 a 9 Legno, l'Argilla del Generale da 1 a 0. La Strada (1 Pietra e basta) e il Cavaliere (1 Bestiame) non si scontano, e nemmeno le migliorie civiche.</p>
+<p>Il sorteggio cambia a ogni turno: per questo in plancia lo stesso oggetto può costare diversamente da un turno all'altro.</p>`,
   vedi: ['migliorie', 'costi'] },
 
 /* ---------------- POPOLARITÀ E POLITICA ---------------- */
