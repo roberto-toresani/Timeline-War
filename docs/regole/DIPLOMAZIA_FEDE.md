@@ -79,7 +79,7 @@ A guerra finita:
 ### Fine della guerra
 - **Resa**: uno dei due capi chiede la resa e diventa lo sconfitto. È l'unico modo di perdere: la caduta della Capitale **non** obbliga alla resa.
 - **Pace bianca**: possibile solo **nei primi 3 turni** di guerra, se tutti e due i capi la accettano. Nessun bottino, nessun pagamento.
-- **Attaccare dopo la resa**: attaccare lo sconfitto nel turno subito dopo la resa costa **−2 punti prestigio**.
+- **Attaccare dopo la resa**: attaccare lo sconfitto **entro 2 turni** dalla resa costa **−2 punti prestigio** (regola dell'utente 2026-12-02, `Wars.RESA_TURNS`; le guerre finite restano in archivio per quei turni).
 
 ### Nel motore
 - Conti puri in `js/wars.js` (quote, spartizione, pace bianca). Mutatori in `game-actions.js`: `declareWar`, `joinWar`, `leaveWar`, `surrenderWar`, `whitePeace`, `warSubsidy`; `tickWars` a fine giro (rate dei debiti, archivio).

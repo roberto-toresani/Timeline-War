@@ -2847,7 +2847,7 @@
     function surrenderedTo(player, other) {
         if (!warsOn() || !GA().allWars) return false;
         const t = R().turn();
-        return GA().allWars().some(w => w.fine && !w.fine.bianca && w.fine.vince && t <= w.fine.turno + 1 &&
+        return GA().allWars().some(w => w.fine && !w.fine.bianca && w.fine.vince && t <= w.fine.turno + W().RESA_TURNS &&
             W().sideOf(w, player.id) === w.fine.vince && W().sideOf(w, other.id) === W().other(w.fine.vince));
     }
     function sideStrength(w, lato, extra) {

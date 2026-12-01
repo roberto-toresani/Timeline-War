@@ -312,7 +312,12 @@
     // c'e'). Contano come difensori VERI — nella probabilita', nella forza che fa
     // i morti e nel limite di conquista — ma non sono soldati: non subiscono
     // perdite (il Generale cade solo con la provincia, game-actions).
-    function resolveBattle(A, D, fort, rng, esponente, mercA, mercD, cavA, cavD, terreno, genD) {
+    // IL GENERALE IN ATTACCO (regola dell'utente 2026-12-02): `genA` = uomini che
+    // vale il Generale che guida l'assalto (2, o 0). Si sommano alla forza
+    // dell'attaccante come uomini veri, ma non sono soldati: le perdite cadono
+    // sulle truppe. Il Generale e' l'ULTIMO a cadere — muore solo se non resta
+    // nessun superstite (lo decide game-actions su attackerSurvivors).
+    function resolveBattle(A, D, fort, rng, esponente, mercA, mercD, cavA, cavD, terreno, genD, genA) {
         // Retro-compat: se il 3o argomento e' una funzione, e' il rng (nessun bonus).
         if (typeof fort === 'function') { rng = fort; fort = 0; }
         rng = rng || Math.random;
@@ -320,6 +325,7 @@
         D = Math.max(0, Math.floor(D));
         fort = Math.max(0, Math.floor(fort || 0)); // bonus difensivo: Citta'/Capitale +1, Fortezza +2
         genD = Math.max(0, Math.floor(genD || 0));
+        genA = Math.max(0, Math.floor(genA || 0));
         const k = (esponente > 0) ? esponente : DEFAULT_EXP;
         if (A === 0) return null;                   // niente attacco senza truppe impegnate
 
@@ -339,7 +345,7 @@
         cavA = clamp(Math.floor(cavA || 0), 0, A - mercA);
         cavD = clamp(Math.floor(cavD || 0), 0, D - mercD);
         const kvA = knightAttackValue(fort, terreno), kvD = knightDefenceValue(terreno);
-        const Aeff = effective(A, mercA, rhoA, cavA, kvA);
+        const Aeff = effective(A, mercA, rhoA, cavA, kvA) + genA;
         const DeffM = effective(Deff, mercD, rhoD, cavD, kvD);
 
         // Chi fa i morti: la FORZA in uomini di ciascuna parte (ventura e
@@ -408,7 +414,7 @@
             defenderSurvivors: defenderSurvivors,
             losses: C,                 // truppe perse dal vincitore
             // Valori diagnostici (utili per log/animazioni/bilanciamento):
-            fort: fort, genD: genD, Deff: Deff, esponente: k,
+            fort: fort, genD: genD, genA: genA, Deff: Deff, esponente: k,
             // Ventura (§5.3): quanti erano e quanto hanno reso. Il rapporto di
             // battaglia li mostra — e' la parte di esito che il giocatore non
             // puo' dedurre da solo.
@@ -435,12 +441,13 @@
     // IL PRIMO ATTACCO: stessi argomenti di resolveBattle. Nessuno conquista e
     // nessuno resta a zero; `vittoria` e' chi ne esce meglio: piu' morti inflitti,
     // a pari morti la quota piu' piccola del proprio esercito, a pari quota no.
-    function firstCharge(A, D, fort, rng, esponente, mercA, mercD, cavA, cavD, terreno, genD) {
+    function firstCharge(A, D, fort, rng, esponente, mercA, mercD, cavA, cavD, terreno, genD, genA) {
         rng = rng || Math.random;
         A = Math.max(0, Math.floor(A));
         D = Math.max(0, Math.floor(D));
         fort = Math.max(0, Math.floor(fort || 0));
         genD = Math.max(0, Math.floor(genD || 0));   // il Generale fa morti, non ne subisce
+        genA = Math.max(0, Math.floor(genA || 0));   // idem quello che guida l'assalto
         const k = (esponente > 0) ? esponente : DEFAULT_EXP;
         mercA = clamp(Math.floor(mercA || 0), 0, A);
         mercD = clamp(Math.floor(mercD || 0), 0, D);
@@ -449,7 +456,7 @@
         const rhoA = mercA ? mercYield(rng() * 2 - 1) : 1;
         const rhoD = mercD ? mercYield(rng() * 2 - 1) : 1;
         const kvA = knightAttackValue(fort, terreno), kvD = knightDefenceValue(terreno);
-        const forzaA = effective(A, mercA, rhoA, cavA, kvA);
+        const forzaA = effective(A, mercA, rhoA, cavA, kvA) + genA;
         const forzaD = effective(D, mercD, rhoD, cavD, kvD) + genD;
         const kt = killTerrain(terreno);
         const z = rng() * 2 - 1;     // >0: va male a chi attacca; <0: va male a chi difende
@@ -458,7 +465,7 @@
         const vittoria = lossD > lossA || (lossD === lossA && lossA * D < lossD * A);
         const restaA = afterLosses(A, mercA, cavA, lossA), restaD = afterLosses(D, mercD, cavD, lossD);
         // La percentuale per il secondo attacco, se partono tutti i superstiti.
-        const next = winForecast(restaA.n, restaD.n + fort + genD, k, restaA.merc, restaD.merc, restaA.cav, restaD.cav, fort, terreno);
+        const next = winForecast(restaA.n + genA, restaD.n + fort + genD, k, restaA.merc, restaD.merc, restaA.cav, restaD.cav, fort, terreno);
         const Deff = D + fort + genD;
         return {
             intermedio: true, vittoria: vittoria,
@@ -466,7 +473,7 @@
             attackerSurvivors: A - lossA, defenderSurvivors: D - lossD,
             losses: lossD, lossA: lossA, lossD: lossD, restaA: restaA, restaD: restaD,
             P_next: next.p,
-            fort: fort, genD: genD, Deff: Deff, esponente: k,
+            fort: fort, genD: genD, genA: genA, Deff: Deff, esponente: k,
             mercA: mercA, mercD: mercD, rhoA: rhoA, rhoD: rhoD,
             cavA: cavA, cavD: cavD, kvA: kvA, kvD: kvD,
             Aeff: forzaA, DeffMerc: forzaD + fort,
@@ -478,14 +485,14 @@
     // editti, crociate, razzie): stessi argomenti e stessi campi di resolveBattle,
     // con le perdite dei due attacchi sommate. Fino a 10 uomini per parte e' un
     // resolveBattle qualunque.
-    function resolveFullBattle(A, D, fort, rng, esponente, mercA, mercD, cavA, cavD, terreno, genD) {
+    function resolveFullBattle(A, D, fort, rng, esponente, mercA, mercD, cavA, cavD, terreno, genD, genA) {
         if (typeof fort === 'function') { rng = fort; fort = 0; }
         if (!needsTwoCharges(Math.floor(A), Math.floor(D))) {
-            return resolveBattle(A, D, fort, rng, esponente, mercA, mercD, cavA, cavD, terreno, genD);
+            return resolveBattle(A, D, fort, rng, esponente, mercA, mercD, cavA, cavD, terreno, genD, genA);
         }
-        const f = firstCharge(A, D, fort, rng, esponente, mercA, mercD, cavA, cavD, terreno, genD);
+        const f = firstCharge(A, D, fort, rng, esponente, mercA, mercD, cavA, cavD, terreno, genD, genA);
         const fine = resolveBattle(f.restaA.n, f.restaD.n, fort, rng, esponente,
-            f.restaA.merc, f.restaD.merc, f.restaA.cav, f.restaD.cav, terreno, genD);
+            f.restaA.merc, f.restaD.merc, f.restaA.cav, f.restaD.cav, terreno, genD, genA);
         return Object.assign({}, fine, {
             primoAttacco: f,
             losses: (fine.attackerWins ? f.lossA : f.lossD) + fine.losses

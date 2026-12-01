@@ -48,7 +48,7 @@
         fortezza:    'Difesa +2. Ogni turno +1 soldato nella sua provincia e +1 in ogni tua provincia confinante. Non dove c\'è già Capitale o Città.',
         vascello:    'Solo su costa. Portata 170 negli oceani, 120 nei mari; porta 15 uomini.',
         mercato:     'Apre i commerci: scambio con l\'estero al rapporto 2:1 e trattative con gli altri regni.',
-        generale:    'In difesa della sua provincia vale 2 soldati (non cade in battaglia: muore solo se la provincia viene presa). Nella Capitale dà +1 alla Sicurezza. Negli spostamenti porta con sé quanti uomini vuoi (niente tetto di 5) e può muoversi 2 volte di fila nello stesso turno. La peste non lo colpisce.',
+        generale:    'Vale 2 soldati in battaglia, in difesa della sua provincia e quando guida un assalto. Cade per ultimo: muore solo se cadono tutti i suoi uomini (o se la sua provincia viene presa). Nella Capitale dà +1 alla Sicurezza. Negli spostamenti porta con sé quanti uomini vuoi (niente tetto di 5) e può muoversi 2 volte di fila nello stesso turno. La peste non lo colpisce.',
         mercenario:  '+1 soldato che resta per sempre, ma è di ventura: in battaglia vale meno di un suddito e quanto renda si sa solo sul campo (§9).',
         guarnigione: '+2 soldati di rinforzo: restano per sempre, sono truppe normali.',
         cavaliere:   'Dal ciclo II (turno 11, anno 1100). +1 cavaliere che resta per sempre: in attacco vale 1,4 fanti in campo aperto e 0,8 in terreno chiuso (monti, foreste, paludi); all\'assalto delle mura rende meno di un fante (0,75 contro Città e Capitale, 0,65 contro una Fortezza). In difesa vale 1, come un fante. È un reparto a sé: in attacco, conquista e spostamento scegli quanti fanti e quanti cavalieri muovere.',
@@ -417,6 +417,10 @@
     // game-actions.applyBattleOutcome. Non è un saccheggio proporzionato alla
     // preda — è un premio FISSO, così anche una provincia povera vale la marcia.
     const CONQUEST_BOUNTY = 50;
+    // Prestigio di conquista (§10, regola dell'utente 2026-12-02).
+    const PRESTIGE_CAPITAL = 2;   // Capitale nemica presa
+    const PRESTIGE_CITY = 1;      // Città nemica presa
+    const PRESTIGE_CAPITAL_LOST = 1;  // malus a chi perde la propria Capitale
 
     function emptyScorte() {
         const s = {};
@@ -1043,7 +1047,7 @@
         UNLOCK_TURN, unlockTurn, isUnlocked, unlockLabel,
         WELFARE, WELFARE_COST, WELFARE_INDEX,
         welfareInfo, welfareCategory, welfareCost, welfareLabel, welfareCount,
-        NEUTRAL_START, NEUTRAL_EVERY, NEUTRAL_STEP, NEUTRAL_MAX, neutralGarrison, CONQUEST_BOUNTY,
+        NEUTRAL_START, NEUTRAL_EVERY, NEUTRAL_STEP, NEUTRAL_MAX, neutralGarrison, CONQUEST_BOUNTY, PRESTIGE_CAPITAL, PRESTIGE_CITY, PRESTIGE_CAPITAL_LOST,
         FAR_UNTIL_TURN, FAR_GARRISON_LATE, isFarProvince,
         NEUTRAL_RAID_RATIO, neutralCanRaid, neutralSafeGarrison, PAPAL_NEUTRALS, isPapalNeutral,
         TRADE_RATE, TRADE_MAX_PENDING, TRADE_MAX_UNITS, TRADE_EXPIRY,

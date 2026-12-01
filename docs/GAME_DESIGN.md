@@ -553,10 +553,13 @@ Sbarchi, spedizioni, editti, crociate e razzie non si fermano: fanno i due attac
 **portata di mare** di una propria Nave/Veliero (§9.2) — che a tutti gli effetti la rende limitrofa.
 
 **Valori:**
-- `A` = truppe attaccanti **impegnate** (l'attaccante **sceglie quante**). Il Generale non attacca.
+- `A` = truppe attaccanti **impegnate** (l'attaccante **sceglie quante**), **+2 se le guida il Generale** della provincia
+  di partenza **[REGOLA, utente 2026-12-02]** (`genA`): contano come uomini veri ma le perdite cadono sulle truppe.
+  Il Generale cade **per ultimo**: muore solo se dell'assalto non resta nessun superstite (rotta totale, sbarco perso);
+  vinta la provincia avanza con le truppe, respinto rientra con loro.
 - `D` = **tutte** le truppe del difensore (difende sempre con tutto il disponibile), **+2 se nella
   provincia c'è un Generale** **[REGOLA, utente 2026-11-27]**: quei 2 contano come uomini veri
-  (probabilità, morti inflitti, limite di conquista) ma non cadono — il Generale muore solo se la
+  (probabilità, morti inflitti, limite di conquista) e cade per ultimo — in difesa muore solo se la
   provincia viene presa (`GameRules.generalDefence`, parametro `genD` di `battle.js`).
 - `Deff = D + bonus struttura` — bonus: **Città/Capitale +1**, **Fortezza +2** (esclusive → al più
   uno). Le **mura difendono anche a guarnigione vuota** (D=0). Neutra senza truppe né strutture:
@@ -904,7 +907,7 @@ degli avversari): misura il successo politico, economico e strategico del regno.
 ### Fonti di prestigio (regola dell'utente)
 - **Obiettivi del ciclo** — Primario 5, Secondario 3, Terziario 2 (max 10 per ciclo). Rimangono
   il canale principale: guidano il **binario storico** di ogni regno (vedi cicli qui sotto).
-- **Conquista di una Capitale nemica: +1 Prestigio**, a prescindere dagli obiettivi. Vale sia
+- **Conquista di una Capitale nemica: +2 Prestigio**, **di una Città nemica: +1** **[REGOLA, utente 2026-12-02]**, a prescindere dagli obiettivi. Vale sia
   che venga *adottata* (prima Capitale del vincitore) sia che venga *declassata* a Città (chi
   ne aveva già una). In più il conquistatore incassa **tutto il tesoro** del vinto: monete e
   scorte (2026-11-29).
@@ -916,9 +919,9 @@ degli avversari): misura il successo politico, economico e strategico del regno.
 (né bonus né malus). Il vecchio sistema a ciclo di 10 punti convertiti in "Punto Prestigio
 d'Oro" è stato tolto: il contatore è unico e permanente.
 
-- **Perdere la propria Capitale: nessun malus di prestigio** — il danno meccanico (perdita di
-  raccolta, monete, popolarità, difesa) è già sufficiente. Si premia l'attaccante, non si punisce
-  due volte il difensore. *(Le Città non danno prestigio di conquista, salvo decisione futura.)*
+- **Perdere la propria Capitale: −1 Prestigio** **[REGOLA, utente 2026-12-02]** (conquista o razzia,
+  `PRESTIGE_CAPITAL_LOST`). Il seggio passa **subito e gratis** alla propria **Città con più uomini**
+  (`succeedCapital` in `game-actions.js`; migliorie civiche perse); senza Città si resta senza Capitale. *(Le Città non danno prestigio di conquista, salvo decisione futura.)*
 
 ### Cicli di 10 turni
 Gli **obiettivi** si assegnano a cicli di 10 turni. All'inizio di ogni ciclo, ogni regno riceve

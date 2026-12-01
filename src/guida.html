@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Regolamento — Guida del giocatore</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600&display=swap">
+    <link rel="stylesheet" href="css/tokens.css?v=90">
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            margin: 0; background: var(--bg-page); color: var(--text);
+            font: 17px/1.55 Georgia, 'Times New Roman', serif;
+        }
+        header {
+            position: sticky; top: 0; z-index: 5;
+            background: var(--bg-panel-solid); border-bottom: 1px solid var(--rule-strong);
+            padding: 14px 16px 10px;
+        }
+        .wrap { max-width: 860px; margin: 0 auto; }
+        h1 {
+            font-family: 'Cinzel', Georgia, serif; color: var(--gold);
+            font-size: 1.35rem; margin: 0 0 10px; display: flex; align-items: center; gap: 10px;
+        }
+        h1 a { margin-left: auto; font-size: .8rem; color: var(--parchment-dim); text-decoration: none; }
+        h1 a:hover { color: var(--gold-bright); }
+        #q {
+            width: 100%; font: inherit; font-size: 1.05rem; padding: 10px 14px;
+            background: var(--bg-inset); color: var(--text);
+            border: 1px solid var(--gold-edge); border-radius: var(--board-radius); outline: none;
+        }
+        #q:focus { border-color: var(--gold-bright); }
+        #chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+        .chip {
+            font: .8rem 'Cinzel', Georgia, serif; padding: 4px 10px; cursor: pointer;
+            background: var(--btn-face); color: var(--parchment-dim);
+            border: 1px solid var(--rule-strong); border-radius: 999px;
+        }
+        .chip:hover { background: var(--btn-face-hover); }
+        .chip.on { color: var(--bg-page); background: var(--gold); border-color: var(--gold); }
+        #count { margin: 8px 0 0; font-size: .85rem; color: var(--parchment-muted); }
+        main { padding: 16px; }
+        .cap {
+            font-family: 'Cinzel', Georgia, serif; color: var(--gold-edge);
+            font-size: .9rem; letter-spacing: .06em; text-transform: uppercase;
+            margin: 22px 0 8px; border-bottom: 1px solid var(--rule-soft); padding-bottom: 4px;
+        }
+        article {
+            background: var(--bg-panel); border: 1px solid var(--rule);
+            border-radius: var(--board-radius); margin: 10px 0; overflow: hidden;
+        }
+        article > h2 {
+            margin: 0; padding: 12px 16px; cursor: pointer; user-select: none;
+            font: 600 1.05rem 'Cinzel', Georgia, serif; color: var(--gold);
+            display: flex; align-items: center; gap: 8px;
+        }
+        article > h2::before { content: '▸'; color: var(--gold-edge); transition: transform .15s; }
+        article.open > h2::before { transform: rotate(90deg); }
+        article > h2 .ca { margin-left: auto; font: .72rem Georgia, serif; color: var(--parchment-muted); }
+        .body { display: none; padding: 0 16px 14px; }
+        article.open .body { display: block; }
+        .body p { margin: 8px 0; }
+        .body ul, .body ol { margin: 8px 0; padding-left: 22px; }
+        .body li { margin: 3px 0; }
+        .body b { color: var(--gold-bright); font-weight: 600; }
+        .body table { border-collapse: collapse; margin: 10px 0; font-size: .92rem; width: 100%; }
+        .body th, .body td { border: 1px solid var(--rule-strong); padding: 5px 8px; text-align: left; }
+        .body th { background: var(--bg-inset); color: var(--gold); font-weight: normal; }
+        .vedi { margin-top: 10px; font-size: .88rem; color: var(--parchment-muted); }
+        .vedi a { color: var(--sea); margin-right: 10px; text-decoration: none; white-space: nowrap; }
+        .vedi a:hover { text-decoration: underline; }
+        mark { background: #8a6d1e; color: #fff; border-radius: 2px; padding: 0 1px; }
+        article.flash { animation: flash 1.2s; }
+        @keyframes flash { from { box-shadow: 0 0 0 3px var(--gold-bright); } to { box-shadow: none; } }
+        #vuoto { display: none; color: var(--parchment-muted); text-align: center; margin: 40px 0; }
+        @media (max-width: 600px) {
+            body { font-size: 16px; }
+            #chips { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }
+            .chip { flex: 0 0 auto; }
+            main { padding: 10px; }
+            .body table { font-size: .82rem; }
+            article > h2 .ca { display: none; }
+        }
+    </style>
+</head>
+<body>
+<header>
+    <div class="wrap">
+        <h1>📖 Regolamento <a href="play.html" id="back">← Plancia</a></h1>
+        <input id="q" type="search" placeholder="Cerca: grano, capitale, nave, peste…" autocomplete="off" autofocus>
+        <div id="chips"></div>
+        <p id="count"></p>
+    </div>
+</header>
+<main class="wrap">
+    <div id="list"></div>
+    <p id="vuoto">Nessuna voce trovata. Prova con un'altra parola.</p>
+</main>
+
+<script src="data/guida.js?v=4"></script>
+<script>
+(function () {
+    // Torna alla plancia giusta: se si arriva da play.html?p=CODICE, ci si torna con lo stesso codice.
+    const back = document.getElementById('back');
+    try {
+        const ref = document.referrer && new URL(document.referrer);
+        if (ref && ref.origin === location.origin && /play\.html$/.test(ref.pathname)) back.href = ref.pathname.split('/').pop() + ref.search;
+    } catch (e) { /* referrer illeggibile: resta play.html */ }
+
+    // Ricerca senza accenti e senza maiuscole: "popolarita" trova "Popolarità".
+    const norm = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+    const strip = html => { const d = document.createElement('div'); d.innerHTML = html; return d.textContent; };
+    const byId = {};
+    GUIDA.forEach(v => {
+        byId[v.id] = v;
+        v._title = norm(v.titolo);
+        v._tag = norm(v.tag || '');
+        v._text = norm(strip(v.testo));
+    });
+
+    const list = document.getElementById('list');
+    const q = document.getElementById('q');
+    const chips = document.getElementById('chips');
+    const count = document.getElementById('count');
+    const vuoto = document.getElementById('vuoto');
+    let capitolo = null;
+
+    // Capitoli come filtro rapido.
+    ['Tutti'].concat(GUIDA_CAPITOLI).forEach(c => {
+        const b = document.createElement('button');
+        b.className = 'chip' + (c === 'Tutti' ? ' on' : '');
+        b.textContent = c;
+        b.onclick = () => {
+            capitolo = c === 'Tutti' ? null : c;
+            chips.querySelectorAll('.chip').forEach(x => x.classList.toggle('on', x === b));
+            render();
+        };
+        chips.appendChild(b);
+    });
+
+    // Punteggio: titolo pesa più dei tag, i tag più del testo. Tutte le parole devono comparire.
+    function score(v, words) {
+        let s = 0;
+        for (const w of words) {
+            const t = v._title.includes(w) ? 10 : 0, g = v._tag.includes(w) ? 5 : 0, x = v._text.includes(w) ? 1 : 0;
+            if (!t && !g && !x) return 0;
+            s += t + g + x;
+        }
+        return s;
+    }
+
+    // Evidenzia le parole cercate solo nei nodi di testo (non rompe i tag HTML).
+    function highlight(root, words) {
+        if (!words.length) return;
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+        const nodes = [];
+        while (walker.nextNode()) nodes.push(walker.currentNode);
+        nodes.forEach(n => {
+            const src = n.nodeValue, low = norm(src);
+            const hits = [];
+            words.forEach(w => { let i = 0; while ((i = low.indexOf(w, i)) >= 0) { hits.push([i, i + w.length]); i += w.length; } });
+            if (!hits.length) return;
+            hits.sort((a, b) => a[0] - b[0]);
+            const frag = document.createDocumentFragment();
+            let pos = 0;
+            hits.forEach(([a, b]) => {
+                if (a < pos) return;
+                frag.appendChild(document.createTextNode(src.slice(pos, a)));
+                const m = document.createElement('mark'); m.textContent = src.slice(a, b); frag.appendChild(m);
+                pos = b;
+            });
+            frag.appendChild(document.createTextNode(src.slice(pos)));
+            n.parentNode.replaceChild(frag, n);
+        });
+    }
+
+    function card(v, words, open) {
+        const a = document.createElement('article');
+        a.id = 'v-' + v.id;
+        if (open) a.classList.add('open');
+        a.innerHTML = `<h2>${v.titolo}<span class="ca">${v.cat}</span></h2><div class="body">${v.testo}</div>`;
+        if (v.vedi && v.vedi.length) {
+            const d = document.createElement('div');
+            d.className = 'vedi';
+            d.textContent = 'Vedi anche: ';
+            v.vedi.filter(id => byId[id]).forEach(id => {
+                const l = document.createElement('a');
+                l.href = '#' + id; l.textContent = byId[id].titolo;
+                l.onclick = e => { e.preventDefault(); goTo(id); };
+                d.appendChild(l);
+            });
+            a.querySelector('.body').appendChild(d);
+        }
+        a.querySelector('h2').onclick = () => a.classList.toggle('open');
+        highlight(a.querySelector('.body'), words);
+        highlight(a.querySelector('h2'), words);
+        return a;
+    }
+
+    function render() {
+        const words = norm(q.value.trim()).split(/\s+/).filter(w => w.length > 1);
+        let voci = GUIDA.filter(v => !capitolo || v.cat === capitolo);
+        list.innerHTML = '';
+        if (words.length) {
+            voci = voci.map(v => [v, score(v, words)]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]).map(x => x[0]);
+            // In ricerca le prime voci si aprono da sole: la risposta si legge senza cliccare.
+            voci.forEach((v, i) => list.appendChild(card(v, words, i < 3)));
+        } else {
+            let cur = null;
+            voci.forEach(v => {
+                if (v.cat !== cur) {
+                    cur = v.cat;
+                    const h = document.createElement('div'); h.className = 'cap'; h.textContent = cur; list.appendChild(h);
+                }
+                list.appendChild(card(v, words, false));
+            });
+        }
+        count.textContent = words.length ? `${voci.length} ${voci.length === 1 ? 'voce trovata' : 'voci trovate'}` : `${voci.length} voci`;
+        vuoto.style.display = voci.length ? 'none' : 'block';
+        const url = new URL(location);
+        if (q.value.trim()) url.searchParams.set('q', q.value.trim()); else url.searchParams.delete('q');
+        history.replaceState(null, '', url);
+    }
+
+    // Salta a una voce: azzera filtri, la apre e la illumina.
+    function goTo(id) {
+        if (!byId[id]) return;
+        q.value = ''; capitolo = null;
+        chips.querySelectorAll('.chip').forEach((x, i) => x.classList.toggle('on', i === 0));
+        render();
+        const el = document.getElementById('v-' + id);
+        el.classList.add('open', 'flash');
+        const top = el.getBoundingClientRect().top + scrollY - document.querySelector('header').offsetHeight - 10;
+        scrollTo({ top, behavior: 'smooth' });
+        history.replaceState(null, '', '#' + id);
+    }
+
+    let t;
+    q.addEventListener('input', () => { clearTimeout(t); t = setTimeout(render, 120); });
+
+    // Link diretti: guida.html?q=grano oppure guida.html#peste.
+    const params = new URLSearchParams(location.search);
+    if (params.get('q')) q.value = params.get('q');
+    render();
+    if (location.hash && byId[location.hash.slice(1)]) goTo(location.hash.slice(1));
+})();
+</script>
+</body>
+</html>

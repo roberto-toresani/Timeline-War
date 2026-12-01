@@ -184,7 +184,8 @@ body.board {
    — mentre guardi tutta la mappa non stai guardando il tuo regno, e si deve
    vedere a colpo d'occhio. */
 #board-spectate,
-#board-help {
+#board-help,
+#board-rules {
     background: transparent;
     border: 1px solid var(--rule-strong);
     color: var(--parchment-dim);
@@ -198,7 +199,8 @@ body.board {
 }
 
 #board-spectate:hover,
-#board-help:hover { border-color: var(--gold-edge); color: var(--gold); }
+#board-help:hover,
+#board-rules:hover { border-color: var(--gold-edge); color: var(--gold); }
 
 #board-spectate.on {
     background: var(--gold-edge);
@@ -3375,6 +3377,7 @@ svg path.state.spied {
     body:not(.mobile-lite) #board-terrain,
     body:not(.mobile-lite) #board-sound,
     body:not(.mobile-lite) #board-help,
+    body:not(.mobile-lite) #board-rules,
     body:not(.mobile-lite) #board-switch,
     body:not(.mobile-lite) #board-editor-link,
     body:not(.mobile-lite) #board-lite-on { font-size: .78rem; padding: 6px 10px; }
@@ -3619,6 +3622,7 @@ body.mobile-lite #board-faith,
 body.mobile-lite #board-terrain,
 body.mobile-lite #board-sound,
 body.mobile-lite #board-help,
+body.mobile-lite #board-rules,
 body.mobile-lite #board-switch,
 body.mobile-lite #board-editor-link,
 body.mobile-lite #board-lite-on { display: none !important; }

@@ -117,6 +117,9 @@ document.addEventListener('DOMContentLoaded', () => {
     // partenza — una nave scelta in Normandia non ha senso partendo da Napoli.
     let attackVessel = null;
     let attackVesselProv = null;
+    // Il Generale guida l'assalto? (regola dell'utente 2026-12-02: vale 2 uomini
+    // anche in attacco e cade per ultimo). Si spegne quando cambia la partenza.
+    let attackGeneral = false;
     // SPEDIZIONE OLTREMARE (§9.2, rotte lunghe): la direzione scelta nel lanciatore
     // e la rotta che si sta impostando per una spedizione già in mare. Si tengono
     // qui perché render() ricostruisce l'HTML a ogni azione (anche dei bot).
@@ -407,6 +410,11 @@ document.addEventListener('DOMContentLoaded', () => {
         showLiteMenu(false);
         showSheet('obiettivi');
     });
+
+    // Regolamento (guida.html): scheda a parte, la partita resta dov'è.
+    function openRules() { window.open('guida.html', 'risiko-regole'); }
+    if ($('board-rules')) $('board-rules').addEventListener('click', openRules);
+    if ($('lm-rules')) $('lm-rules').addEventListener('click', () => { showLiteMenu(false); openRules(); });
 
     if ($('lm-help')) $('lm-help').addEventListener('click', () => {
         showLiteMenu(false);
@@ -3260,7 +3268,8 @@ document.addEventListener('DOMContentLoaded', () => {
             const e = flotta.find(x => x.tipo === h.tipo);
             if (e) e.n++; else flotta.push({ tipo: h.tipo, n: 1 });
         });
-        if (attackVesselProv !== path.id) { attackVessel = null; attackVesselProv = path.id; }
+        if (attackVesselProv !== path.id) { attackVessel = null; attackGeneral = false; attackVesselProv = path.id; }
+        if (attackGeneral && !(R.countPiece(path, 'generale') > 0)) attackGeneral = false;
         if (attackVessel && !flotta.some(f => f.tipo === attackVessel)) attackVessel = null;
 
         if (flotta.length) {
@@ -3283,6 +3292,22 @@ document.addEventListener('DOMContentLoaded', () => {
                     'porta ' + cap + ' uomini');
             });
             g.appendChild(row);
+        }
+
+        // ---- IL GENERALE ALL'ASSALTO (regola dell'utente 2026-12-02) ----
+        // Vale 2 uomini in battaglia e cade per ultimo: muore solo se non resta
+        // nessuno dei suoi. Vinta la provincia avanza con le truppe.
+        if (R.countPiece(path, 'generale') > 0) {
+            const grow = document.createElement('div');
+            grow.className = 'bp-vessels';
+            const gb = document.createElement('button');
+            gb.type = 'button';
+            gb.className = 'bp-vessel' + (attackGeneral ? ' on' : '');
+            gb.innerHTML = '<span class="bv-name">🎖 ' + (attackGeneral ? "Il Generale guida l'assalto" : 'Manda il Generale') + '</span>' +
+                '<span class="bv-sub">vale ' + generalValue() + ' uomini · cade per ultimo · se vinci avanza</span>';
+            gb.addEventListener('click', () => { attackGeneral = !attackGeneral; closeOrder(); render(); });
+            grow.appendChild(gb);
+            g.appendChild(grow);
         }
 
         // ---- SPEDIZIONE OLTREMARE (§9.2, rotte lunghe) ----
@@ -3666,12 +3691,13 @@ document.addEventListener('DOMContentLoaded', () => {
                     : ' contro ' + t.troops + (t.fort ? ' difensori (+' + t.fort + ' dalle strutture)' : ' difensori') +
                       (t.gen ? ' e un Generale, che vale ' + t.gen + ' uomini' : '')) +
                 ' · probabilità di conquista ' + (f.banda ? 'intorno al ' : '') + f.p + '%.' +
+                (attackGenOf(path) ? " Il Generale guida l'assalto: vale " + generalValue() + ' uomini e cade solo se cadono tutti i suoi.' : '') +
                 testoCariche + testoVentura + nota + (chargeNote(t, n) && !t.decisivo ? '' : testoSbarco) + testoPatto,
             ok: tradisce ? '⚔ Tradisci' : t.viaMare ? '⚓ Sbarca' : '⚔ Carica',
             tone: tradisce ? 'danger' : 'war'
         }, () => {
             closeOrder();
-            run(GA().attack(player, path.id, t.id, troopArg(n, cav), undefined, attackVessel, tradisce));
+            run(GA().attack(player, path.id, t.id, troopArg(n, cav), undefined, attackVessel, tradisce, attackGenOf(path) > 0));
         });
     }
 
@@ -3772,12 +3798,18 @@ document.addEventListener('DOMContentLoaded', () => {
     // `cav` = quanti cavalieri ha SCELTO il giocatore (fanti e cavalieri sono
     // reparti distinti, regola dell'utente); omesso, partono per primi. La
     // percentuale è quella dell'armata mista: il motore pesa ogni reparto.
+    function generalValue() { return (window.GameRules && GameRules.GENERAL_VALUE) || 2; }
+    // Il Generale che guida l'assalto da `from` (0 se non parte): conta come uomini
+    // regolari in più nella forza dell'attaccante, come fa battle.js.
+    function attackGenOf(from) {
+        return attackGeneral && from && R.countPiece(from, 'generale') > 0 ? generalValue() : 0;
+    }
     function forecast(from, n, target, cav) {
         const a = Math.max(0, Math.floor(n || 0));
         if (!a) return { p: 0, min: 0, max: 0, banda: 0, mercA: 0, mercD: 0, cavA: 0, cavD: 0 };
         const mercA = from ? GA().mercEngagedWith(from.id, a, cav) : 0;
         const cavA = from ? GA().cavEngaged(from.id, a, cav) : 0;
-        const f = RisikoBattle.winForecast(a, (target.troops || 0) + (target.fort || 0) + (target.gen || 0),
+        const f = RisikoBattle.winForecast(a + attackGenOf(from), (target.troops || 0) + (target.fort || 0) + (target.gen || 0),
             target.esponente, mercA, target.merc || 0, cavA, target.cav || 0, target.fort || 0,
             target.terreno);
         return {
@@ -5301,7 +5333,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const t = order.target;
         const chiave = [order.kind, order.fromId, t.id, order.max, order.F, order.C,
-            attackVessel, moveVessel].join('|');
+            attackVessel, moveVessel, attackGeneral].join('|');
         if (chiave !== orderKey) { buildOrderHud(player, path); orderKey = chiave; }
         syncOrderHud();
 
@@ -6032,7 +6064,9 @@ document.addEventListener('DOMContentLoaded', () => {
             ? Chronicle.yearOfTurn(primo.turno || R.turn()) : (primo.turno || R.turn());
         const riga = a => (a.capitale ? 'LA CAPITALE ' : '') + a.nome + ' è caduta in mano a ' + a.da +
             (a.difensori ? ' (' + a.difensori + (a.difensori === 1 ? ' difensore travolto' : ' difensori travolti') + ')' : '') + '.' +
-            (a.tesoro ? ' Il tesoro del regno passa a ' + a.da + '.' : '');
+            (a.tesoro ? ' Il tesoro del regno passa a ' + a.da + '.' : '') +
+            (a.prestigioPerso ? ' Perdi ' + a.prestigioPerso + ' punto di prestigio.' : '') +
+            (a.nuovaCapitale ? ' La nuova Capitale è ' + a.nuovaCapitale + ', la tua Città con più uomini.' : '');
         const fuori = attesa.some(a => a.eliminato);
         R.showFoundation({
             tipo: 'conquistaSubita',

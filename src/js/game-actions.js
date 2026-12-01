@@ -549,6 +549,8 @@
                 if (seggio > 0) {
                     E().addPiece(tp, 'capitale', -seggio);
                     E().addPiece(tp, 'citta', 1);
+                    loseCapitalPrestige(difensore);
+                    succeedCapital(difensore);   // la Città con più uomini diventa Capitale
                 }
                 E().addPiece(tp, 'soldato', res.attackerSurvivors);
                 E().setMerc(tp, 0);           // i contratti sono morti col regno che li pagava
@@ -1778,6 +1780,7 @@
             liberate.push(tp.id);
         });
         if (liberate.length) pruneDeadRoutes();
+        succeedCapital(p);   // se il seggio è stato liberato, la Città con più uomini lo eredita
         const libSet = new Set(liberate);
         const vicini = new Set();
         liberate.forEach(id => E().landNeighbors(id).forEach(n => {
@@ -2776,6 +2779,33 @@
     // (resolveCapital), così le due strade non possono divergere. `oldPath` può
     // essere null (adozione di una prima Capitale conquistata: non c'è vecchia
     // sede da declassare).
+    // SUCCESSIONE DELLA CAPITALE (regola dell'utente 2026-12-02): un regno che
+    // resta senza Capitale (conquistata, razziata, liberata da un evento) ne ha
+    // subito una nuova, gratis: la sua Città con PIÙ UOMINI (a parità la prima
+    // trovata). Senza Città resta senza Capitale e dovrà costruirla. Le migliorie
+    // civiche non passano: erano della vecchia sede. Restituisce la nuova sede.
+    // Perdere la propria Capitale costa prestigio (regola dell'utente 2026-12-02),
+    // per conquista come per razzia. Il contatore non scende sotto zero.
+    function loseCapitalPrestige(player) {
+        if (!player) return 0;
+        const prima = player.puntiPrestigio || 0;
+        player.puntiPrestigio = Math.max(0, prima - GR().PRESTIGE_CAPITAL_LOST);
+        return prima - player.puntiPrestigio;
+    }
+
+    function succeedCapital(player) {
+        if (!player || R().getCapitalPathFor(player)) return null;
+        let best = null, bestN = -1;
+        E().ownedPaths(player.name).forEach(p => {
+            if (!(E().countPiece(p, 'citta') > 0)) return;
+            const n = E().countPiece(p, 'soldato');
+            if (n > bestN) { best = p; bestN = n; }
+        });
+        if (!best) return null;
+        seatCapital(player, null, best);
+        return best;
+    }
+
     function seatCapital(player, oldPath, newPath) {
         if (oldPath && oldPath.id !== newPath.id) {
             E().addPiece(oldPath, 'capitale', -E().countPiece(oldPath, 'capitale'));
@@ -4605,21 +4635,22 @@
         return done('Hai mandato ' + n + ' monete a ' + altro.name + ' per la guerra.', { prov: homeId(player) });
     }
 
-    // Attaccare chi si è appena arreso (nel turno della resa o in quello dopo)
-    // costa prestigio ai vincitori — una volta per guerra.
+    // Attaccare chi si è appena arreso (nel turno della resa o nei RESA_TURNS
+    // successivi, regola dell'utente 2026-12-02) costa prestigio ai vincitori —
+    // una volta per guerra.
     function warResaPenalty(player, difRegno) {
         const turno = R().turn();
         let testo = '';
         allWars().forEach(w => {
             if (!w.fine || w.fine.bianca || !w.fine.vince) return;
-            if (turno > w.fine.turno + 1) return;
+            if (turno > w.fine.turno + W().RESA_TURNS) return;
             const mio = W().sideOf(w, player.id), suo = W().sideOf(w, difRegno.id);
             if (mio !== w.fine.vince || suo !== W().other(w.fine.vince)) return;
             if (!Array.isArray(w.fine.penalizzati)) w.fine.penalizzati = [];
             if (w.fine.penalizzati.some(id => sameId(id, player.id))) return;
             w.fine.penalizzati.push(player.id);
             player.puntiPrestigio = Math.max(0, (player.puntiPrestigio || 0) - W().RESA_PRESTIGE);
-            testo = ' Hai colpito ' + difRegno.name + ' subito dopo la resa: −' + W().RESA_PRESTIGE + ' prestigio.';
+            testo = ' Hai colpito ' + difRegno.name + ' a meno di ' + (W().RESA_TURNS + 1) + ' turni dalla resa: −' + W().RESA_PRESTIGE + ' prestigio.';
         });
         return testo;
     }
@@ -4651,7 +4682,8 @@
         });
         R().players().forEach(p => {
             if (!Array.isArray(p.guerre)) return;
-            p.guerre = p.guerre.filter(w => !w.fine || w.fine.turno >= turno - 1);
+            // Le guerre finite restano finché vale la penale della resa.
+            p.guerre = p.guerre.filter(w => !w.fine || w.fine.turno >= turno - W().RESA_TURNS);
         });
     }
 
@@ -5148,6 +5180,7 @@
         let s = '';
         if (res.tesoro) s += ' Il tesoro della Capitale è tuo: ' + treasuryText(res.tesoro) + '.';
         if (res.eliminato) s += ' ' + res.eliminato + ' non ha più province ed esce dal gioco.';
+        if (res.nuovaCapitale) s += ' ' + res.nuovaCapitale.regno + ' sposta la Capitale a ' + res.nuovaCapitale.nome + '.';
         return s;
     }
 
@@ -5175,6 +5208,7 @@
         // mutazioni, quando `to` è ancora del difensore, se la provincia presa
         // ospita una Capitale e se il vincitore ne ha già una propria altrove.
         const hadEnemyCapital = res.attackerWins && E().countPiece(to, 'capitale') > 0;
+        const hadEnemyCity = res.attackerWins && E().countPiece(to, 'citta') > 0;
         const ownCapBefore = hadEnemyCapital ? R().getCapitalPathFor(winner) : null;
         if (res.attackerWins) {
             E().addPiece(to, 'soldato', -defTroops);
@@ -5217,6 +5251,18 @@
                 res.eliminato = defender.name;
                 if (avviso) avviso.eliminato = true;
             }
+            // La Capitale persa ha subito un'erede: la Città del vinto con più uomini.
+            if (hadEnemyCapital && defender) {
+                const perso = loseCapitalPrestige(defender);
+                if (avviso && perso) avviso.prestigioPerso = perso;
+            }
+            if (hadEnemyCapital && defender && !res.eliminato) {
+                const erede = succeedCapital(defender);
+                if (erede) {
+                    res.nuovaCapitale = { regno: defender.name, prov: erede.id, nome: R().provinceLabel(erede) };
+                    if (avviso) avviso.nuovaCapitale = R().provinceLabel(erede);
+                }
+            }
             pruneDeadRoutes();   // un Mercato di capolinea caduto scioglie la sua rotta
             E().addPiece(to, 'soldato', res.attackerSurvivors);
             // La ventura della provincia adesso è solo quella arrivata: quella del
@@ -5248,14 +5294,16 @@
                 E().redrawProvince(to);
                 if (!winner.bot) winner.capitalePresa = { toId: to.id };
             }
-            // PRESTIGIO (§10, regola dell'utente): prendere una Capitale nemica
-            // vale +1 punto di prestigio, sia che venga adottata (prima Capitale
-            // del vincitore) sia che venga declassata a Città (chi ne aveva già
-            // una). È l'unica fonte permanente di prestigio dalla guerra —
-            // l'altro punto di ingresso è la leva degli obiettivi (Objectives).
-            if (hadEnemyCapital) {
-                winner.puntiPrestigio = (winner.puntiPrestigio || 0) + 1;
-                res.prestigio = 1;
+            // PRESTIGIO (§10, regola dell'utente 2026-12-02): prendere una
+            // Capitale nemica vale +2, una Città nemica +1 — sia che la Capitale
+            // venga adottata sia che venga declassata. Solo dai regni: le terre
+            // di nessuno non hanno Città da strappare a qualcuno.
+            const presaPrestigio = !defender ? 0
+                : hadEnemyCapital ? GR().PRESTIGE_CAPITAL
+                : hadEnemyCity ? GR().PRESTIGE_CITY : 0;
+            if (presaPrestigio) {
+                winner.puntiPrestigio = (winner.puntiPrestigio || 0) + presaPrestigio;
+                res.prestigio = presaPrestigio;
             }
             // IL BOTTINO (regola dell'utente): ogni provincia presa paga subito
             // GameRules.CONQUEST_BOUNTY monete. Sta qui, nell'unico punto della
@@ -5276,12 +5324,21 @@
         return null;
     }
 
-    function attack(player, fromId, toId, engaged, rng, scafoVoluto, tradimento) {
+    // `conGenerale` (regola dell'utente 2026-12-02): il Generale della provincia di
+    // partenza guida l'assalto. Vale GENERAL_VALUE uomini in battaglia (come in
+    // difesa) e cade per ULTIMO: muore solo se non resta nessun superstite.
+    // Vinta la provincia avanza con le truppe; respinto, rientra con loro.
+    function attack(player, fromId, toId, engaged, rng, scafoVoluto, tradimento, conGenerale) {
         const turnErr = requirePhase(player, 'attacca'); if (turnErr) return turnErr;
         const from = E().path(fromId), to = E().path(toId);
         if (!from || !to) return fail('Provincia sconosciuta.');
         if (E().owner(from) !== player.name) return fail('Puoi attaccare solo da una tua provincia.');
         if (E().owner(to) === player.name) return fail('Non puoi attaccare te stesso.');
+        conGenerale = !!conGenerale;
+        if (conGenerale && !(E().countPiece(from, 'generale') > 0)) {
+            return fail('In ' + R().provinceLabel(from) + " non c'è un Generale da mandare all'assalto.");
+        }
+        const genA = conGenerale ? GR().GENERAL_VALUE : 0;
         // NON AGGRESSIONE (§Diplomazia): con chi hai un patto di non aggressione
         // (alleanza, alleanza a tempo o non belligeranza) non ci si attacca —
         // salvo tre vie: il suo CONSENSO a colpire QUESTA provincia (permesso
@@ -5380,7 +5437,7 @@
         const combatti = intermedio ? RisikoBattle.firstCharge
             : viaMare ? RisikoBattle.resolveFullBattle : RisikoBattle.resolveBattle;
         const res = combatti(engaged, defTroops, fort, rng, terrainExp(to),
-            mercImp, mercDif, cavImp, cavDif, terreno, GR().generalDefence(unitsOf([to])));
+            mercImp, mercDif, cavImp, cavDif, terreno, GR().generalDefence(unitsOf([to])), genA);
         if (!res) return fail('Nessuna battaglia possibile.');
 
         // IL PATTO si scioglie QUI, non prima: solo ora l'attacco è certo (tutto
@@ -5518,6 +5575,27 @@
             }
         }
 
+        // IL GENERALE ALL'ASSALTO: ultimo a cadere. Vinta la provincia avanza coi
+        // superstiti (quello del vinto è già caduto in applyBattleOutcome);
+        // respinto rientra con loro; muore solo se non torna nessuno (rotta
+        // totale o sbarco fallito). Il primo attacco lascia sempre superstiti.
+        let generale = null;
+        if (conGenerale) {
+            if (res.attackerWins) {
+                E().addPiece(from, 'generale', -1);
+                E().addPiece(to, 'generale', 1);
+                generale = 'avanza';
+                msg += ' Il Generale entra nella provincia con le truppe.';
+            } else if (!intermedio && (viaMare || superstitiRitorno <= 0)) {
+                E().addPiece(from, 'generale', -1);
+                generale = 'caduto';
+                msg += " Il Generale è caduto con l'ultimo dei suoi uomini.";
+            } else {
+                generale = 'rientra';
+                if (!intermedio) msg += ' Il Generale rientra con i superstiti.';
+            }
+        }
+
         // CORPI DI SPEDIZIONE a battaglia applicata: quelli rimasti senza patto
         // per il tradimento rientrano ORA (non prima, o finivano nel conto della
         // provincia contesa); e un tuo corpo ospitato nella provincia appena
@@ -5568,6 +5646,7 @@
             coloreAttaccante: player.color,
             coloreDifensore: (R().players().find(p => p.name === difensore) || {}).color || null,
             perditeAttaccante, perditeDifensore,
+            generale, genA,
             superstiti: res.attackerWins ? res.attackerSurvivors : res.defenderSurvivors,
             conquistata: res.attackerWins,
             bottino: res.bottino || 0,

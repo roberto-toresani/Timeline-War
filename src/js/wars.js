@@ -31,6 +31,7 @@
     const ALLY_QUOTA = 50;        // monete / turno, alleato
     const WHITE_PEACE_TURNS = 3;  // pace bianca solo nei primi N turni di guerra
     const RESA_PRESTIGE = 2;      // attaccare lo sconfitto subito dopo la resa
+    const RESA_TURNS = 2;         // ...entro questi turni dopo la resa (regola dell'utente 2026-12-02)
     const DEBT_MAX = 200;         // prelievo massimo di debito per turno
     // NOME DELLO SCHIERAMENTO (regola dell'utente): "Alleanza polacco-svedese",
     // "franco-spagnola", "unghero-germanica". Per ogni regno: la forma che fa
@@ -160,7 +161,7 @@
     }
 
     root.Wars = {
-        LEADER_QUOTA, ALLY_QUOTA, WHITE_PEACE_TURNS, RESA_PRESTIGE, DEBT_MAX, allianceName,
+        LEADER_QUOTA, ALLY_QUOTA, WHITE_PEACE_TURNS, RESA_PRESTIGE, RESA_TURNS, DEBT_MAX, allianceName,
         other, turnsOf, rateOf, quotaOf, warTurns, sideOf, memberOf, leaderOf, members, active,
         sideTotal, whitePeaceOpen, settlement, split, stakeOf
     };

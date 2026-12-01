@@ -1,0 +1,612 @@
+/* ============================================================
+   GUIDA DEL GIOCATORE — contenuti del regolamento per chi gioca.
+   Letta da guida.html (ricerca per parola chiave).
+
+   Scritta PER I GIOCATORI: niente formule interne, niente strategie
+   dei bot, niente binari storici degli obiettivi. Quando cambia una
+   regola nel motore, si aggiorna anche la voce qui.
+
+   Ogni voce:
+     id     chiave unica (serve ai rimandi "vedi anche")
+     cat    capitolo
+     titolo titolo della voce
+     tag    parole chiave in più per la ricerca (sinonimi, plurali)
+     testo  HTML semplice (p, ul, li, b, table)
+     vedi   id di voci collegate
+   ============================================================ */
+const GUIDA_CAPITOLI = [
+    'Primi passi', 'Il turno', 'Truppe', 'Battaglia', 'Costruzioni',
+    'Risorse ed economia', 'Popolarità e politica', 'Mare', 'Diplomazia',
+    'Guerra dichiarata', 'Fede', 'Commercio', 'Eventi', 'Prestigio e obiettivi'
+];
+
+const GUIDA = [
+
+/* ---------------- PRIMI PASSI ---------------- */
+{ id: 'scopo', cat: 'Primi passi', titolo: 'Scopo del gioco',
+  tag: 'vittoria vincere fine partita obiettivo',
+  testo: `<p>Guidi un regno medievale a partire dall'anno 1000. Ogni turno vale <b>10 anni</b>.</p>
+<p>Vince chi ha <b>più Punti Prestigio</b> quando si decide di chiudere la partita. Restare l'unico regno in gioco è vittoria immediata.</p>
+<p>Si viene <b>eliminati</b> solo perdendo <b>tutte</b> le province. Perdere la Capitale costa 1 Prestigio ma non elimina: la tua Città con più uomini diventa la nuova Capitale.</p>`,
+  vedi: ['prestigio', 'obiettivi', 'inizio'] },
+
+{ id: 'inizio', cat: 'Primi passi', titolo: 'Come si parte',
+  tag: 'valori iniziali partenza primo turno monete iniziali',
+  testo: `<ul>
+<li><b>1000 monete</b> nel tesoro.</li>
+<li><b>5 soldati</b> per ogni provincia iniziale.</li>
+<li><b>Nessuna risorsa</b> in magazzino e <b>nessuna Capitale</b>: la prima cosa da fare è costruirla (500 monete).</li>
+<li>Tassazione iniziale: normale.</li>
+</ul>
+<p>Consiglio per il primo turno: Capitale, tassa <b>leggera</b> e almeno <b>10 uomini</b> in Capitale. Così la Popolarità parte bene e non si entra in una spirale negativa.</p>`,
+  vedi: ['capitale', 'popolarita', 'tasse'] },
+
+{ id: 'asincrono', cat: 'Primi passi', titolo: 'Turni online e mail',
+  tag: 'mail email notifica ordine dei turni timeout turno automatico',
+  testo: `<p>Si gioca <b>uno alla volta</b>, in un ordine sorteggiato all'inizio che resta fisso per tutta la partita.</p>
+<p>Quando tocca a te arriva una <b>mail</b>. Hai qualche ora per giocare. Se non giochi in tempo, il turno viene giocato in automatico in modo <b>difensivo</b> (produzione sì, attacchi mai). Non si viene mai eliminati per assenza.</p>`,
+  vedi: ['fasi'] },
+
+/* ---------------- IL TURNO ---------------- */
+{ id: 'fasi', cat: 'Il turno', titolo: 'Le quattro fasi del turno',
+  tag: 'schiera costruisci attacca sposta ordine fase',
+  testo: `<p>Ogni turno ha quattro fasi, in quest'ordine:</p>
+<ol>
+<li><b>Schiera</b> — metti in campo le reclute del turno.</li>
+<li><b>Costruisci</b> — strade, città, navi, migliorie, spie, patti.</li>
+<li><b>Attacca</b> — conquiste via terra o via nave.</li>
+<li><b>Sposta</b> — ultimi spostamenti di truppe.</li>
+</ol>
+<p>A inizio turno, in automatico, si raccolgono risorse e monete e si calcolano le reclute.</p>
+<p>Diplomazia, chat, banca e proposte di scambio si usano in <b>qualunque fase</b> del tuo turno.</p>`,
+  vedi: ['produzione', 'reclute', 'spostamenti'] },
+
+{ id: 'produzione', cat: 'Il turno', titolo: 'Inizio turno: cosa arriva da solo',
+  tag: 'raccolta entrate rendita automatica inizio turno',
+  testo: `<p>Solo se hai una <b>Capitale</b>, a inizio turno:</p>
+<ul>
+<li>si ricalcola la <b>Popolarità</b>;</li>
+<li>arrivano le <b>reclute</b>;</li>
+<li>ogni provincia <b>collegata</b> produce <b>1 unità</b> della sua risorsa;</li>
+<li>ogni Città (Capitale compresa) paga le <b>tasse</b>.</li>
+</ul>
+<p>Senza Capitale non si raccoglie nulla.</p>`,
+  vedi: ['collegamento', 'reclute', 'tasse', 'popolarita'] },
+
+/* ---------------- TRUPPE ---------------- */
+{ id: 'reclute', cat: 'Truppe', titolo: 'Reclute: quanti soldati arrivano',
+  tag: 'rinforzi soldati nuovi rendita truppe schierare',
+  testo: `<p>Ogni turno ricevi:</p>
+<ul>
+<li><b>1 soldato ogni 3 province</b> (per difetto);</li>
+<li><b>+1</b> per ogni Città (Capitale compresa);</li>
+<li><b>+1</b> nella provincia di ogni Fortezza e <b>+1</b> in ogni tua provincia che le confina;</li>
+<li>da <b>−2 a +2</b> secondo la Popolarità.</li>
+</ul>
+<p>Le reclute si schierano nella fase <b>Schiera</b>.</p>`,
+  vedi: ['popolarita', 'fortezza', 'citta'] },
+
+{ id: 'presidio', cat: 'Truppe', titolo: 'Presidio minimo',
+  tag: 'guarnigione minima ultimo soldato lasciare',
+  testo: `<p>In ogni tua provincia deve restare sempre <b>almeno 1 uomo</b>. Non puoi attaccare né spostare l'ultimo soldato.</p>`,
+  vedi: ['spostamenti', 'attacco'] },
+
+{ id: 'spostamenti', cat: 'Truppe', titolo: 'Spostamenti (fase Sposta)',
+  tag: 'muovere truppe tipo A tipo B catena movimento',
+  testo: `<p><b>Turni 1–20</b>: 1 spostamento verso una tua provincia confinante (o via nave).</p>
+<p><b>Dal turno 21</b> scegli fra:</p>
+<ul>
+<li><b>Tipo A</b>: fino a <b>3 spostamenti</b>, ognuno verso una provincia confinante (o via nave), <b>massimo 5 uomini</b> ciascuno.</li>
+<li><b>Tipo B</b>: <b>1 solo spostamento a catena</b>, verso una tua provincia lontana collegata via terra, <b>senza limite</b> di uomini. Esclude i Tipo A.</li>
+</ul>
+<p>Con il <b>Generale</b> uno spostamento Tipo A non ha il tetto di 5 uomini.</p>`,
+  vedi: ['generale', 'presidio', 'nave'] },
+
+{ id: 'generale', cat: 'Truppe', titolo: 'Generale',
+  tag: 'comandante difesa capitano',
+  testo: `<p>Costo: <b>200 monete + 3 Bestiame + 3 Grano + 1 Argilla</b>.</p>
+<ul>
+<li>In battaglia vale <b>2 uomini</b>, sia in difesa della sua provincia sia quando guida un assalto (pulsante <b>🎖 Manda il Generale</b> in fase Attacca).</li>
+<li>È sempre <b>l'ultimo a cadere</b>: muore solo se cadono tutti gli uomini con lui, cioè quando un suo assalto finisce senza superstiti (anche uno sbarco perso) o quando la sua provincia viene presa.</li>
+<li>Negli spostamenti porta <b>quanti uomini vuoi</b> e può muoversi <b>2 volte di fila</b> nello stesso turno.</li>
+<li>Non viaggia a catena, non va da un alleato, non entra dove c'è già un Generale.</li>
+<li>In Capitale dà <b>+1 alla Difesa</b> della Popolarità.</li>
+<li>È <b>immune alla peste</b>.</li>
+</ul>`,
+  vedi: ['spostamenti', 'popolarita', 'peste'] },
+
+{ id: 'mercenari', cat: 'Truppe', titolo: 'Mercenari (ventura)',
+  tag: 'mercenario soldati di ventura comprare truppe incerto',
+  testo: `<p>Costo: <b>100 monete</b> l'uno. Restano per sempre.</p>
+<ul>
+<li>In battaglia valgono <b>in media 1 soldato</b>, ma con un margine di incertezza (fra 0,75 e 1,25): l'esito diventa meno prevedibile.</li>
+<li>Sono i <b>primi a cadere</b> in battaglia e i <b>primi a disertare</b> se non paghi la manutenzione.</li>
+<li>Quando una provincia viene conquistata, i suoi mercenari cadono combattendo insieme agli altri difensori.</li>
+</ul>`,
+  vedi: ['battaglia', 'manutenzione'] },
+
+{ id: 'cavalieri', cat: 'Truppe', titolo: 'Cavalieri',
+  tag: 'cavaliere cavalleria cavalli bestiame',
+  testo: `<p>Disponibili <b>dal turno 11</b>. Costo: <b>50 monete + 1 Bestiame</b>.</p>
+<table><tr><th>Situazione</th><th>Vale</th></tr>
+<tr><td>Attacco in terreno aperto</td><td>1,4 fanti</td></tr>
+<tr><td>Attacco in terreno chiuso</td><td>0,8 fanti</td></tr>
+<tr><td>Assalto a Città / Capitale</td><td>0,75 fanti</td></tr>
+<tr><td>Assalto a Fortezza</td><td>0,65 fanti</td></tr>
+<tr><td>Difesa</td><td>1 fante</td></tr></table>
+<p>Mura e terreno chiuso insieme: vale il peggiore. Mantenimento: 1 Bestiame ogni 5 cavalieri ogni 7 turni.</p>`,
+  vedi: ['terreno', 'manutenzione', 'politica'] },
+
+{ id: 'guarnigione', cat: 'Truppe', titolo: 'Guarnigione',
+  tag: 'rinforzo due soldati',
+  testo: `<p>Costo: <b>1 Bestiame + 1 Grano + 1 Argilla</b>. Dà <b>2 soldati</b> normali e permanenti.</p>`,
+  vedi: ['reclute'] },
+
+{ id: 'neutrali', cat: 'Truppe', titolo: 'Terre di nessuno e razzie',
+  tag: 'neutrali province neutre razzia razziatori presidio neutrale papa',
+  testo: `<p>Le province neutrali hanno sempre un presidio: <b>2 uomini</b> all'inizio, che crescono di 1 ogni 10 turni fino a <b>6</b>.</p>
+<p><b>Razzie</b>: a fine giro una neutrale può attaccare una tua provincia confinante solo se:</p>
+<ul><li>è di <b>fede diversa</b> dalla tua, <b>e</b></li>
+<li>ha almeno <b>3 uomini per ogni tuo difensore</b>.</li></ul>
+<p>Ogni regno subisce <b>al massimo una razzia per giro</b>. Le terre del Papa (Lazio, Umbria) non razziano mai.</p>
+<p>Se la razzia riesce, la provincia torna neutrale.</p>`,
+  vedi: ['fede', 'attacco'] },
+
+/* ---------------- BATTAGLIA ---------------- */
+{ id: 'attacco', cat: 'Battaglia', titolo: 'Come si attacca',
+  tag: 'attaccare conquista conquistare bersaglio invasione',
+  testo: `<p>In fase <b>Attacca</b> puoi colpire una provincia nemica o neutrale <b>confinante via terra</b>, oppure una costa dentro la <b>portata di una tua nave</b>.</p>
+<ul>
+<li>Scegli tu <b>quanti uomini</b> mandare. Il difensore difende sempre con tutti.</li>
+<li>Prima di confermare vedi la <b>probabilità di vittoria</b>.</li>
+<li>Se vinci entri nella provincia: <b>le costruzioni restano</b> e diventano tue (il Generale nemico cade con la provincia).</li>
+<li>Se perdi, i superstiti tornano indietro.</li>
+</ul>`,
+  vedi: ['battaglia', 'due-attacchi', 'limite-conquista', 'sbarco'] },
+
+{ id: 'battaglia', cat: 'Battaglia', titolo: 'Probabilità e perdite',
+  tag: 'percentuale probabilità vittoria morti perdite caduti calcolo',
+  testo: `<p>Chi ha più uomini è favorito, e il vantaggio cresce più che in proporzione. Esempi con 5 difensori in terreno medio: 5 attaccanti → 50%, 8 → 72%, 10 → 80%.</p>
+<p><b>Perdite</b>: i morti li fa il nemico. Uno scontro alla pari è un bagno di sangue per tutti; uno squilibrato costa poco a chi vince.</p>
+<p>Il vincitore perde di solito fra il 60% e il 90% della forza nemica; chi viene respinto perde una parte delle sue truppe e torna indietro.</p>`,
+  vedi: ['terreno', 'mura', 'mercenari', 'limite-conquista'] },
+
+{ id: 'limite-conquista', cat: 'Battaglia', titolo: 'Limite di conquista',
+  tag: 'minimo attaccanti respinto impossibile',
+  testo: `<p>Sotto i <b>2 attaccanti ogni 3 difensori</b> la provincia <b>non può cadere</b>: l'attacco fa solo perdite.</p>
+<p>Per essere davvero favorito servono circa <b>1,5 volte</b> i difensori.</p>`,
+  vedi: ['battaglia'] },
+
+{ id: 'due-attacchi', cat: 'Battaglia', titolo: 'Battaglie grandi: due attacchi',
+  tag: 'secondo attacco prima carica battaglia lunga',
+  testo: `<p>Se ci sono <b>più di 10 uomini per parte</b>, la battaglia si divide in due.</p>
+<ul>
+<li>Il <b>primo attacco</b> fa perdite a entrambi ma non conquista.</li>
+<li>Poi, nella stessa fase e dalla stessa provincia, puoi lanciare il <b>secondo attacco</b>, che decide.</li>
+</ul>
+<p>In mezzo puoi fare altro (per esempio comprare mercenari).</p>`,
+  vedi: ['attacco'] },
+
+{ id: 'terreno', cat: 'Battaglia', titolo: 'Terreno: aperto o chiuso',
+  tag: 'montagna monti foresta palude pianura steppa deserto',
+  testo: `<p>Ogni provincia è <b>aperta</b> (pianure, steppe, deserti) o <b>chiusa</b> (monti, foreste, paludi). Conta il terreno della provincia <b>attaccata</b>.</p>
+<table><tr><th>Rapporto forze</th><th>Chiuso</th><th>Aperto</th></tr>
+<tr><td>1,5 a 1</td><td>64%</td><td>74%</td></tr>
+<tr><td>2 a 1</td><td>73%</td><td>86%</td></tr>
+<tr><td>3 a 1</td><td>82%</td><td>95%</td></tr></table>
+<p>In montagna pochi uomini resistono a molti. Il pulsante <b>⛰ Terreno</b> colora la mappa.</p>`,
+  vedi: ['battaglia', 'cavalieri'] },
+
+{ id: 'mura', cat: 'Battaglia', titolo: 'Mura: Città, Capitale, Fortezza',
+  tag: 'difesa bonus mura fortificazione',
+  testo: `<ul>
+<li>Città e Capitale: <b>+1</b> difensore.</li>
+<li>Fortezza: <b>+2</b> difensori.</li>
+<li>Generale: <b>+2</b> difensori (vale 2 anche quando attacca).</li>
+</ul>
+<p>Le mura difendono anche se la provincia è vuota.</p>`,
+  vedi: ['fortezza', 'citta', 'generale'] },
+
+{ id: 'capitale-presa', cat: 'Battaglia', titolo: 'Conquistare una Capitale o una Città nemica',
+  tag: 'tesoro bottino capitale nemica presa citta nemica',
+  testo: `<p><b>Città nemica</b>: <b>+1 Prestigio</b>.</p>
+<p><b>Capitale nemica</b>:</p>
+<ul>
+<li><b>+2 Prestigio</b>.</li>
+<li>Prendi <b>tutto il tesoro</b> del vinto: monete e scorte.</li>
+<li>Se non hai una Capitale diventa la tua; se ce l'hai, scegli se tenerla come Città o promuoverla.</li>
+<li>Il vinto perde 1 Prestigio e sposta la Capitale nella sua Città con più uomini.</li>
+<li>Le migliorie civiche su quella Capitale passano a te.</li>
+</ul>`,
+  vedi: ['capitale', 'prestigio'] },
+
+/* ---------------- COSTRUZIONI ---------------- */
+{ id: 'costi', cat: 'Costruzioni', titolo: 'Tabella dei costi',
+  tag: 'prezzi listino quanto costa costo',
+  testo: `<table><tr><th>Cosa</th><th>Monete</th><th>Altro</th></tr>
+<tr><td>Strada</td><td>—</td><td>1 Pietra + 1 soldato</td></tr>
+<tr><td>Nave</td><td>—</td><td>3 Legno + 1 soldato</td></tr>
+<tr><td>Capitale</td><td>500</td><td>—</td></tr>
+<tr><td>Città</td><td>800</td><td>3 Pietra, 2 Argilla, 2 Bestiame</td></tr>
+<tr><td>Fortezza</td><td>1500</td><td>6 Pietra, 4 Legno, 4 Argilla, 2 Bestiame, 2 Grano</td></tr>
+<tr><td>Veliero</td><td>1800</td><td>10 Legno, 2 Argilla, 4 Bestiame, 4 Grano</td></tr>
+<tr><td>Mercato</td><td>600</td><td>3 soldati</td></tr>
+<tr><td>Generale</td><td>200</td><td>3 Bestiame, 3 Grano, 1 Argilla</td></tr>
+<tr><td>Mercenario</td><td>100</td><td>—</td></tr>
+<tr><td>Guarnigione</td><td>—</td><td>1 Bestiame, 1 Grano, 1 Argilla</td></tr>
+<tr><td>Cavaliere</td><td>50</td><td>1 Bestiame</td></tr>
+<tr><td>Spia</td><td>200</td><td>—</td></tr>
+<tr><td>Miglioria civica</td><td>—</td><td>3 della risorsa indicata</td></tr>
+<tr><td>Ampliare il magazzino</td><td>1000</td><td>—</td></tr></table>
+<p>La Felicità può alzare o abbassare questi prezzi.</p>`,
+  vedi: ['festa', 'migliorie', 'magazzino'] },
+
+{ id: 'capitale', cat: 'Costruzioni', titolo: 'Capitale',
+  tag: 'sede seggio spostare capitale',
+  testo: `<p>Costo: <b>500 monete</b>. Una sola per regno. È la cosa più importante da costruire.</p>
+<ul>
+<li>Senza Capitale <b>niente raccolta</b>, niente tasse, niente Popolarità.</li>
+<li>Vale come una Città: difesa +1, paga le tasse, +1 recluta a turno.</li>
+<li>Dà <b>1 strada gratuita</b>.</li>
+<li>Si può <b>spostare</b> per altre 500 monete: la vecchia sede diventa Città, ma le migliorie civiche si perdono.</li>
+</ul>
+<p><b>Se perdi la Capitale</b> (conquistata o razziata): perdi <b>1 Prestigio</b> e la tua <b>Città con più uomini</b> diventa subito, gratis, la nuova Capitale. Le migliorie civiche non passano. Se non hai Città, devi costruirne una nuova.</p>`,
+  vedi: ['citta', 'migliorie', 'popolarita', 'capitale-presa'] },
+
+{ id: 'citta', cat: 'Costruzioni', titolo: 'Città',
+  tag: 'citta capitale secondaria tasse',
+  testo: `<p>Costo: <b>800 monete + 3 Pietra + 2 Argilla + 2 Bestiame</b>.</p>
+<ul>
+<li>Difesa <b>+1</b>, <b>+1 recluta</b> a turno, paga le <b>tasse</b>.</li>
+<li>Fa da <b>capitale secondaria</b>: collega le province attorno a sé.</li>
+<li>Alla costruzione dà <b>+1 Pietra</b> una volta sola.</li>
+<li>Oltremare è l'unico modo per far produrre le terre conquistate via nave.</li>
+</ul>`,
+  vedi: ['tasse', 'collegamento', 'nave'] },
+
+{ id: 'fortezza', cat: 'Costruzioni', titolo: 'Fortezza',
+  tag: 'castello difesa militare',
+  testo: `<p>Costo: <b>1500 monete + 6 Pietra + 4 Legno + 4 Argilla + 2 Bestiame + 2 Grano</b>.</p>
+<ul>
+<li>Difesa <b>+2</b>.</li>
+<li>Ogni turno <b>+1 soldato</b> nella sua provincia e <b>+1 in ogni tua provincia confinante</b>.</li>
+<li>Non si costruisce dove c'è già una Capitale, una Città o un Mercato.</li>
+</ul>`,
+  vedi: ['mura', 'reclute'] },
+
+{ id: 'strada', cat: 'Costruzioni', titolo: 'Strade',
+  tag: 'strada collegare rete',
+  testo: `<p>Costo: <b>1 Pietra + 1 soldato</b>. Collega due tue province confinanti.</p>
+<p>Servono a <b>collegare</b> le province alla Capitale: solo le province collegate producono.</p>
+<p>Una strada sparisce solo quando <b>entrambe</b> le province che collega passano ad altri.</p>`,
+  vedi: ['collegamento'] },
+
+{ id: 'collegamento', cat: 'Costruzioni', titolo: 'Province collegate',
+  tag: 'collegata scollegata rete strade raccolta isolata',
+  testo: `<p>Una provincia è <b>collegata</b> se dalla Capitale (o da una Città) ci arrivi percorrendo solo <b>strade fra tue province</b>.</p>
+<p>Solo le province collegate producono risorse e contano per la Popolarità.</p>
+<p>Le navi <b>non collegano</b>: oltremare serve una Città.</p>`,
+  vedi: ['strada', 'citta', 'produzione'] },
+
+{ id: 'mercato', cat: 'Costruzioni', titolo: 'Mercato',
+  tag: 'banca commercio scambi',
+  testo: `<p>Costo: <b>600 monete + 3 soldati</b>.</p>
+<ul>
+<li>Apre la <b>banca</b>: 2 unità di una risorsa → 1 di un'altra a scelta.</li>
+<li>Apre le <b>carovane</b> e le <b>rotte commerciali</b> con gli altri regni.</li>
+<li>Non può stare nella stessa provincia di una Fortezza.</li>
+</ul>`,
+  vedi: ['banca', 'rotte'] },
+
+{ id: 'spie', cat: 'Costruzioni', titolo: 'Spie',
+  tag: 'spia spionaggio vedere nebbia perlustrare',
+  testo: `<p>Costo: <b>200 monete</b>. Si manda in fase Costruisci.</p>
+<ul>
+<li>Guarda una provincia <b>fino a 5 confini</b> di distanza e le sue vicine, per <b>3 turni</b>.</li>
+<li>Vede <b>di chi sono</b> e <b>cosa producono</b>, <b>non</b> quante truppe hanno.</li>
+<li>Massimo <b>3 spie</b> insieme. Non si possono scoprire.</li>
+<li>Si manda solo dove non vedi già.</li>
+</ul>`,
+  vedi: ['nebbia'] },
+
+{ id: 'nebbia', cat: 'Costruzioni', titolo: 'Cosa vedo della mappa',
+  tag: 'nebbia visibilità vista nascosto',
+  testo: `<p>Vedi le tue province, quelle che confinano con te e quelle dentro la portata delle tue navi.</p>
+<p>Più in là si vede con le <b>spie</b> o con un'<b>alleanza</b> (che condivide la vista).</p>`,
+  vedi: ['spie', 'patti'] },
+
+{ id: 'migliorie', cat: 'Costruzioni', titolo: 'Migliorie civiche: Sanità e Felicità',
+  tag: 'acquedotto lebbrosario ospedale erboristeria macelleria teatro arene taverna sagra fiera benessere',
+  testo: `<p>Si costruiscono <b>sulla Capitale</b>, una volta sola ciascuna. Costano <b>3 unità</b> della risorsa indicata.</p>
+<table><tr><th>Risorsa</th><th>Sanità</th><th>Felicità</th></tr>
+<tr><td>Pietra</td><td>Acquedotto</td><td>Teatro</td></tr>
+<tr><td>Legno</td><td>Lebbrosario</td><td>Palchi e arene</td></tr>
+<tr><td>Argilla</td><td>Ospedale</td><td>Taverna</td></tr>
+<tr><td>Grano</td><td>Erboristeria</td><td>Sagra del grano</td></tr>
+<tr><td>Bestiame</td><td>Macelleria</td><td>Fiera del bestiame</td></tr></table>
+<ul>
+<li>Ognuna dà <b>+1</b> al suo indice (massimo 5), che alza il Benessere.</li>
+<li>La <b>Sanità</b> protegge dalla peste; la <b>Felicità</b> abbassa i prezzi.</li>
+<li>Ogni <b>5 turni</b> ognuna chiede 1 unità della sua risorsa. Se manca diventa <b>dormiente</b>; se manca ancora <b>crolla</b>.</li>
+<li>Spostare la Capitale le annulla.</li>
+</ul>`,
+  vedi: ['festa', 'peste', 'popolarita'] },
+
+/* ---------------- RISORSE ED ECONOMIA ---------------- */
+{ id: 'risorse', cat: 'Risorse ed economia', titolo: 'Le cinque risorse',
+  tag: 'pietra legno grano bestiame argilla scorte',
+  testo: `<p>Le risorse sono <b>Pietra, Legno, Grano, Bestiame, Argilla</b>. Ogni provincia ne produce al massimo una, <b>1 unità a turno</b>, se è collegata.</p>
+<p>Le <b>monete</b> sono un canale a parte: arrivano dalle tasse.</p>`,
+  vedi: ['collegamento', 'magazzino', 'banca'] },
+
+{ id: 'tasse', cat: 'Risorse ed economia', titolo: 'Tasse e monete',
+  tag: 'tassazione leggera normale dura entrate oro soldi',
+  testo: `<p><b>Solo le Città pagano le tasse</b> (la Capitale conta come Città).</p>
+<table><tr><th>Tassa</th><th>Monete per Città</th><th>Effetto su Popolarità</th></tr>
+<tr><td>Leggera</td><td>50</td><td>migliore</td></tr>
+<tr><td>Normale</td><td>100</td><td>media</td></tr>
+<tr><td>Dura</td><td>150</td><td>peggiore</td></tr></table>`,
+  vedi: ['popolarita', 'citta'] },
+
+{ id: 'magazzino', cat: 'Risorse ed economia', titolo: 'Magazzino (tetto delle scorte)',
+  tag: 'tetto limite eccedenza vendita automatica ampliare',
+  testo: `<p>Puoi tenere al massimo un certo numero di unità <b>per ogni tipo</b> di risorsa.</p>
+<table><tr><th>Livello</th><th>Tetto per tipo</th><th>Costo</th></tr>
+<tr><td>1</td><td>10</td><td>—</td></tr>
+<tr><td>2</td><td>20</td><td>1000 monete</td></tr>
+<tr><td>3</td><td>40</td><td>1000 monete</td></tr></table>
+<p>A fine turno quel che supera il tetto si vende da solo: <b>50 monete ogni 3 unità</b>, il resto si perde.</p>
+<p>Attenzione: passare al livello 2 <b>accende la manutenzione delle strutture</b>.</p>`,
+  vedi: ['manutenzione'] },
+
+{ id: 'manutenzione', cat: 'Risorse ed economia', titolo: 'Manutenzione',
+  tag: 'mantenimento upkeep diserzione dormiente zzz costi fissi',
+  testo: `<p><b>Truppe — ogni 7 turni, sempre:</b></p>
+<ul><li>1 Grano ogni 15 fanti;</li><li>1 Bestiame ogni 5 cavalieri.</li></ul>
+<p><b>Strutture — ogni 4 turni, solo con magazzino di livello 2 o più:</b></p>
+<ul><li>1 Pietra ogni 5 strade;</li><li>1 Pietra per Capitale e per Fortezza;</li>
+<li>1 Argilla per Città;</li><li>1 Legno per Mercato e per nave.</li></ul>
+<p>Struttura non pagata → <b>💤 dormiente</b>: resta in piedi ma non rende. Si riattiva pagando («Salda la manutenzione»).</p>
+<p>Truppe non pagate → <b>diserzione</b> a ogni turno scoperto (vedi sotto).</p>`,
+  vedi: ['diserzione', 'magazzino', 'migliorie'] },
+
+{ id: 'diserzione', cat: 'Risorse ed economia', titolo: 'Diserzione',
+  tag: 'disertori grano mancante fame soldati scappano',
+  testo: `<p>Se manca il <b>Grano</b> per le truppe, con <b>N</b> Grano mancanti a ogni turno partono:</p>
+<ul><li>N fanti dalla Capitale (al massimo 2);</li>
+<li>più 1 fante da N province diverse scelte a caso fra quelle con più di 4 uomini.</li></ul>
+<p>Se manca il <b>Bestiame</b>, parte 1 cavaliere a turno.</p>
+<p>Disertano per primi i mercenari. Mai sotto il presidio minimo.</p>`,
+  vedi: ['manutenzione', 'mercenari'] },
+
+{ id: 'festa', cat: 'Risorse ed economia', titolo: 'Festa e Malcontento (prezzi)',
+  tag: 'sconto felicità malcontento prezzi più alti',
+  testo: `<p>Il numero di migliorie di <b>Felicità</b> sulla Capitale cambia i prezzi del turno:</p>
+<table><tr><th>Felicità</th><th>Effetto</th></tr>
+<tr><td>0–1</td><td><b>Malcontento</b>: +100 monete sulle costruzioni in monete, +1 su una risorsa sorteggiata per le altre</td></tr>
+<tr><td>2</td><td>niente</td></tr>
+<tr><td>3</td><td>−1 su 1 tipo di risorsa sorteggiato</td></tr>
+<tr><td>4</td><td>−1 su 2 tipi di risorsa</td></tr>
+<tr><td>5</td><td>come 4, più −50 monete su Città, Fortezza, Mercato, Veliero</td></tr></table>`,
+  vedi: ['migliorie', 'costi'] },
+
+/* ---------------- POPOLARITÀ E POLITICA ---------------- */
+{ id: 'popolarita', cat: 'Popolarità e politica', titolo: 'Popolarità (da 1 a 5)',
+  tag: 'popolarita contento malcontento difesa benessere tassa',
+  testo: `<p>È la media di tre voci: <b>Difesa</b>, <b>Benessere</b> e <b>Tassa</b>.</p>
+<table><tr><th>Livello</th><th>Reclute</th><th>Risorse</th></tr>
+<tr><td>1</td><td>−2</td><td>−2</td></tr><tr><td>2</td><td>−1</td><td>−1</td></tr>
+<tr><td>3</td><td>0</td><td>0</td></tr><tr><td>4</td><td>+1</td><td>+1</td></tr>
+<tr><td>5</td><td>+2</td><td>+2</td></tr></table>
+<ul>
+<li><b>Difesa</b>: poche province non tue attorno alla Capitale, molti soldati in Capitale (ogni uomo oltre il 5° conta, fino a 10), Generale in Capitale.</li>
+<li><b>Benessere</b>: tipi diversi di risorse collegate, province di Grano e Bestiame, Sanità, Felicità.</li>
+<li><b>Tassa</b>: leggera 5, normale 3, dura 1.</li>
+</ul>
+<p>Nei primi 5 turni c'è un bonus d'avvio (+2 fino al turno 3, +1 fino al 5).</p>`,
+  vedi: ['tasse', 'migliorie', 'generale'] },
+
+{ id: 'politica', cat: 'Popolarità e politica', titolo: 'Politica: nobiltà o popolo',
+  tag: 'nobilta popolo ceti decreti feudo politica del regno',
+  testo: `<p>Le tue scelte spostano un ago fra <b>nobiltà</b> e <b>popolo</b>.</p>
+<ul>
+<li><b>Nobiltà forte</b> (estremo): <b>1 cavaliere gratis a ogni turno</b>, da schierare dove vuoi (dal turno 11).</li>
+<li><b>Popolo forte</b> (estremo): <b>+100 monete</b> a ogni turno.</li>
+</ul>
+<p><b>Concedi un feudo</b> (verso la nobiltà): su una tua provincia non Capitale con almeno 5 uomini. La provincia diventa <b>terra di nessuno per sempre</b>; gli uomini restano lì come presidio e ogni costruzione viene distrutta.</p>`,
+  vedi: ['cavalieri', 'popolarita'] },
+
+/* ---------------- MARE ---------------- */
+{ id: 'nave', cat: 'Mare', titolo: 'Nave',
+  tag: 'barca navi portata carico costa',
+  testo: `<p>Costo: <b>3 Legno + 1 soldato</b>. Solo su provincia costiera.</p>
+<ul>
+<li>Porta <b>8 soldati</b>.</li>
+<li>Portata <b>12</b> negli oceani, <b>18</b> nei mari chiusi (Mediterraneo, Mar Nero, Baltico…): la traversata di uno stretto, non di un mare intero.</li>
+<li>Tutto ciò che è nella portata conta come <b>confinante</b>: si vede e si attacca.</li>
+</ul>`,
+  vedi: ['sbarco', 'veliero', 'collegamento'] },
+
+{ id: 'veliero', cat: 'Mare', titolo: 'Veliero',
+  tag: 'vascello oceano spedizione rotta lunga',
+  testo: `<p>Costo: <b>1800 monete + 10 Legno + 2 Argilla + 4 Bestiame + 4 Grano</b>.</p>
+<ul>
+<li>Porta <b>15 soldati</b>.</li>
+<li>Portata <b>170</b> negli oceani, <b>120</b> nei mari.</li>
+<li>Può partire in <b>spedizione</b> verso uno degli 8 punti cardinali e avanzare turno dopo turno.</li>
+</ul>
+<p>Suez non esiste: per l'Asia si passa dal Capo di Buona Speranza.</p>`,
+  vedi: ['spedizioni', 'sbarco'] },
+
+{ id: 'sbarco', cat: 'Mare', titolo: 'Sbarco (attacco dal mare)',
+  tag: 'sbarcare invasione navale approdo',
+  testo: `<ul>
+<li>La nave lascia la sua provincia e combatte nella costa bersaglio, col terreno di quella.</li>
+<li><b>Vinci</b>: nave e superstiti restano lì, e la portata si misura dalla nuova costa.</li>
+<li><b>Perdi</b>: perdi <b>tutti</b> gli uomini e la nave passa al difensore. Niente ritirata.</li>
+</ul>
+<p>Le terre prese via mare <b>non producono</b> finché non ci costruisci una Città.</p>`,
+  vedi: ['nave', 'citta'] },
+
+{ id: 'spedizioni', cat: 'Mare', titolo: 'Spedizioni e naufragi',
+  tag: 'naufragio rotta lunga mare aperto',
+  testo: `<p>Ogni turno in mare aperto c'è il rischio di perdere parte della ciurma: piccolo al primo turno (15% di perdere il 10%), poi sempre più alto; al 7° turno la perdita è certa. Muoiono prima i mercenari.</p>
+<p>Se il mare si prende tutti è <b>naufragio</b>. Da una spedizione non si torna: o si approda, o si paga il mare.</p>`,
+  vedi: ['veliero'] },
+
+/* ---------------- DIPLOMAZIA ---------------- */
+{ id: 'contatto', cat: 'Diplomazia', titolo: 'Con chi posso trattare',
+  tag: 'contatto conoscere regni araldo contatto via mare',
+  testo: `<p>Tratti (araldi, patti, chat privata) solo con i regni <b>in contatto</b>:</p>
+<ul>
+<li>che confinano con te ora o hanno confinato in passato;</li>
+<li>con cui hai un patto;</li>
+<li>raggiunti con il <b>⛵ Contatto via mare</b>: una tua nave arriva a toccare una loro provincia (una volta per turno, la nave non si consuma).</li>
+</ul>
+<p>Vederli con una spia non basta.</p>`,
+  vedi: ['patti', 'nave'] },
+
+{ id: 'patti', cat: 'Diplomazia', titolo: 'Patti',
+  tag: 'alleanza non belligeranza tregua vassallaggio commercio preferenziale rinforzi vista',
+  testo: `<ul>
+<li><b>Non belligeranza</b>: niente attacchi reciproci.</li>
+<li><b>Alleanza</b> (anche a tempo): niente attacchi, <b>vista condivisa</b>, <b>rinforzi</b>.</li>
+<li><b>Rinforzi</b>: potete mandarvi truppe.</li>
+<li><b>Commercio preferenziale</b>: serve per le rotte commerciali.</li>
+</ul>
+<p>Un patto vale solo se <b>tutti e due</b> accettano. Romperlo peggiora i rapporti; rompere un'<b>alleanza</b> costa <b>−1 Prestigio</b>. I patti leggeri si sciolgono gratis.</p>`,
+  vedi: ['rapporti', 'corpi', 'rotte'] },
+
+{ id: 'rapporti', cat: 'Diplomazia', titolo: 'Rapporti fra regni',
+  tag: 'standing reputazione relazioni fiducia rancore',
+  testo: `<p>Ogni coppia di regni ha un punteggio di rapporti. Migliorano con: stessa fede, scambi conclusi, rotte, rinforzi ricevuti, patti rispettati.</p>
+<p>Peggiorano con: province prese, attacchi, patti traditi, confini armati senza accordi, fedi rivali.</p>
+<p>Con rapporti molto bassi i patti non si firmano.</p>`,
+  vedi: ['patti', 'fede'] },
+
+{ id: 'fronte', cat: 'Diplomazia', titolo: 'Mostra fronte',
+  tag: 'aprire fronte alleato confine',
+  testo: `<p>Dal foglio Diplomazia puoi <b>aprire a un alleato</b> il tuo confine con un nemico. È una tua concessione, revocabile quando vuoi.</p>
+<p>Serve perché l'alleato possa mandarti un <b>corpo di spedizione</b> su quel fronte.</p>`,
+  vedi: ['corpi'] },
+
+{ id: 'corpi', cat: 'Diplomazia', titolo: 'Corpi di spedizione',
+  tag: 'truppe alleate esercito presso alleato testa di ponte',
+  testo: `<p>Puoi mandare un'armata in una provincia di un alleato. Gli uomini restano <b>tuoi</b> e li comandi tu nel tuo turno.</p>
+<ul>
+<li>Serve un patto di <b>alleanza o rinforzi</b> e che l'alleato ti abbia <b>aperto il fronte</b>.</li>
+<li>L'invio usa tutto lo spostamento del turno. Il corpo si usa dal turno dopo.</li>
+<li>Difende insieme all'alleato. Se la provincia cade, cade anche il corpo.</li>
+<li>Da lì puoi attaccare i nemici vicini; le conquiste sono tue. Non puoi attaccare chi ti ospita.</li>
+<li>Se il patto finisce, il corpo torna a casa da solo.</li>
+</ul>`,
+  vedi: ['fronte', 'patti'] },
+
+/* ---------------- GUERRA DICHIARATA ---------------- */
+{ id: 'guerra', cat: 'Guerra dichiarata', titolo: 'Dichiarare guerra',
+  tag: 'guerra dichiarazione schierarsi alleanza di guerra',
+  testo: `<p>Dal foglio Diplomazia dichiari guerra a un regno <b>in contatto</b>. Se avevi un patto con lui, si rompe.</p>
+<p>Tutti i regni in contatto con le due parti vengono avvisati e possono <b>schierarsi</b> da una parte, in qualunque turno.</p>
+<p>Un alleato non è obbligato a combattere: può anche solo mandare <b>monete</b> al capo (sussidio di guerra).</p>`,
+  vedi: ['bottino', 'fine-guerra'] },
+
+{ id: 'bottino', cat: 'Guerra dichiarata', titolo: 'Bottino di guerra',
+  tag: 'quota debito di guerra pagare risarcimento',
+  testo: `<p>Ogni turno di guerra matura una <b>quota</b>: <b>100 monete</b> per i capi, <b>50</b> per gli alleati (da quando si sono schierati).</p>
+<ul>
+<li>Alla fine, <b>chi perde paga</b> la propria quota; chi vince si divide il totale in proporzione.</li>
+<li>Chi non può pagare fa <b>debito</b>: gli vengono tolte fino a 200 monete a turno finché non salda.</li>
+<li>Un alleato può <b>ritirarsi</b> gratis: la sua quota si ferma, ma se la sua parte perde la paga lo stesso, e se vince non incassa.</li>
+</ul>`,
+  vedi: ['guerra', 'fine-guerra'] },
+
+{ id: 'fine-guerra', cat: 'Guerra dichiarata', titolo: 'Come finisce una guerra',
+  tag: 'resa pace bianca arrendersi',
+  testo: `<ul>
+<li><b>Resa</b>: uno dei due capi si arrende e perde. È l'unico modo di perdere: la caduta della Capitale non basta.</li>
+<li><b>Pace bianca</b>: solo nei <b>primi 3 turni</b>, se entrambi i capi accettano. Nessuno paga.</li>
+<li>Attaccare chi si è arreso <b>entro i 2 turni successivi</b> alla resa costa <b>−2 Prestigio</b>.</li>
+</ul>`,
+  vedi: ['bottino'] },
+
+/* ---------------- FEDE ---------------- */
+{ id: 'fede', cat: 'Fede', titolo: 'Fede e conquista',
+  tag: 'religione cattolici ortodossi sunniti sciiti protestanti conversione',
+  testo: `<p>Ogni provincia ha una fede. Quando la conquisti <b>prende la fede del tuo regno</b> (quella della tua Capitale) e la tiene anche dopo gli scismi.</p>
+<p>La fede conta per le <b>razzie</b> delle neutrali (solo fedi diverse razziano) e per i <b>rapporti</b> fra regni (stessa fede aiuta, fedi rivali peggiorano).</p>`,
+  vedi: ['scismi', 'neutrali', 'rapporti'] },
+
+{ id: 'scismi', cat: 'Fede', titolo: 'Scismi',
+  tag: 'grande scisma riforma protestante',
+  testo: `<p>Durante la partita la cristianità si divide:</p>
+<ul><li><b>Grande Scisma</b> (turno 5): cattolici e ortodossi.</li>
+<li><b>Riforma</b> (turno 52): nascono i protestanti.</li></ul>
+<p>Le province che hai conquistato seguono la fede del tuo regno, non lo scisma.</p>`,
+  vedi: ['fede'] },
+
+/* ---------------- COMMERCIO ---------------- */
+{ id: 'banca', cat: 'Commercio', titolo: 'Banca 2:1',
+  tag: 'cambio scambio risorse banca',
+  testo: `<p>Con un Mercato cambi <b>2 unità</b> di una risorsa in <b>1</b> di un'altra a scelta. Sempre disponibile, in qualunque fase del tuo turno.</p>`,
+  vedi: ['mercato', 'carovane'] },
+
+{ id: 'carovane', cat: 'Commercio', titolo: 'Carovane fra regni',
+  tag: 'scambio proposta commercio regni',
+  testo: `<p>Con un Mercato proponi scambi di risorse o monete a un altro regno. L'altro accetta o rifiuta. Non puoi mandare una seconda carovana a chi non ha ancora risposto.</p>
+<p>Ogni scambio concluso migliora i rapporti.</p>`,
+  vedi: ['banca', 'rotte'] },
+
+{ id: 'rotte', cat: 'Commercio', titolo: 'Rotte commerciali',
+  tag: 'rotta corridoio carovana fissa razziare',
+  testo: `<p>Un accordo permanente fra due Mercati di regni diversi: ogni turno parte una carovana con fino a 2 risorse concordate e <b>+50 monete a testa</b>.</p>
+<p>Servono: un Mercato a testa, un patto di <b>commercio preferenziale</b> e un <b>corridoio di terra</b> fra i due Mercati. Ogni Mercato regge al massimo 2 rotte (1 per regno).</p>
+<p>Chi possiede una provincia del corridoio può <b>lasciar passare</b> o <b>razziare</b> (si prende il carico, ma peggiora i rapporti con entrambi).</p>
+<p>Se uno dei due Mercati cade, la rotta si scioglie.</p>`,
+  vedi: ['mercato', 'patti'] },
+
+/* ---------------- EVENTI ---------------- */
+{ id: 'peste', cat: 'Eventi', titolo: 'Peste Nera',
+  tag: 'peste epidemia sanità morti',
+  testo: `<p>Colpisce <b>tutti i regni</b> per diversi turni a metà del Trecento (turni 35–40). Nessuno è immune.</p>
+<p>Più alta è la <b>Sanità</b> della Capitale, meno uomini muoiono. Con Sanità 0–2 salta anche il raccolto del turno dopo.</p>
+<table><tr><th>Sanità</th><th>Capitale</th><th>ogni Città</th><th>altre province</th><th>raccolto</th></tr>
+<tr><td>0</td><td>3</td><td>2</td><td>2 in tutte</td><td>bloccato</td></tr>
+<tr><td>1</td><td>3</td><td>—</td><td>2 nelle 3 più popolose</td><td>bloccato</td></tr>
+<tr><td>2</td><td>2</td><td>2</td><td>2 nelle 3 più popolose</td><td>bloccato</td></tr>
+<tr><td>3</td><td>1</td><td>2</td><td>2 nelle 3 più popolose</td><td>libero</td></tr>
+<tr><td>4</td><td>1</td><td>1</td><td>1 nelle 3 più popolose</td><td>libero</td></tr>
+<tr><td>5</td><td>1</td><td>1</td><td>1 nella più popolosa</td><td>libero</td></tr></table>
+<p>I cavalieri si salvano dove i fanti sono almeno il triplo. Il Generale non muore mai di peste.</p>`,
+  vedi: ['migliorie'] },
+
+{ id: 'eventi', cat: 'Eventi', titolo: 'Eventi storici',
+  tag: 'crociata crociate nuovi regni invasioni cronache pergamena',
+  testo: `<p>La storia va avanti da sola: crociate, invasioni, nuovi regni che nascono sulla mappa, scismi, la peste.</p>
+<p>Quando un evento ti tocca, a inizio turno compare una <b>pergamena</b> che spiega cosa succede.</p>`,
+  vedi: ['peste', 'scismi'] },
+
+/* ---------------- PRESTIGIO E OBIETTIVI ---------------- */
+{ id: 'prestigio', cat: 'Prestigio e obiettivi', titolo: 'Prestigio',
+  tag: 'punti prestigio punteggio classifica',
+  testo: `<p>Un solo contatore, che non si azzera mai. Si guadagna e si perde così:</p>
+<ul>
+<li><b>Obiettivi</b> del ciclo: 5 / 3 / 2 punti.</li>
+<li><b>Capitale nemica</b> conquistata: +2.</li>
+<li><b>Città nemica</b> conquistata: +1.</li>
+<li><b>La tua Capitale</b> perduta: −1.</li>
+<li><b>Alleanza</b> rotta: −1.</li>
+<li>Attaccare chi ti si è arreso in guerra, entro i 2 turni successivi: −2.</li>
+</ul>`,
+  vedi: ['obiettivi', 'scopo'] },
+
+{ id: 'obiettivi', cat: 'Prestigio e obiettivi', titolo: 'Obiettivi del ciclo',
+  tag: 'obiettivo primario secondario terziario ciclo dieci turni leva',
+  testo: `<p>La partita è divisa in <b>cicli di 10 turni</b>. A ogni ciclo ogni regno riceve tre obiettivi ispirati alla sua storia:</p>
+<table><tr><th>Obiettivo</th><th>Prestigio</th><th>Soldati bonus</th></tr>
+<tr><td>Primario</td><td>5</td><td>5</td></tr>
+<tr><td>Secondario</td><td>3</td><td>3</td></tr>
+<tr><td>Terziario</td><td>2</td><td>2</td></tr></table>
+<p>I soldati bonus arrivano come reclute libere <b>all'inizio del ciclo dopo</b>. Gli obiettivi si vedono dal pulsante 🎯.</p>`,
+  vedi: ['prestigio'] }
+
+];

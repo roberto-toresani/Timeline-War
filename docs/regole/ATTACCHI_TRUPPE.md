@@ -21,8 +21,12 @@
 - Costruzione: una per regno, in `costruisci`. `seatCapital(id)`.
 - Spostamento Capitale: costa 500 monete + un'azione costruzione.
 - Conquista Capitale nemica: il regno perde metà truppe su tutte le province.
-- Conquista Capitale nemica: +1 prestigio e **tutto il tesoro** del vinto (monete + scorte) al
+- Conquista Città nemica: +1 prestigio (regola dell'utente 2026-12-02, solo da un regno, non dalle neutrali).
+- Conquista Capitale nemica: +2 prestigio e **tutto il tesoro** del vinto (monete + scorte) al
   conquistatore (`seizeTreasury` in `applyBattleOutcome`). Il tetto del magazzino scatta a fine turno.
+- **Successione** (regola dell'utente 2026-12-02): chi perde la Capitale (conquista, razzia, liberazione d'evento)
+  ne ha subito una nuova nella sua **Città con più uomini** (`succeedCapital`), gratis; le migliorie civiche
+  non passano. Perderla costa **−1 prestigio** (`PRESTIGE_CAPITAL_LOST`, non per gli eventi).
 - Senza più province il regno è **eliminato**: esce dal giro dei turni (`eliminateKingdom`,
   campo `player.eliminato`). Perdere la Capitale da sola non elimina.
 - Senza Capitale: `province÷3` reclute libere (non il normale calcolo).
@@ -32,6 +36,7 @@
 - Dal ciclo III: **3 Tipo A** (confinante o nave, max 5 uomini) **oppure 1 Tipo B** a catena (non confinante, senza limite). Il banner di conferma dice «Ne hai altri N» (A) o «Non hai altri spostamenti» (B).
 - **Generale** (`finalMove(..., conGenerale)`): con lui un Tipo A non ha il tetto di 5; può fare **2 spostamenti di fila** (conto in `player.generaliMossi`, azzerato a inizio turno), ognuno fra i 3 del turno. Mai a catena, mai verso un alleato o dove c'è già un Generale.
 - Conquista: il Generale della provincia presa cade con lei (non passa al vincitore).
+- **In attacco** (`attack(..., conGenerale)`, regola dell'utente 2026-12-02): il Generale della partenza può guidare l'assalto, vale **+2 uomini** (`genA` in `battle.js`) e cade **per ultimo** — muore solo se non torna nessuno (rotta totale, sbarco perso). Vinta la provincia avanza, respinto rientra. Bot: non lo usano ancora.
 - In difesa il Generale vale **+2 uomini** (`GameRules.generalDefence` → ultimo argomento `genD` di `resolveBattle`/`firstCharge`/`resolveFullBattle`; nei pronostici `t.gen` si somma ai difensori). Contano in probabilità, morti inflitti e limite di conquista; non subiscono perdite.
 - Via nave: richiede scafo con capienza, provincia costiera di partenza e arrivo.
 - `reachCached` obbligatorio nei cicli di render per le portate.
