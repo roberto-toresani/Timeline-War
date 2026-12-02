@@ -173,15 +173,14 @@ Entra in partita come umano a metà del ciclo IV (turno 34).
 
 | Voce | Titolo | Template | Soglia |
 |---|---|---|---|
-| P (5) | Da Konya a Bursa | `province` Kastamonu, Konya, Hudavendigar | possedute |
+| P (5) | Le marche del Sultano | `province` Stavropol, Kuban, Trabzon, Erzurum | 6 uomini ciascuna |
 | S (3) | Il bazar di Tabriz | `rottaCommerciale` | 3 scambi nel ciclo |
 | T (2) | La Morte Nera a Tabriz | `sanita` | 4 sulla Capitale |
 
-  Il filo storico: Rum finisce nel 1308. Orhan prende Bursa nel 1326, i Candaridi
-  tengono Kastamonu e i Karamanidi Konya. Tabriz è il gran bazar dell'Ilkhanato, e la
+  Il filo storico: Rum finisce nel 1308 e l'Anatolia si spezza nei beylik. Tabriz è il gran bazar dell'Ilkhanato, e la
   Morte Nera ci arriva nel 1346-47.
-  Il Primario va contro Bisanzio, che è il nemico della sua dottrina. Su Hudavendigar
-  si apre il fronte con la Tracia orientale.
+  Il Primario è difensivo (revisione dell'utente): l'Anatolia bizantina, con Ankara
+  presidiata da 12 uomini, è fuori portata. Si tengono le marche del Caucaso e del Ponto.
 - **Leva di dottrina**: `closeCycle` la versa solo a chi **non** ha un binario. Da
   questo ciclo i Selgiuchidi prendono la leva vera degli obiettivi, e un ciclo a zero
   obiettivi non vale più 5 reclute.

@@ -2465,11 +2465,13 @@
             // capitale dell'Ilkhanato, è il gran bazar fra Persia e Mar Nero; la
             // Morte Nera vi arriva nel 1346-47 (Peste di gioco: turni 35-39).
             { ciclo: 4, epoca: '1300-1399', tema: 'I beylik d’Anatolia', voci: [
-                { id: 'se4-1', tipo: 'espansione', titolo: 'Da Konya a Bursa', fisso: true,
-                  tmpl: 'province', arg: { ids: ['Kastamonu', 'Konya', 'Hudavendigar'] },
-                  n: { avanzare: 1 },
-                  testo: () => 'Raccogli l’eredità di Rum: conquista Kastamonu, Konya e Hudavendigar (Bursa).',
-                  check: () => 'Kastamonu, Konya e Hudavendigar possedute' },
+                // Primario rivisto dall'utente (2026-12-02): l'Anatolia bizantina è
+                // fuori portata, si tengono i confini del Caucaso e del Ponto.
+                { id: 'se4-1', tipo: 'espansione', titolo: 'Le marche del Sultano', fisso: true,
+                  tmpl: 'province', arg: { ids: ['Stavropol', 'Kuban', 'Trabzon', 'Erzurum'] },
+                  n: { avanzare: 6 },
+                  testo: n => `Tieni i confini: Stavropol, Kuban, Trabzon ed Erzurum, ciascuna con almeno ${n} uomini.`,
+                  check: n => `Stavropol, Kuban, Trabzon ed Erzurum possedute, ognuna con soldati ≥ ${n}` },
                 { id: 'se4-2', tipo: 'economia', titolo: 'Il bazar di Tabriz', fisso: true,
                   tmpl: 'rottaCommerciale', arg: {},
                   n: { avanzare: 3 },
