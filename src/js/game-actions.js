@@ -1155,7 +1155,9 @@
             //     reclute libere a fine ciclo (i Selgiuchidi: 5), versato qui come
             //     la leva vera così cresce di pari passo coi regni che gli
             //     obiettivi ce li hanno. I bot le spendono da sé (deployPlan).
-            if (leva === 0 && DC()) {
+            //     Chi ha un binario (i Selgiuchidi dal ciclo IV) non la prende più:
+            //     un ciclo a zero obiettivi non deve valere 5 reclute di consolazione.
+            if (leva === 0 && DC() && !OB().chapterCount(player.name)) {
                 const bonus = DC().cycleLevy(player.name);
                 if (bonus > 0) {
                     player.recluteDaSchierare = (player.recluteDaSchierare || 0) + bonus;

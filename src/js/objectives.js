@@ -2453,6 +2453,37 @@
         ],
 
         // ------------------------------------------------------------------
+        //  IL SULTANATO SELGIUCHIDE (§Eventi, nato nel 1080). Fino al ciclo III
+        //  bot senza binario, con la leva di dottrina al posto degli obiettivi;
+        //  dal ciclo IV giocatore umano (2026-12-02): il suo storico I-III è
+        //  ricostruito a mano sulla partita viva (14 punti), da qui i capitoli
+        //  a voci FISSE come gli altri regni d'evento.
+        // ------------------------------------------------------------------
+        'Sultanato Selgiuchide': [
+            // Ciclo IV — la fine di Rum (1308) e i beylik: Orhan prende Bursa
+            // (1326), i Candaridi tengono Kastamonu, i Karamanidi Konya. Tabriz,
+            // capitale dell'Ilkhanato, è il gran bazar fra Persia e Mar Nero; la
+            // Morte Nera vi arriva nel 1346-47 (Peste di gioco: turni 35-39).
+            { ciclo: 4, epoca: '1300-1399', tema: 'I beylik d’Anatolia', voci: [
+                { id: 'se4-1', tipo: 'espansione', titolo: 'Da Konya a Bursa', fisso: true,
+                  tmpl: 'province', arg: { ids: ['Kastamonu', 'Konya', 'Hudavendigar'] },
+                  n: { avanzare: 1 },
+                  testo: () => 'Raccogli l’eredità di Rum: conquista Kastamonu, Konya e Hudavendigar (Bursa).',
+                  check: () => 'Kastamonu, Konya e Hudavendigar possedute' },
+                { id: 'se4-2', tipo: 'economia', titolo: 'Il bazar di Tabriz', fisso: true,
+                  tmpl: 'rottaCommerciale', arg: {},
+                  n: { avanzare: 3 },
+                  testo: n => `Concludi ${n} scambi commerciali nel ciclo.`,
+                  check: n => `scambi nel ciclo ≥ ${n}` },
+                { id: 'se4-3', tipo: 'crescita', titolo: 'La Morte Nera a Tabriz', fisso: true,
+                  tmpl: 'sanita', arg: {},
+                  n: { avanzare: 4 },
+                  testo: n => `Porta la Sanità della Capitale a ${n} migliorie (lebbrosario o macelleria).`,
+                  check: n => `migliorie di Sanità sulla Capitale ≥ ${n}` }
+            ] }
+        ],
+
+        // ------------------------------------------------------------------
         //  I REGNI D'ASIA (§Eventi, nati al turno 31 con 1500 monete). Come i
         //  regni del Nord: un capitolo a voci FISSE scritto con l'utente
         //  (2026-11-22, docs/CICLO4_RICERCA.md), che si ripete finché il regno

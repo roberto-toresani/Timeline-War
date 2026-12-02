@@ -152,6 +152,42 @@ accanto al regno come riferimento.
 
 ---
 
+## 5. Aggiunta del 2026-12-02: il Sultanato Selgiuchide diventa giocatore
+
+Fino al ciclo III era un bot senza binario, con 5 reclute di dottrina a fine ciclo.
+Entra in partita come umano a metà del ciclo IV (turno 34).
+
+- **Storico I-III** ricostruito a mano su `games/main` (`obiettiviStorico`, 14 punti,
+  pari al `puntiPrestigio` che aveva):
+  - I, «La conquista dell'Anatolia», 7/10: Manzikert ✓, Il Sultano a Baghdad ✗,
+    Le marche turcomanne ✓;
+  - II, «Il Sultanato di Rum», 5/10: Miriocefalo ✓, Respingere i Crociati ✗,
+    Konya capitale ✗;
+  - III, «L'età d'oro e i Mongoli», 2/10: Tenere testa ai Mongoli ✗, I porti di
+    Antalya e Sinope ✗, I caravanserragli del Sultano ✓.
+- **Stato al turno 34**: 15 province, Capitale Tabriz (10 uomini), 600 monete,
+  Popolarità 3, Sicurezza 4, Sanità 3 (ospedale, acquedotto, erboristeria), 1 scambio
+  nel ciclo. È alleato degli Abbasidi e ha un patto di non belligeranza con la Rus'.
+  Confina con Bisanzio a Kastamonu (1 uomo) e ad Ankara (Città, 12 uomini).
+- **Ciclo IV, «I beylik d'Anatolia»** (voci fisse):
+
+| Voce | Titolo | Template | Soglia |
+|---|---|---|---|
+| P (5) | Da Konya a Bursa | `province` Kastamonu, Konya, Hudavendigar | possedute |
+| S (3) | Il bazar di Tabriz | `rottaCommerciale` | 3 scambi nel ciclo |
+| T (2) | La Morte Nera a Tabriz | `sanita` | 4 sulla Capitale |
+
+  Il filo storico: Rum finisce nel 1308. Orhan prende Bursa nel 1326, i Candaridi
+  tengono Kastamonu e i Karamanidi Konya. Tabriz è il gran bazar dell'Ilkhanato, e la
+  Morte Nera ci arriva nel 1346-47.
+  Il Primario va contro Bisanzio, che è il nemico della sua dottrina. Su Hudavendigar
+  si apre il fronte con la Tracia orientale.
+- **Leva di dottrina**: `closeCycle` la versa solo a chi **non** ha un binario. Da
+  questo ciclo i Selgiuchidi prendono la leva vera degli obiettivi, e un ciclo a zero
+  obiettivi non vale più 5 reclute.
+
+---
+
 ## Fonti (ricerca del 2026-11-22)
 
 - [Hundred Years' War 1337–1360](https://wikipedia.com/wiki/Hundred_Years%27_War_(1337-1360)) · [Truce of Calais](https://Wikipedia.com/wiki/Truce_of_Calais) · [Edward III — Britannica](https://www.britannica.com/place/United-Kingdom/Edward-III-1327-77)

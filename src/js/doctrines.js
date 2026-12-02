@@ -144,6 +144,8 @@
             // leva degli obiettivi a fine ciclo. Al suo posto ricevono 5 reclute
             // libere alla chiusura di ogni ciclo (game-actions.closeCycle), così
             // crescono di pari passo coi regni che gli obiettivi ce li hanno.
+            // Dal ciclo IV hanno un binario (objectives.js): closeCycle allora
+            // salta questa leva e versa quella vera degli obiettivi.
             levaCiclo: 5,
             // I Selgiuchidi sono OSSESSIONATI da Bisanzio (regola dell'utente):
             // lo nominano di continuo, ne pretendono la caduta e Costantinopoli.
