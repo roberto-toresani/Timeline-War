@@ -44,7 +44,7 @@ Isole: solo via nave (`seaLinksOf`). `pesteBlocco` blocca raccolta per 1 turno.
 | Peste Nera | turni 35–40 |
 | Magazzino tetto per tipo (liv. 1/2/3) | 10 / 20 / 40 — +1000 monete a livello |
 | Eccedenza a fine turno | 50 monete ogni 3 (su tutti i tipi), resto perso |
-| Manutenzione | truppe ogni 7 turni, sempre (1 Grano/15 fanti, 1 Bestiame/5 cav.); strutture ogni 4 turni, da liv. 2; Grano non pagato: fino a 2 fanti dalla Capitale + 1 da N province a caso (N = Grano mancanti) → `RISORSE_ECONOMIA.md` |
+| Manutenzione | truppe ogni 7 turni, sempre (1 Grano/15 fanti, 1 Bestiame/5 cav.); strutture ogni 4 turni, da liv. 2; Grano non pagato: fino a 2 fanti dalla Capitale + 1 da N province a caso (N = Grano mancanti); dopo il turno della paga il Grano non si salda da sé, si sceglie con «Sfama le truppe» → `RISORSE_ECONOMIA.md` |
 
 ## Corpi di spedizione (v1 solo umani)
 `B.corpiSpedizione = [{ id, prov, alleato, soldati, cav, merc }]` — struttura parallela su B, mai in `data-pieces`.

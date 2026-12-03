@@ -1413,7 +1413,7 @@
         if (!GA().upkeepPreview) return false;
         const st = player.manutenzione || {};
         const sc = player.scorte || {};
-        if (st.grano > 0 && sc.grano > 0) return true;
+        // Il Grano delle truppe ha il suo comando (payTroopGrain): vedi sotto.
         if (st.bestiame > 0 && sc.bestiame > 0) return true;
         if (st.pietraStrade > 0 && sc.pietra > 0) return true;
         return GA().dormantList(player).some(d => {
@@ -3091,6 +3091,14 @@
         // tasse costano più di qualunque cosa si possa costruire con quella risorsa.
         if (GA().phaseOf(player) === 'costruisci' && upkeepDue(player)) {
             yield GA().payUpkeep(player);
+            st = popState(player, s, og);
+        }
+        // IL GRANO DELLE TRUPPE (regola dell'utente 2026-12-03): non si salda
+        // più da sé, è una scelta. Il bot sfama sempre, con quel che ha: i
+        // disertori costano più di qualunque cosa comprabile con quel Grano.
+        if (GA().phaseOf(player) === 'costruisci' && GA().payTroopGrain &&
+            ((player.manutenzione || {}).grano > 0) && ((player.scorte || {}).grano > 0)) {
+            yield GA().payTroopGrain(player);
             st = popState(player, s, og);
         }
 

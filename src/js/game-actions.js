@@ -2578,10 +2578,13 @@
     //    di 3), solo da magazzino livello 2. Il debito delle
     //    truppe NON si accumula: il conto riparte da quel che devi adesso (il
     //    vecchio l'hai già pagato in disertori).
-    //  · Ogni turno: se c'è un debito di truppe o strade si prova a saldarlo
-    //    da sé; se il Grano (o il Bestiame) manca ancora, diserta un fante (o
-    //    un cavaliere). Le strutture dormienti si riattivano al conto successivo
-    //    o subito, a mano, con «Salda la manutenzione» (payUpkeep).
+    //  · Turno della paga delle truppe: il Grano dovuto si scala da sé; se non
+    //    basta, i disertori partono già in quel turno.
+    //  · Turni dopo: il debito di GRANO NON si salda da sé (regola dell'utente
+    //    2026-12-03) — il regno sceglie se pagarlo con «Sfama le truppe»
+    //    (payTroopGrain) o lasciar disertare. Bestiame e strade invece si
+    //    saldano da sé appena le scorte lo permettono. Le strutture dormienti si
+    //    riattivano al conto successivo o con «Salda la manutenzione» (payUpkeep).
     function maintainKingdom(player) {
         const T = R().turn();
         const st = upkeepState(player);
@@ -2610,7 +2613,8 @@
                 st.grano = bill.truppe.grano - take('grano', bill.truppe.grano);
                 st.bestiame = bill.truppe.bestiame - take('bestiame', bill.truppe.bestiame);
             } else {
-                if (st.grano > 0) st.grano -= take('grano', st.grano);
+                // Il debito di GRANO non si salda da sé (regola dell'utente
+                // 2026-12-03): decide il regno, con «Sfama le truppe».
                 if (st.bestiame > 0) st.bestiame -= take('bestiame', st.bestiame);
             }
             if (!contoStrutture) {
@@ -2646,8 +2650,10 @@
                 player.dormienti = [];
             }
         } else {
-            // Turno qualunque: i debiti aperti si saldano da sé appena si può.
-            if (st.grano > 0) st.grano -= take('grano', st.grano);
+            // Turno qualunque: Bestiame e strade si saldano da sé appena si può.
+            // Il GRANO no (regola dell'utente 2026-12-03): quello che raccogli
+            // resta tuo, e sei tu a scegliere se pagare il debito delle truppe
+            // («Sfama le truppe», payTroopGrain) o accettare la diserzione.
             if (st.bestiame > 0) st.bestiame -= take('bestiame', st.bestiame);
             if (st.pietraStrade > 0) st.pietraStrade -= take('pietra', st.pietraStrade);
         }
@@ -2701,7 +2707,9 @@
             return x;
         };
         const fatti = [];
-        if (st.grano > 0) { st.grano -= take('grano', st.grano); if (!st.grano) fatti.push('il Grano delle truppe'); }
+        // Il Grano delle truppe NON passa di qui: è una scelta a sé
+        // (payTroopGrain), così si può riattivare una struttura senza per
+        // forza sfamare l'esercito, e viceversa.
         if (st.bestiame > 0) { st.bestiame -= take('bestiame', st.bestiame); if (!st.bestiame) fatti.push('il Bestiame dei cavalieri'); }
         const ord = GR().UPKEEP_ORDER;
         const restano = [];
@@ -2719,14 +2727,39 @@
         if (st.pietraStrade > 0) { st.pietraStrade -= take('pietra', st.pietraStrade); if (!st.pietraStrade) fatti.push('le strade'); }
 
         if (!GR().RES.some(k => versato[k] > 0)) {
-            const aperto = st.grano > 0 || st.bestiame > 0 || st.pietraStrade > 0 || restano.length;
+            const aperto = st.bestiame > 0 || st.pietraStrade > 0 || restano.length;
             return fail(aperto ? 'Non hai le risorse per saldare la manutenzione.' : 'Non c\'è nessuna manutenzione da saldare.');
         }
         E().refresh();
         E().save();
         const txt = GR().goodsText ? GR().RES.filter(k => versato[k] > 0).map(k => versato[k] + ' ' + GR().RES_LABEL[k]).join(', ') : '';
-        const resta = (st.grano > 0 || st.bestiame > 0 || st.pietraStrade > 0 || restano.length) ? ' Resta ancora qualcosa da pagare.' : '';
+        const resta = (st.bestiame > 0 || st.pietraStrade > 0 || restano.length) ? ' Resta ancora qualcosa da pagare.' : '';
         return done('Manutenzione saldata (' + txt + ')' + (fatti.length ? ': ' + fatti.join(', ') + '.' : '.') + resta,
+            { prov: homeId(player) });
+    }
+
+    // «SFAMA LE TRUPPE» (regola dell'utente 2026-12-03): dopo il turno della
+    // paga il debito di Grano NON si salda da sé. Il regno sceglie: versa ora
+    // il Grano che ha (anche solo una parte: meno Grano mancante = meno
+    // disertori al prossimo inizio turno) oppure tiene il Grano e accetta la
+    // diserzione. Si fa nel proprio turno, in fase Costruisci, come il resto
+    // della manutenzione.
+    function payTroopGrain(player) {
+        const turnErr = requirePhase(player, 'costruisci'); if (turnErr) return turnErr;
+        const st = upkeepState(player);
+        const debito = st.grano || 0;
+        if (!(debito > 0)) return fail('Le truppe non aspettano Grano: non c\'è niente da pagare.');
+        const hai = (player.scorte && player.scorte.grano) || 0;
+        if (!hai) return fail('Non hai Grano in magazzino: mancano ' + debito + ' Grano alle truppe.');
+        const n = Math.min(debito, hai);
+        player.scorte.grano = hai - n;
+        st.grano = debito - n;
+        E().refresh();
+        E().save();
+        return done(st.grano
+            ? (n === 1 ? 'Versato 1 Grano' : 'Versati ' + n + ' Grano') + ' alle truppe: ne mancano ancora ' + st.grano +
+              ', la diserzione continua ma più piccola.'
+            : 'Truppe sfamate: ' + (n === 1 ? 'versato 1 Grano' : 'versati ' + n + ' Grano') + ', la diserzione si ferma.',
             { prov: homeId(player) });
     }
 
@@ -7263,7 +7296,7 @@
         build, buildWelfare, maintainWelfare, buildRoad, moveCapital, resolveCapital, recruit, attack, attackTargets,
         destroyMarket, destroyShip,
         // MAGAZZINO E MANUTENZIONE (docs/regole/RISORSE_ECONOMIA.md)
-        upgradeWarehouse, payUpkeep, upkeepPreview, upkeepForecast, warehouseCapOf, applyWarehouseCap,
+        upgradeWarehouse, payUpkeep, payTroopGrain, upkeepPreview, upkeepForecast, warehouseCapOf, applyWarehouseCap,
         maintainKingdom, dormantList, isDormant, hullsOf,
         launchExpedition, expeditionTargets, expeditionLand, steerExpedition, advanceExpeditions,
         EXPED_DIRS, EXPED_DIR_LABEL,
@@ -7379,6 +7412,7 @@
         moveCapital:   (a) => ({ az: 'sposta-capitale', p: a[1] }),
         upgradeWarehouse: () => ({ az: 'magazzino' }),
         payUpkeep:     () => ({ az: 'manutenzione' }),
+        payTroopGrain: () => ({ az: 'sfama-truppe' }),
         tradeWithBank: (a) => ({ az: 'banca', dai: a[1], prendi: a[2], n: a[3] }),
         sendSpy:       (a) => ({ az: 'spia', p: a[1] }),
         setTax:        (a) => ({ az: 'tasse', livello: a[1] }),

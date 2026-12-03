@@ -4021,6 +4021,8 @@ body.mobile-lite #ui-foundation .uf-sheet { max-height: 72dvh; overflow-y: auto;
 .bpu-res { white-space: nowrap; }
 .bpu-res.short { color: #e07a5f; font-weight: 600; }
 .bpu-none { opacity: .7; }
+.bpu-debt { margin: 10px 0 6px; font-size: .85rem; line-height: 1.35; color: #e8a08c; }
+#bp-upkeep > .bp-act { width: 100%; }
 
 .bp-wh-line {
     display: flex;

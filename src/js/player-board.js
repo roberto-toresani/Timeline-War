@@ -70,7 +70,7 @@ document.addEventListener('DOMContentLoaded', () => {
         'resolveConquest', 'resolveCapital', 'launchExpedition', 'expeditionLand',
         'steerExpedition', 'sendSpy', 'setTax', 'tradeWithBank', 'proposeTrade', 'acceptTrade',
         'refuseTrade', 'cancelTrade', 'proposePact', 'acceptPact', 'declinePact', 'breakPact', 'seaContact',
-        'grantAttack', 'askReinforcements', 'cancelHelp', 'upgradeWarehouse', 'payUpkeep',
+        'grantAttack', 'askReinforcements', 'cancelHelp', 'upgradeWarehouse', 'payUpkeep', 'payTroopGrain',
         'proposeRoute', 'acceptRoute', 'declineRoute', 'withdrawRoute', 'cancelRoute', 'setRouteRaid',
         'declareWar', 'joinWar', 'leaveWar', 'surrenderWar', 'whitePeace', 'warSubsidy'
     ]);
@@ -2287,7 +2287,8 @@ document.addEventListener('DOMContentLoaded', () => {
         if (dorm.length) parts.push('💤 ' + dorm.length + (dorm.length === 1 ? ' struttura dormiente' : ' strutture dormienti'));
         const st = player.manutenzione || {};
         if (st.grano > 0) parts.push('<span class="warn">mancano ' + st.grano + ' Grano: fino a ' +
-            (Math.min(GR().GRAIN_DESERT_CAPITAL_MAX, st.grano) + st.grano) + ' fanti disertano a ogni turno</span>');
+            (Math.min(GR().GRAIN_DESERT_CAPITAL_MAX, st.grano) + st.grano) + ' fanti disertano a ogni turno' +
+            ' — «Sfama le truppe» in fase Costruisci, o lasciali andare</span>');
         if (st.bestiame > 0) parts.push('<span class="warn">mancano ' + st.bestiame + ' Bestiame: un cavaliere diserta a ogni turno</span>');
         if (st.pietraStrade > 0) parts.push('strade dissestate (' + st.pietraStrade + ' Pietra)');
         el.style.display = parts.length ? '' : 'none';
@@ -2348,13 +2349,41 @@ document.addEventListener('DOMContentLoaded', () => {
                 '<span class="bpu-cost">' + (gettoni || '<span class="bpu-none">niente</span>') + '</span></div>';
         });
         box.innerHTML = righe.join('');
+        // Debito di Grano aperto: la scelta sta qui, sotto i conti.
+        const debito = (fc.debito && fc.debito.grano) || 0;
+        if (debito > 0) {
+            const nota = document.createElement('div');
+            nota.className = 'bpu-debt';
+            nota.textContent = '🏃 Le truppe aspettano ' + debito + ' Grano: se non paghi, al prossimo turno disertano fino a ' +
+                (Math.min(GR().GRAIN_DESERT_CAPITAL_MAX, debito) + debito) + ' fanti. Il Grano che raccogli non salda da solo.';
+            box.appendChild(nota);
+            const btn = troopGrainButton(player, inPhase(player, 'costruisci'));
+            if (btn) box.appendChild(btn);
+        }
         const hint = $('bp-upkeep-hint');
         if (hint) {
             const primo = fc.conti[0];
             const scoperti = box.querySelectorAll('.bpu-line.short').length;
-            hint.textContent = (primo ? 'il primo: ' + (primo.turno === T ? 'questo turno' : 'turno ' + primo.turno) : '') +
+            hint.textContent = (debito ? debito + ' Grano dovuti alle truppe · ' : '') +
+                (primo ? 'il primo: ' + (primo.turno === T ? 'questo turno' : 'turno ' + primo.turno) : '') +
                 (scoperti ? ' · ' + scoperti + ' scopert' + (scoperti === 1 ? 'o' : 'i') : '');
         }
+    }
+
+    // «SFAMA LE TRUPPE» (regola dell'utente 2026-12-03): il debito di Grano non
+    // si salda più da sé, il regno sceglie se pagarlo (anche solo in parte) o
+    // lasciar disertare. null se non c'è debito.
+    function troopGrainButton(player, myTurn) {
+        const debito = (player.manutenzione && player.manutenzione.grano) || 0;
+        if (!(debito > 0)) return null;
+        const hai = (player.scorte && player.scorte.grano) || 0;
+        const n = Math.min(debito, hai);
+        const why = !myTurn ? 'Solo nel tuo turno, in fase costruzioni.'
+            : (!hai ? 'Non hai Grano: i fanti continueranno a disertare.' : null);
+        return actionButton('Sfama le truppe' + (n && n < debito ? ' (in parte)' : ''),
+            (n || debito) + ' Grano' + (n && n < debito ? ' di ' + debito : ''),
+            why ? shorten(why) : null,
+            () => run(GA().payTroopGrain(player)));
     }
 
     // Il pulsante «Amplia magazzino» SOTTO le scorte del cruscotto (regola
@@ -2480,8 +2509,12 @@ document.addEventListener('DOMContentLoaded', () => {
                     } else go();
                 }));
         }
+        const grainBtn = troopGrainButton(player, myTurn);
+        if (grainBtn) acts.appendChild(grainBtn);
         const aperto = st.grano > 0 || st.bestiame > 0 || st.pietraStrade > 0 || pv.dormienti.length;
-        if (aperto) {
+        // «Salda» copre Bestiame, strade e strutture dormienti: il Grano delle
+        // truppe ha il suo bottone, perché è una scelta (paga o lasciali andare).
+        if (st.bestiame > 0 || st.pietraStrade > 0 || pv.dormienti.length) {
             acts.appendChild(actionButton('Salda la manutenzione', null,
                 myTurn ? null : 'Solo nel tuo turno, in fase costruzioni.',
                 () => run(GA().payUpkeep(player))));
@@ -8773,8 +8806,10 @@ document.addEventListener('DOMContentLoaded', () => {
                     return 'Mancano ' + ev.manca + ' ' + resName(ev.res) + ' per le truppe: ' +
                         (n ? (n === 1 ? 'un fante ha' : n + ' fanti hanno') + ' disertato — ' + dove + '.'
                            : 'nessuno ha potuto disertare (presidi al minimo).') +
-                        ' Continuerà a ogni turno finché non paghi: fino a ' + GR().GRAIN_DESERT_CAPITAL_MAX +
-                        ' dalla Capitale e 1 da una provincia a caso per ogni Grano che manca.';
+                        ' Il Grano che raccogli non salda da solo: decidi tu, in fase Costruisci, se pagare' +
+                        ' («Sfama le truppe», anche solo in parte) o lasciarli andare. Senza Grano, a ogni turno' +
+                        ' disertano fino a ' + GR().GRAIN_DESERT_CAPITAL_MAX +
+                        ' fanti dalla Capitale e 1 da una provincia a caso per ogni Grano che manca.';
                 }
                 const chi = ev.res === 'grano' ? 'fante' : 'cavaliere';
                 return 'Mancano ' + ev.manca + ' ' + resName(ev.res) + ' per le truppe: ' +
