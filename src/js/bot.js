@@ -1413,8 +1413,7 @@
         if (!GA().upkeepPreview) return false;
         const st = player.manutenzione || {};
         const sc = player.scorte || {};
-        // Il Grano delle truppe ha il suo comando (payTroopGrain): vedi sotto.
-        if (st.bestiame > 0 && sc.bestiame > 0) return true;
+        // Grano e Bestiame delle truppe hanno il loro comando (payTroopGrain): vedi sotto.
         if (st.pietraStrade > 0 && sc.pietra > 0) return true;
         return GA().dormantList(player).some(d => {
             const cost = GR().UPKEEP_STRUCT[d.tipo] || {};
@@ -3096,10 +3095,13 @@
         // IL GRANO DELLE TRUPPE (regola dell'utente 2026-12-03): non si salda
         // più da sé, è una scelta. Il bot sfama sempre, con quel che ha: i
         // disertori costano più di qualunque cosa comprabile con quel Grano.
-        if (GA().phaseOf(player) === 'costruisci' && GA().payTroopGrain &&
-            ((player.manutenzione || {}).grano > 0) && ((player.scorte || {}).grano > 0)) {
-            yield GA().payTroopGrain(player);
-            st = popState(player, s, og);
+        // Idem il Bestiame dei cavalieri.
+        for (const res of ['grano', 'bestiame']) {
+            if (GA().phaseOf(player) === 'costruisci' && GA().payTroopGrain &&
+                ((player.manutenzione || {})[res] > 0) && ((player.scorte || {})[res] > 0)) {
+                yield GA().payTroopGrain(player, res);
+                st = popState(player, s, og);
+            }
         }
 
         // Il seggio si è ritrovato sul confine? Si trasloca (500 monete). Va fatto

@@ -515,6 +515,21 @@
     function nextUpkeepTurn(turn) { return nextMultipleTurn(turn, UPKEEP_EVERY); }
     function isTroopUpkeepTurn(turn) { return isMultipleTurn(turn, TROOP_UPKEEP_EVERY); }
     function nextTroopUpkeepTurn(turn) { return nextMultipleTurn(turn, TROOP_UPKEEP_EVERY); }
+    // TREGUA DEL GRANO (regola dell'utente 2026-12-03): dal turno 35 al 40 il
+    // conto del Grano del turno 35 salta e la diserzione torna alla regola di
+    // prima: 1 fante dalla Capitale + 1 dalla provincia più popolosa a turno,
+    // qualunque sia il Grano mancante. Dal 41 torna la diserzione piena
+    // (GRAIN_DESERT_*); il conto successivo è al 42, poi ogni 7 turni.
+    // Il Bestiame dei cavalieri non si ferma.
+    const GRAIN_PAUSE_FROM = 35;
+    const GRAIN_PAUSE_TO = 40;
+    function grainPaused(turn) { return (turn | 0) >= GRAIN_PAUSE_FROM && (turn | 0) <= GRAIN_PAUSE_TO; }
+    function isGrainUpkeepTurn(turn) { return isTroopUpkeepTurn(turn) && !grainPaused(turn); }
+    function nextGrainUpkeepTurn(turn) {
+        let t = nextTroopUpkeepTurn(turn);
+        while (grainPaused(t)) t = nextTroopUpkeepTurn(t + 1);
+        return t;
+    }
     function structuresPayUpkeep(level) { return (level || 1) >= STRUCT_UPKEEP_LEVEL; }
     function roadUpkeep(nStrade) { return Math.floor(Math.max(0, nStrade || 0) / UPKEEP_ROADS_PER); }
     function troopUpkeep(fanti, cavalieri) {
@@ -1061,6 +1076,7 @@
         UPKEEP_EVERY, UPKEEP_STRUCT, UPKEEP_ORDER, UPKEEP_ROADS_PER, UPKEEP_MEN_PER, UPKEEP_KNIGHTS_PER,
         STRUCT_UPKEEP_LEVEL, isUpkeepTurn, nextUpkeepTurn, structuresPayUpkeep, roadUpkeep,
         TROOP_UPKEEP_EVERY, isTroopUpkeepTurn, nextTroopUpkeepTurn,
+        GRAIN_PAUSE_FROM, GRAIN_PAUSE_TO, grainPaused, isGrainUpkeepTurn, nextGrainUpkeepTurn,
         GRAIN_DESERT_CAPITAL_MAX, GRAIN_DESERT_MIN_MEN,
         troopUpkeep, upkeepBill,
         emptyScorte, formatCost, canAfford, missingText, spendableTroops,

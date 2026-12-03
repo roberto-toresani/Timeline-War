@@ -2460,6 +2460,9 @@
         if (turno === T && st.turno === turno) turno += GR().UPKEEP_EVERY;
         let turnoTruppe = GR().nextTroopUpkeepTurn(T);
         if (turnoTruppe === T && st.turnoTruppe === turnoTruppe) turnoTruppe += GR().TROOP_UPKEEP_EVERY;
+        // Il Grano salta i conti della tregua (35-40): il suo può cadere più in là.
+        let turnoGrano = GR().nextGrainUpkeepTurn(T);
+        if (turnoGrano === T && st.turnoTruppe === turnoGrano) turnoGrano = GR().nextGrainUpkeepTurn(T + 1);
         const risorseTruppe = GR().emptyScorte();
         risorseTruppe.grano = bill.truppe.grano;
         risorseTruppe.bestiame = bill.truppe.bestiame;
@@ -2467,7 +2470,7 @@
         risorseStrutture.grano -= bill.truppe.grano;
         risorseStrutture.bestiame -= bill.truppe.bestiame;
         return Object.assign({}, bill, {
-            livello: lvl, turno, turnoTruppe, risorseStrutture, risorseTruppe, inv,
+            livello: lvl, turno, turnoTruppe, turnoGrano, risorseStrutture, risorseTruppe, inv,
             debito: Object.assign({}, upkeepState(player)), dormienti: dormantList(player).slice()
         });
     }
@@ -2484,10 +2487,18 @@
     function upkeepForecast(player) {
         const T = Math.max(1, R().turn() | 0);
         const pv = upkeepPreview(player);
-        const conti = [{
-            voce: 'truppe', turno: pv.turnoTruppe, risorse: pv.risorseTruppe,
-            fanti: pv.inv.fanti, cavalieri: pv.inv.cavalieri
-        }];
+        const truppe = { voce: 'truppe', fanti: pv.inv.fanti, cavalieri: pv.inv.cavalieri };
+        const conti = [];
+        if (pv.turnoGrano === pv.turnoTruppe) {
+            conti.push(Object.assign({ turno: pv.turnoTruppe, risorse: pv.risorseTruppe }, truppe));
+        } else {
+            // Tregua del Grano (35-40): il conto dei cavalieri resta al suo
+            // turno, quello dei fanti slitta al primo dopo la tregua.
+            const bes = GR().emptyScorte(); bes.bestiame = pv.risorseTruppe.bestiame;
+            const gra = GR().emptyScorte(); gra.grano = pv.risorseTruppe.grano;
+            conti.push(Object.assign({ turno: pv.turnoTruppe, risorse: bes, solo: 'bestiame' }, truppe));
+            conti.push(Object.assign({ turno: pv.turnoGrano, risorse: gra, solo: 'grano' }, truppe));
+        }
         if (pv.strutture) {
             conti.push({ voce: 'strutture', turno: pv.turno, risorse: pv.risorseStrutture,
                 strutture: Object.assign({}, pv.inv.strutture), strade: pv.inv.strade });
@@ -2545,6 +2556,25 @@
         return true;
     }
 
+    // DISERZIONE DELLA TREGUA (regola dell'utente 2026-12-03, turni 35-40,
+    // GameRules.grainPaused): torna la regola di prima, a prescindere da quanto
+    // Grano manca — 1 fante dalla Capitale e 1 dalla provincia più popolosa
+    // (più uomini, Capitale esclusa; se lì non può partire nessuno, la
+    // successiva). Torna l'elenco delle province da cui è partito qualcuno.
+    function desertForGrainTruce(player) {
+        const via = [];
+        const cap = R().getCapitalPathFor(player);
+        if (cap && desertFanteFrom(player, cap)) via.push(cap.id);
+        const altre = E().ownedPaths(player.name)
+            .filter(p => !(cap && p.id === cap.id))
+            .map(p => ({ p, n: E().countPiece(p, 'soldato') }))
+            .sort((a, b) => b.n - a.n);
+        for (const x of altre) {
+            if (desertFanteFrom(player, x.p)) { via.push(x.p.id); break; }
+        }
+        return via;
+    }
+
     // DISERZIONE PER IL GRANO (regola dell'utente 2026-12-01, GameRules
     // GRAIN_DESERT_*): con `manca` Grano scoperti partono fino a 2 fanti dalla
     // Capitale e 1 fante ciascuna da `manca` province diverse prese a caso fra
@@ -2578,13 +2608,19 @@
     //    di 3), solo da magazzino livello 2. Il debito delle
     //    truppe NON si accumula: il conto riparte da quel che devi adesso (il
     //    vecchio l'hai già pagato in disertori).
-    //  · Turno della paga delle truppe: il Grano dovuto si scala da sé; se non
-    //    basta, i disertori partono già in quel turno.
-    //  · Turni dopo: il debito di GRANO NON si salda da sé (regola dell'utente
-    //    2026-12-03) — il regno sceglie se pagarlo con «Sfama le truppe»
-    //    (payTroopGrain) o lasciar disertare. Bestiame e strade invece si
-    //    saldano da sé appena le scorte lo permettono. Le strutture dormienti si
-    //    riattivano al conto successivo o con «Salda la manutenzione» (payUpkeep).
+    //  · Turno della paga delle truppe: Grano e Bestiame dovuti si scalano da
+    //    sé; se non bastano, i disertori partono già in quel turno.
+    //  · Turni dopo: il debito delle TRUPPE (Grano e Bestiame) NON si salda da
+    //    sé (regola dell'utente 2026-12-03) — il regno sceglie se pagarlo
+    //    («Sfama le truppe» / «Nutri i cavalieri», payTroopGrain) o lasciar
+    //    disertare. Le strade invece si saldano da sé appena le scorte lo
+    //    permettono. Le strutture dormienti si riattivano al conto successivo
+    //    o con «Salda la manutenzione» (payUpkeep).
+    //  · Tregua del Grano (GameRules.grainPaused, turni 35-40): niente conto del
+    //    Grano; il debito resta e, finché non si salda, vale la regola di prima:
+    //    1 fante dalla Capitale + 1 dalla provincia più popolosa a turno,
+    //    qualunque sia il Grano mancante (desertForGrainTruce). Dal 41 torna la
+    //    diserzione piena. Il Bestiame non si ferma.
     function maintainKingdom(player) {
         const T = R().turn();
         const st = upkeepState(player);
@@ -2610,13 +2646,11 @@
             const bill = GR().upkeepBill(lvl, inv);
             if (contoTruppe) {
                 st.turnoTruppe = T;
-                st.grano = bill.truppe.grano - take('grano', bill.truppe.grano);
+                if (GR().isGrainUpkeepTurn(T)) st.grano = bill.truppe.grano - take('grano', bill.truppe.grano);
                 st.bestiame = bill.truppe.bestiame - take('bestiame', bill.truppe.bestiame);
-            } else {
-                // Il debito di GRANO non si salda da sé (regola dell'utente
-                // 2026-12-03): decide il regno, con «Sfama le truppe».
-                if (st.bestiame > 0) st.bestiame -= take('bestiame', st.bestiame);
             }
+            // Il debito delle truppe non si salda da sé (regola dell'utente
+            // 2026-12-03): decide il regno, con «Sfama le truppe» / «Nutri i cavalieri».
             if (!contoStrutture) {
                 if (st.pietraStrade > 0) st.pietraStrade -= take('pietra', st.pietraStrade);
             } else if (bill.strutture) {
@@ -2650,11 +2684,10 @@
                 player.dormienti = [];
             }
         } else {
-            // Turno qualunque: Bestiame e strade si saldano da sé appena si può.
-            // Il GRANO no (regola dell'utente 2026-12-03): quello che raccogli
-            // resta tuo, e sei tu a scegliere se pagare il debito delle truppe
-            // («Sfama le truppe», payTroopGrain) o accettare la diserzione.
-            if (st.bestiame > 0) st.bestiame -= take('bestiame', st.bestiame);
+            // Turno qualunque: le strade si saldano da sé appena si può.
+            // GRANO e BESTIAME no (regola dell'utente 2026-12-03): quel che
+            // raccogli resta tuo, e sei tu a scegliere se pagare il debito delle
+            // truppe (payTroopGrain) o accettare la diserzione.
             if (st.pietraStrade > 0) st.pietraStrade -= take('pietra', st.pietraStrade);
         }
 
@@ -2671,9 +2704,11 @@
         // DISERZIONE: ogni turno scoperto costa uomini. Grano: fino a 2 fanti
         // dalla Capitale + 1 da tante province a caso quanti sono i Grano
         // mancanti (desertForGrain). Bestiame: un cavaliere a turno.
+        // Nella tregua (35-40) la regola di prima: 1 + 1 a turno, a prescindere.
         if (st.grano > 0) {
-            const via = desertForGrain(player, st.grano);
-            eventi.push({ kind: 'truppe', res: 'grano', manca: st.grano, disertori: via,
+            const tregua = GR().grainPaused(T);
+            const via = tregua ? desertForGrainTruce(player) : desertForGrain(player, st.grano);
+            eventi.push({ kind: 'truppe', res: 'grano', manca: st.grano, disertori: via, tregua,
                 capitale: (R().getCapitalPathFor(player) || {}).id || null });
         }
         if (st.bestiame > 0) {
@@ -2707,10 +2742,9 @@
             return x;
         };
         const fatti = [];
-        // Il Grano delle truppe NON passa di qui: è una scelta a sé
+        // Grano e Bestiame delle truppe NON passano di qui: sono una scelta a sé
         // (payTroopGrain), così si può riattivare una struttura senza per
         // forza sfamare l'esercito, e viceversa.
-        if (st.bestiame > 0) { st.bestiame -= take('bestiame', st.bestiame); if (!st.bestiame) fatti.push('il Bestiame dei cavalieri'); }
         const ord = GR().UPKEEP_ORDER;
         const restano = [];
         dormantList(player).slice()
@@ -2727,39 +2761,43 @@
         if (st.pietraStrade > 0) { st.pietraStrade -= take('pietra', st.pietraStrade); if (!st.pietraStrade) fatti.push('le strade'); }
 
         if (!GR().RES.some(k => versato[k] > 0)) {
-            const aperto = st.bestiame > 0 || st.pietraStrade > 0 || restano.length;
+            const aperto = st.pietraStrade > 0 || restano.length;
             return fail(aperto ? 'Non hai le risorse per saldare la manutenzione.' : 'Non c\'è nessuna manutenzione da saldare.');
         }
         E().refresh();
         E().save();
         const txt = GR().goodsText ? GR().RES.filter(k => versato[k] > 0).map(k => versato[k] + ' ' + GR().RES_LABEL[k]).join(', ') : '';
-        const resta = (st.bestiame > 0 || st.pietraStrade > 0 || restano.length) ? ' Resta ancora qualcosa da pagare.' : '';
+        const resta = (st.pietraStrade > 0 || restano.length) ? ' Resta ancora qualcosa da pagare.' : '';
         return done('Manutenzione saldata (' + txt + ')' + (fatti.length ? ': ' + fatti.join(', ') + '.' : '.') + resta,
             { prov: homeId(player) });
     }
 
-    // «SFAMA LE TRUPPE» (regola dell'utente 2026-12-03): dopo il turno della
-    // paga il debito di Grano NON si salda da sé. Il regno sceglie: versa ora
-    // il Grano che ha (anche solo una parte: meno Grano mancante = meno
-    // disertori al prossimo inizio turno) oppure tiene il Grano e accetta la
-    // diserzione. Si fa nel proprio turno, in fase Costruisci, come il resto
-    // della manutenzione.
-    function payTroopGrain(player) {
+    // «SFAMA LE TRUPPE» / «NUTRI I CAVALIERI» (regola dell'utente 2026-12-03):
+    // dopo il turno della paga il debito delle truppe NON si salda da sé. Il
+    // regno sceglie: versa ora quel che ha (anche solo una parte: meno Grano
+    // mancante = meno disertori al prossimo inizio turno) oppure tiene le
+    // scorte e accetta la diserzione. `res`: 'grano' (fanti, default) o
+    // 'bestiame' (cavalieri). Nel proprio turno, in fase Costruisci.
+    function payTroopGrain(player, res) {
         const turnErr = requirePhase(player, 'costruisci'); if (turnErr) return turnErr;
+        const k = res === 'bestiame' ? 'bestiame' : 'grano';
+        const nome = k === 'grano' ? 'Grano' : 'Bestiame';
+        const chi = k === 'grano' ? 'alle truppe' : 'ai cavalieri';
         const st = upkeepState(player);
-        const debito = st.grano || 0;
-        if (!(debito > 0)) return fail('Le truppe non aspettano Grano: non c\'è niente da pagare.');
-        const hai = (player.scorte && player.scorte.grano) || 0;
-        if (!hai) return fail('Non hai Grano in magazzino: mancano ' + debito + ' Grano alle truppe.');
+        const debito = st[k] || 0;
+        if (!(debito > 0)) return fail((k === 'grano' ? 'Le truppe' : 'I cavalieri') + ' non aspettano ' + nome + ': non c\'è niente da pagare.');
+        const hai = (player.scorte && player.scorte[k]) || 0;
+        if (!hai) return fail('Non hai ' + nome + ' in magazzino: mancano ' + debito + ' ' + nome + ' ' + chi + '.');
         const n = Math.min(debito, hai);
-        player.scorte.grano = hai - n;
-        st.grano = debito - n;
+        player.scorte[k] = hai - n;
+        st[k] = debito - n;
         E().refresh();
         E().save();
-        return done(st.grano
-            ? (n === 1 ? 'Versato 1 Grano' : 'Versati ' + n + ' Grano') + ' alle truppe: ne mancano ancora ' + st.grano +
-              ', la diserzione continua ma più piccola.'
-            : 'Truppe sfamate: ' + (n === 1 ? 'versato 1 Grano' : 'versati ' + n + ' Grano') + ', la diserzione si ferma.',
+        const versati = (n === 1 ? 'versato 1 ' : 'versati ' + n + ' ') + nome;
+        return done(st[k]
+            ? versati.charAt(0).toUpperCase() + versati.slice(1) + ' ' + chi + ': ne mancano ancora ' + st[k] +
+              (k === 'grano' ? ', la diserzione continua ma più piccola.' : ', un cavaliere continua a disertare a ogni turno.')
+            : (k === 'grano' ? 'Truppe sfamate: ' : 'Cavalieri nutriti: ') + versati + ', la diserzione si ferma.',
             { prov: homeId(player) });
     }
 
@@ -7412,7 +7450,7 @@
         moveCapital:   (a) => ({ az: 'sposta-capitale', p: a[1] }),
         upgradeWarehouse: () => ({ az: 'magazzino' }),
         payUpkeep:     () => ({ az: 'manutenzione' }),
-        payTroopGrain: () => ({ az: 'sfama-truppe' }),
+        payTroopGrain: (a) => ({ az: a[1] === 'bestiame' ? 'nutri-cavalieri' : 'sfama-truppe' }),
         tradeWithBank: (a) => ({ az: 'banca', dai: a[1], prendi: a[2], n: a[3] }),
         sendSpy:       (a) => ({ az: 'spia', p: a[1] }),
         setTax:        (a) => ({ az: 'tasse', livello: a[1] }),
