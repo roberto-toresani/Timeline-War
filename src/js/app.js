@@ -73,6 +73,9 @@ document.addEventListener('DOMContentLoaded', () => {
     // Insediamenti maggiori: al massimo UNO per provincia (Capitale, Città o Fortezza
     // si escludono a vicenda). Le navi (barca/vascello) solo su province costiere.
     const SETTLEMENT_GROUP = ['capitale', 'citta', 'fortezza'];
+    // Edifici: non si muovono e restano a 1 — possono stare su una fila a parte
+    // sotto le truppe (vedi pieceLayout).
+    const BUILDING_TYPES = ['capitale', 'citta', 'fortezza', 'mercato'];
     const SHIP_TYPES = ['barca', 'vascello'];
 
     // ============================================================
@@ -1302,6 +1305,9 @@ document.addEventListener('DOMContentLoaded', () => {
             return [la.x - w / 2, la.y - ps * 0.68, la.x + w / 2 + ps * 0.18, la.y + ps / 2];
         };
         const z1 = zone(1), z2 = zone(2);
+        // La pila truppe/edificio quando la fila unica non ci sta (pieceLayout):
+        // da evitare come la fila da due.
+        const zb = [la.x - ps * 1.4, la.y - ps * 1.1, la.x + ps * 1.4, la.y + ps * 1.1];
         const overlap = (z, x, y, h) => {
             const ox = Math.min(z[2], x + h) - Math.max(z[0], x - h);
             const oy = Math.min(z[3], y + h) - Math.max(z[1], y - h);
@@ -1328,7 +1334,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     const x = bb.x + h + Math.max(0, bb.w - s) * i / N;
                     const y = bb.y + h + Math.max(0, bb.h - s) * j / N;
                     const o1 = overlap(z1, x, y, h);
-                    out.push({ x, y, h, o1, score: o1 * 1000 + overlap(z2, x, y, h) * 40 + Math.hypot(x - ccx, y - ccy) });
+                    out.push({ x, y, h, o1, score: o1 * 1000 + (overlap(z2, x, y, h) + overlap(zb, x, y, h)) * 40 +Math.hypot(x - ccx, y - ccy) });
                 }
             }
             return out.sort((a, b) => a.score - b.score);
@@ -1889,9 +1895,22 @@ document.addEventListener('DOMContentLoaded', () => {
         const ships = [];
         shipCount.forEach((n, tipo) => ships.push({ type: tipo, count: n, badge: n > 1 ? n : null }));
 
+        // Dove sorge l'insediamento (per il fumo): di norma sopra l'ancora.
+        let smokeAt = null;
         if (land.length) {
             const a = MapAnchors.landAnchor(path) || { x: bb.x + bb.w / 2, y: bb.y + bb.h / 2, r: bb.w / 2 };
-            drawPieceRow(svg, path, land, a.x, a.y, sizeBase, Math.min(bb.w * 0.9, Math.max(a.r * 2.2, sizeBase * 1.5)), color, fogged);
+            const maxW = Math.min(bb.w * 0.9, Math.max(a.r * 2.2, sizeBase * 1.5));
+            const lay = pieceLayout(path, land, a, sizeBase, maxW);
+            if (lay) {
+                // DUE FILE (regola dell'utente, 2026-12-03: in Transdanubia il
+                // Mercato in fila con le truppe sbordava sulla provincia accanto):
+                // truppe sopra, edificio sotto, la pila centrata sull'ancora.
+                drawPieceRow(svg, path, lay.units, a.x, lay.uy, sizeBase, maxW, color, fogged);
+                drawPieceRow(svg, path, lay.builds, lay.x, lay.y, lay.size, maxW, color, fogged);
+                smokeAt = { x: lay.x, y: lay.y - lay.size * 0.55, s: lay.size };
+            } else {
+                drawPieceRow(svg, path, land, a.x, a.y, sizeBase, maxW, color, fogged);
+            }
         }
         if (ships.length) {
             const a = seaAnchor(path);
@@ -1909,9 +1928,105 @@ document.addEventListener('DOMContentLoaded', () => {
         // gli altri, così la nebbia lo nasconde e il colore-armata non lo tinge
         // (il fumo ha un suo grigio, non `currentColor`).
         if (countPiece(path, 'capitale') || countPiece(path, 'citta') || countPiece(path, 'fortezza')) {
-            const a = MapAnchors.landAnchor(path) || { x: bb.x + bb.w / 2, y: bb.y + bb.h / 2, r: bb.w / 2 };
-            drawSmoke(svg, path, a.x, a.y - sizeBase * 0.55, sizeBase, fogged);
+            if (smokeAt) drawSmoke(svg, path, smokeAt.x, smokeAt.y, smokeAt.s, fogged);
+            else {
+                const a = MapAnchors.landAnchor(path) || { x: bb.x + bb.w / 2, y: bb.y + bb.h / 2, r: bb.w / 2 };
+                drawSmoke(svg, path, a.x, a.y - sizeBase * 0.55, sizeBase, fogged);
+            }
         }
+    }
+
+    // La fila di n pedine da `size` centrata su (cx,cy) sta tutta dentro la
+    // provincia? Si provano bordi e angoli del rettangolo (pallino compreso).
+    function pieceRowInside(path, cx, cy, n, size, badge) {
+        const w = n * size + (n - 1) * size * 0.12;
+        const x0 = cx - w / 2, x1 = cx + w / 2 + (badge ? size * 0.18 : 0);
+        const y0 = cy - (badge ? size * 0.68 : size / 2), y1 = cy + size / 2;
+        for (let i = 0; i <= 4; i++) {
+            const x = x0 + (x1 - x0) * i / 4;
+            if (!pointInPath(path, x, y0) || !pointInPath(path, x, y1)) return false;
+        }
+        const ym = (y0 + y1) / 2;
+        return pointInPath(path, x0, ym) && pointInPath(path, x1, ym);
+    }
+
+    // Come pieceRowInside, ma conta quanti punti del bordo stanno dentro (0–12):
+    // serve a scegliere dove la fila sborda di meno.
+    function pieceRowInsideCount(path, cx, cy, n, size, badge) {
+        const w = n * size + (n - 1) * size * 0.12;
+        const x0 = cx - w / 2, x1 = cx + w / 2 + (badge ? size * 0.18 : 0);
+        const y0 = cy - (badge ? size * 0.68 : size / 2), y1 = cy + size / 2, ym = (y0 + y1) / 2;
+        let k = 0;
+        for (let i = 0; i <= 4; i++) {
+            const x = x0 + (x1 - x0) * i / 4;
+            if (pointInPath(path, x, y0)) k++;
+            if (pointInPath(path, x, y1)) k++;
+        }
+        if (pointInPath(path, x0, ym)) k++;
+        if (pointInPath(path, x1, ym)) k++;
+        return k;
+    }
+
+    // Truppe ed edifici su una fila sola finché ci stanno; se la fila sborda,
+    // l'edificio va su una seconda fila SOTTO le truppe. Null = fila unica.
+    // Memoizzato sul path: dipende solo da quante pedine/edifici e dalla misura.
+    function pieceLayout(path, land, a, sizeBase, maxW) {
+        const builds = land.filter(e => BUILDING_TYPES.indexOf(e.type) >= 0);
+        const units = land.filter(e => BUILDING_TYPES.indexOf(e.type) < 0);
+        if (!builds.length || !units.length) return null;
+        const key = units.length + ':' + builds.length + ':' + sizeBase + ':' + units.some(e => e.count > 1);
+        const memo = path.__pcLayout;
+        if (memo && memo.key === key) return memo.out ? Object.assign({ units, builds }, memo.out) : null;
+        let out = null;
+        // La fila unica come la disegna drawPieceRow (stretta fino al pavimento).
+        const n = land.length;
+        let s1 = Math.min(sizeBase, PIECE_SIZE);
+        const w1 = n * s1 * 1.12 - s1 * 0.12;
+        if (w1 > maxW) s1 = Math.max(s1 * maxW / w1, PIECE_SIZE_MIN);
+        if (!pieceRowInside(path, a.x, a.y, n, s1, true)) {
+            // SEMPRE SOTTO le truppe (regola dell'utente, 2026-12-03: "meglio il
+            // mercato sotto truppe e cavalieri che tutto rimpicciolito"). Si prova
+            // dritto sotto, poi scivolando un poco di lato; a misura piena, al
+            // più un filo più piccola. Se non sta tutta dentro, resta comunque
+            // sotto a misura piena, dove sborda di meno (sul confine).
+            // Le due file fanno una PILA centrata sull'ancora (il punto più
+            // profondo della provincia): le truppe salgono di mezza pedina,
+            // l'edificio sta subito sotto. Così la pila usa lo spazio in altezza
+            // invece di cadere fuori dal fondo.
+            const su = Math.min(sizeBase, PIECE_SIZE);
+            const nu = units.length, nb = builds.length;
+            const badgeU = units.some(e => e.count > 1);
+            const top = badgeU ? 0.68 : 0.5;
+            const stack = (s) => {
+                const uy = a.y - (s + 0.05 * su + 0.5 * su - top * su) / 2;
+                return { uy, by: uy + 0.55 * su + s / 2 };
+            };
+            const dxs = [0, -0.3, 0.3, -0.6, 0.6, -0.9, 0.9];
+            const SIZES = [1, 0.85, 0.7];
+            for (const f of SIZES) {
+                const s = su * f, st = stack(s);
+                if (!pieceRowInside(path, a.x, st.uy, nu, su, badgeU)) continue;
+                for (const dx of dxs) {
+                    if (pieceRowInside(path, a.x + dx * su, st.by, nb, s, false)) { out = { uy: st.uy, x: a.x + dx * su, y: st.by, size: s }; break; }
+                }
+                if (out) break;
+            }
+            // Non c'è pila che stia tutta dentro: alla misura più piccola, quella
+            // che sborda di meno (contando le due file), anche sul confine.
+            if (!out) {
+                let best = -1;
+                for (const f of [1, SIZES[SIZES.length - 1]]) {
+                    const s = su * f, st = stack(s);
+                    const ku = pieceRowInsideCount(path, a.x, st.uy, nu, su, badgeU);
+                    for (const dx of dxs) {
+                        const k = ku + pieceRowInsideCount(path, a.x + dx * su, st.by, nb, s, false) - (f < 1 ? 1 : 0);
+                        if (k > best) { best = k; out = { uy: st.uy, x: a.x + dx * su, y: st.by, size: s }; }
+                    }
+                }
+            }
+        }
+        path.__pcLayout = { key, out };
+        return out ? Object.assign({ units, builds }, out) : null;
     }
 
     // Tre sbuffi di fumo che salgono in colonna sopra un insediamento, sfalsati
