@@ -1547,10 +1547,10 @@
             // Obiettivi FISSI scritti dall’utente (2026-11-22, docs/CICLO4_RICERCA.md).
             { ciclo: 4, epoca: '1300-1399', tema: 'Casimiro il Grande e l’unione di Krewo', voci: [
                 { id: 'po4-1', tipo: 'espansione', titolo: 'L’unione di Krewo', fisso: true,
-                  tmpl: 'province', arg: { ids: ['Vilnius', 'Minsk', 'Vitebsk'] },
+                  tmpl: 'province', arg: { ids: ['Pskov', 'Minsk', 'Vitebsk'] },
                   n: { avanzare: 6 },
-                  testo: n => `Unisci la Lituania alla corona: possiedi Vilnius, Minsk e Vitebsk con almeno ${n} uomini ciascuna.`,
-                  check: n => `Vilnius, Minsk e Vitebsk possedute con soldati ≥ ${n}` },
+                  testo: n => `Unisci la Lituania alla corona e spingiti fino a Pskov: possiedi Pskov, Minsk e Vitebsk con almeno ${n} uomini ciascuna.`,
+                  check: n => `Pskov, Minsk e Vitebsk possedute con soldati ≥ ${n}` },
                 { id: 'po4-2', tipo: 'crescita', titolo: 'Una Polonia di pietra', fisso: true,
                   tmpl: 'fortezza', arg: {},
                   n: { avanzare: 1 },
