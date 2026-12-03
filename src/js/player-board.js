@@ -3063,6 +3063,20 @@ document.addEventListener('DOMContentLoaded', () => {
                     () => run(GA().recruit(player, path.id, type)), { nota: quando }));
                 return;
             }
+            // Cavaliere gratuito della «Nobiltà forte» (o del Torneo): costo zero,
+            // tessera sempre accesa finché ce n'è uno da prendere.
+            const gratis = type === 'cavaliere' ? (player.cavalieriDaSchierare || 0) : 0;
+            if (gratis) {
+                grid.appendChild(buildTile(player, type, {}, null, [],
+                    () => run(GA().recruit(player, path.id, type)),
+                    {
+                        badge: '★',
+                        nota: gratis === 1 ? 'gratuito' : gratis + ' gratuiti',
+                        effetto: 'Cavaliere della nobiltà: non costa nulla' +
+                            (gratis > 1 ? ' (te ne restano ' + gratis + ').' : '.')
+                    }));
+                return;
+            }
             const afford = GR().canAfford(player, cost, soldiersHere);
             grid.appendChild(buildTile(player, type, cost,
                 afford.ok ? null : GR().missingText(afford.missing),

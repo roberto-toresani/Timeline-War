@@ -939,8 +939,8 @@
         // posato riparte da zero: si ritira solo dentro il proprio turno.
         player.recluteDaSchierare += prod.reclute;
         // Il cavaliere della «Nobiltà forte»: va nel SUO serbatoio, non in
-        // quello delle reclute, perché è un reparto a sé (§Cavalieri) e il
-        // giocatore sceglie dove posarlo come per le libere. Prima del ciclo II
+        // quello delle reclute. È un CREDITO: in fase Costruisci la tessera
+        // Cavaliere costa zero finché ce n'è uno (vedi `recruit`). Prima del ciclo II
         // i cavalieri non esistono ancora, quindi non ne arriva nessuno.
         if (prod.cavalieri && GR().isUnlocked('cavaliere', turnoGlobale)) {
             player.cavalieriDaSchierare = (player.cavalieriDaSchierare || 0) + prod.cavalieri;
@@ -2963,15 +2963,20 @@
         if (!path) return fail('Provincia sconosciuta.');
         if (E().owner(path) !== player.name) return fail('Puoi reclutare solo nelle tue province.');
 
+        // CAVALIERE GRATUITO (regola dell'utente): quelli della «Nobiltà forte» e
+        // del Torneo stanno in `cavalieriDaSchierare` e si prendono QUI, in fase
+        // Costruisci, come un Cavaliere qualunque ma senza pagare.
+        const gratis = type === 'cavaliere' && (player.cavalieriDaSchierare || 0) > 0;
         const cost = GR().costFor(type, player);   // §Felicità: sconto della Festa, se attiva
-        const afford = GR().canAfford(player, cost, spare(path));
+        const afford = gratis ? { ok: true } : GR().canAfford(player, cost, spare(path));
         if (!afford.ok) return fail('Non puoi permettertelo: ' + GR().missingText(afford.missing) + '.');
 
         const n = (type === 'guarnigione') ? 2 : 1;
         const room = roomFor(path);
         if (n > room) return fail(R().provinceLabel(path) + ' non regge altri soldati.');
 
-        payConstruction(player, cost, path);
+        if (gratis) player.cavalieriDaSchierare -= 1;
+        else payConstruction(player, cost, path);
         E().addPiece(path, 'soldato', n);
         E().setArmyColor(path, player.color);
 
@@ -2990,7 +2995,7 @@
         }
         if (type === 'cavaliere') {
             const cav = E().cav(path);
-            return done('+1 cavaliere in ' + R().provinceLabel(path) + ' (' + cav +
+            return done('+1 cavaliere' + (gratis ? ' gratuito' : '') + ' in ' + R().provinceLabel(path) + ' (' + cav +
                 ' in tutto): all\'attacco in campo aperto vale 1,4 fanti, in terreno chiuso 0,8, ' +
                 'contro le mura meno di un fante; in difesa vale 1. In attacco e negli spostamenti scegli quanti fanti e quanti cavalieri muovere.',
                 { prov: provId });

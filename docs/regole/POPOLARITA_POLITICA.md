@@ -26,8 +26,9 @@ Asse **nobiltà ↔ popolo**: ogni scelta sposta l'ago.
 `player.politica` = valore corrente dell'asse; impatta `popularityFactors`.
 
 **Privilegi dei gradi estremi** (`Politics.perks`):
-- **Nobiltà forte** (−2) **[REGOLA, utente 2026-12-01]**: **1 cavaliere a ogni turno**, da schierare
-  **liberamente** dove si vuole (serbatoio `cavalieriDaSchierare`, azione `deployKnight` in fase Schieramento).
+- **Nobiltà forte** (−2) **[REGOLA, utente 2026-12-01]**: **1 cavaliere gratuito a ogni turno**: in fase
+  **Costruisci** la tessera Cavaliere costa zero (★) finché ce n'è uno, e lo si recluta nella provincia scelta
+  (credito `cavalieriDaSchierare`, consumato da `recruit`; regola dell'utente 2026-12-03). Lo stesso vale per il cavaliere del Torneo.
   Prima era 1 ogni 2 turni (`PERK_CAVALIERE_OGNI` 2 → 1). Arriva solo da quando i cavalieri sono sbloccati (ciclo II).
 - **Popolo forte** (+2): +100 monete a turno (`PERK_MONETE`).
 - Su un ciclo: 10 cavalieri contro 1000 monete — non più alla pari, da ritarare se serve.

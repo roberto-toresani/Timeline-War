@@ -125,8 +125,8 @@
                 cavaliere: ((turno || 1) % PERK_CAVALIERE_OGNI === 0) ? 1 : 0,
                 monete: 0,
                 testo: PERK_CAVALIERE_OGNI === 1
-                    ? '1 cavaliere a turno, da schierare dove vuoi'
-                    : '1 cavaliere ogni ' + PERK_CAVALIERE_OGNI + ' turni, da schierare dove vuoi'
+                    ? '1 cavaliere gratuito a turno, da reclutare in Costruisci'
+                    : '1 cavaliere ogni ' + PERK_CAVALIERE_OGNI + ' turni, gratuito, da reclutare in Costruisci'
             };
         }
         if (g === 2) {
@@ -270,7 +270,7 @@
             testo: 'Giostre e banchetti per i signori del regno. Chi vince resta a corte.',
             costo: { monete: 200, scorte: { bestiame: 2 } },
             dono: { cavaliere: 1 },
-            effetto: 'Dal ciclo II, il TURNO DOPO, 1 cavaliere si aggiunge alle tue truppe da schierare.',
+            effetto: 'Dal ciclo II, il TURNO DOPO, 1 cavaliere gratuito da reclutare in fase Costruisci.',
             durata: null
         },
         {
