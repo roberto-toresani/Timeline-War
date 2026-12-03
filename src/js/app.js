@@ -1305,9 +1305,6 @@ document.addEventListener('DOMContentLoaded', () => {
             return [la.x - w / 2, la.y - ps * 0.68, la.x + w / 2 + ps * 0.18, la.y + ps / 2];
         };
         const z1 = zone(1), z2 = zone(2);
-        // La pila truppe/edificio quando la fila unica non ci sta (pieceLayout):
-        // da evitare come la fila da due.
-        const zb = [la.x - ps * 1.4, la.y - ps * 1.1, la.x + ps * 1.4, la.y + ps * 1.1];
         const overlap = (z, x, y, h) => {
             const ox = Math.min(z[2], x + h) - Math.max(z[0], x - h);
             const oy = Math.min(z[3], y + h) - Math.max(z[1], y - h);
@@ -1334,7 +1331,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     const x = bb.x + h + Math.max(0, bb.w - s) * i / N;
                     const y = bb.y + h + Math.max(0, bb.h - s) * j / N;
                     const o1 = overlap(z1, x, y, h);
-                    out.push({ x, y, h, o1, score: o1 * 1000 + (overlap(z2, x, y, h) + overlap(zb, x, y, h)) * 40 +Math.hypot(x - ccx, y - ccy) });
+                    out.push({ x, y, h, o1, score: o1 * 1000 + overlap(z2, x, y, h) * 40 + Math.hypot(x - ccx, y - ccy) });
                 }
             }
             return out.sort((a, b) => a.score - b.score);
@@ -1973,7 +1970,11 @@ document.addEventListener('DOMContentLoaded', () => {
     function pieceLayout(path, land, a, sizeBase, maxW) {
         const builds = land.filter(e => BUILDING_TYPES.indexOf(e.type) >= 0);
         const units = land.filter(e => BUILDING_TYPES.indexOf(e.type) < 0);
-        if (!builds.length || !units.length) return null;
+        // Solo dove la fila è affollata (regola dell'utente, 2026-12-03: "lo
+        // volevo solo dove c'erano soldati, cavalieri e mercato"): truppe di
+        // almeno due tipi più un edificio. Una Città con i soli soldati resta
+        // in fila, alla sua misura e al suo posto di sempre.
+        if (!builds.length || units.length < 2) return null;
         const key = units.length + ':' + builds.length + ':' + sizeBase + ':' + units.some(e => e.count > 1);
         const memo = path.__pcLayout;
         if (memo && memo.key === key) return memo.out ? Object.assign({ units, builds }, memo.out) : null;
@@ -2002,7 +2003,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 return { uy, by: uy + 0.55 * su + s / 2 };
             };
             const dxs = [0, -0.3, 0.3, -0.6, 0.6, -0.9, 0.9];
-            const SIZES = [1, 0.85, 0.7];
+            const SIZES = [1];   // l'edificio non si rimpicciolisce
             for (const f of SIZES) {
                 const s = su * f, st = stack(s);
                 if (!pieceRowInside(path, a.x, st.uy, nu, su, badgeU)) continue;
