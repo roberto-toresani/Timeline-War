@@ -51,6 +51,7 @@ const PROVINCE_TERRAIN = {
     // ================= SCANDINAVIA E BALTICO =================
     'Finnmark': 'chiuso',
     'Trondelag': 'chiuso',
+    'Trondheim': 'chiuso',
     'Western Norway': 'chiuso',     // i fiordi: nessun fronte largo esiste
     'Eastern Norway': 'chiuso',
     'Norrbotten': 'chiuso',

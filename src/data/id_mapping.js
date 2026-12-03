@@ -133,6 +133,7 @@ const ID_MAP = {
     "South_Atlantic_Islands": "South Atlantic Islands",
     "Finnmark": "Finnmark",
     "Trondelag": "Trondelag",
+    "Trondheim": "Trondheim",
     "Norrbotten": "Norrbotten",
     "Gavleborg": "Gavleborg",
     "Western_Norway": "Western Norway",

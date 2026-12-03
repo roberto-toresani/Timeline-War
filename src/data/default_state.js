@@ -174,6 +174,7 @@ const DEFAULT_RESOURCES = {
     "Toledo": "grano",
     "Tonkin": "pietra",
     "Trondelag": "legno",
+    "Trondheim": "legno",
     "Tucuman": "bestiame",
     "Tunisia": "grano",
     "Tyrol": "pietra",

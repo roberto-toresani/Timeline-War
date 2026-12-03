@@ -135,6 +135,7 @@ const provinces = [
     { "nome": "South Atlantic Islands", "settore": "Agricolo", "popolazione": 100, "sviluppo": 1, "ricchezza": 0 },
     { "nome": "Finnmark", "settore": "Artigianale", "popolazione": 100, "sviluppo": 1, "ricchezza": 0 },
     { "nome": "Trondelag", "settore": "Commerciale", "popolazione": 100, "sviluppo": 1, "ricchezza": 0 },
+    { "nome": "Trondheim", "settore": "Commerciale", "popolazione": 100, "sviluppo": 1, "ricchezza": 0 },
     { "nome": "Norrbotten", "settore": "Minerario", "popolazione": 100, "sviluppo": 1, "ricchezza": 0 },
     { "nome": "Gavleborg", "settore": "Artigianale", "popolazione": 100, "sviluppo": 1, "ricchezza": 0 },
     { "nome": "Western Norway", "settore": "Artigianale", "popolazione": 100, "sviluppo": 1, "ricchezza": 0 },

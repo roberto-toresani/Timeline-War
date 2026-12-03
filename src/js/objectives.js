@@ -230,7 +230,7 @@
     // quattro province del regno norvegese, Finnmark artico compreso. Id SVG
     // verificati su data/id_mapping.js (Oslo = Eastern_Norway, Bergen =
     // Western_Norway). «Tutte le province norvegesi» = tutte e quattro.
-    const NORVEGIA = new Set(['Western_Norway', 'Eastern_Norway', 'Trondelag', 'Finnmark']);
+    const NORVEGIA = new Set(['Western_Norway', 'Eastern_Norway', 'Trondelag', 'Trondheim', 'Finnmark']);
 
     // Aggiunte per il ciclo IV (obiettivi scritti dall'utente, docs/CICLO4_RICERCA.md).
     const STRETTO = new Set(['Al_Rif', 'Fez']);
