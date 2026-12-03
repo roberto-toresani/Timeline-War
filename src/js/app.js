@@ -1218,6 +1218,8 @@ document.addEventListener('DOMContentLoaded', () => {
             ['Flanders', 'Ruhr'], ['Picardy', 'Wallonia'], ['Baden', 'West_Switzerland'],
             ['Franche_Comte', 'Savoy'], ['Aquitaine', 'Catalonia'], ['Lombardy', 'Romagna'],
             ['South_Tyrol', 'Styria'], ['Skopia', 'Western_Thrace'],
+            // lembo di contatto in Lapponia, geograficamente impossibile
+            ['Trondelag', 'Oulu'],
             // punte che si sfiorano — Asia, Africa, Americhe
             ['Armenia', 'Erzurum'], ['Hedjaz', 'Palestine'], ['Aktobe', 'Ufa'],
             ['Aktobe', 'Khiva'], ['Dzungaria', 'Fergana'], ['Fergana', 'Pashtunistan'],
