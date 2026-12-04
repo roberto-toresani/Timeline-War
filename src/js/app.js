@@ -6315,13 +6315,27 @@ document.addEventListener('DOMContentLoaded', () => {
         return done;
     }
 
+    // UNA PERGAMENA NON NE CANCELLA UN'ALTRA (bug del SRI, 2026-12-04): prima
+    // ogni showFoundation rimuoveva quella già aperta, e nello stesso render la
+    // peste veniva coperta da un avviso di patto o di manutenzione — segnata
+    // letta, mai vista. Ora, se una pergamena è aperta, la nuova va IN FILA e
+    // compare quando il giocatore chiude quella davanti. La stessa pergamena
+    // (stesso tipo/titolo/testo) non si accoda due volte: render gira a ogni
+    // snapshot e la richiederebbe di nuovo.
+    const foundationQueue = [];
+    const foundationKey = i => (i.tipo || '') + '|' + (i.titolo || '') + '|' + (i.testo || '');
     function showFoundation(info) {
         if (!info) return;
         const old = document.getElementById('ui-foundation');
-        if (old) old.remove();
+        if (old) {
+            const k = foundationKey(info);
+            if (old._ufKey !== k && !foundationQueue.some(q => foundationKey(q) === k)) foundationQueue.push(info);
+            return;
+        }
 
         const wrap = document.createElement('div');
         wrap.id = 'ui-foundation';
+        wrap._ufKey = foundationKey(info);
         wrap.innerHTML =
             '<div class="uf-scroll">' +
             // ✕ sempre in vista in cima (richiesta dell'utente): una lettera
@@ -6363,6 +6377,12 @@ document.addEventListener('DOMContentLoaded', () => {
             wrap.remove();
             if (typeof info.onClose === 'function') {
                 try { info.onClose(); } catch (e) { console.error('showFoundation onClose:', e); }
+            }
+            // La prossima in fila; se la fila è vuota, la plancia si ridisegna
+            // e srotola le pergamene che aspettavano dietro questa.
+            if (foundationQueue.length) { showFoundation(foundationQueue.shift()); return; }
+            if (window.Risiko && typeof window.Risiko.onRefresh === 'function') {
+                try { window.Risiko.onRefresh(); } catch (e) { console.error('showFoundation refresh:', e); }
             }
         };
         function onKey(e) {
