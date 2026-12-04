@@ -1919,6 +1919,15 @@ svg path.state.spied {
 
 .bsel-tag { color: var(--parchment-dim); white-space: nowrap; }
 .bsel-tag.off { display: none; }
+.bsel-tag.bsel-ships { color: #9fd0ff; }
+
+/* Le navi della provincia selezionata: in mare aperto non si capisce di chi
+   siano, così lo scafo pulsa finché la provincia resta selezionata. */
+.piece-marker.ship-focus { animation: ship-focus-pulse 1.1s ease-in-out infinite; }
+@keyframes ship-focus-pulse {
+    0%, 100% { filter: drop-shadow(0 0 0.4px #fff) drop-shadow(0 0 1.2px #ffe38a); }
+    50%      { filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 3px #ffd24a); }
+}
 
 /* ---------- reclute in mano: una riga ----------
    Prima erano un riquadro col titolo, due celle grandi e una nota di tre

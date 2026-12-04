@@ -2727,6 +2727,35 @@ document.addEventListener('DOMContentLoaded', () => {
         el.classList.toggle('off', !txt);
     }
 
+    // NAVI della provincia: gli scafi stanno in mare aperto accanto alla costa
+    // e sulla mappa non si capisce a chi appartengano. Selezionando la
+    // provincia, la tessera dice quante ne ha (e col carico) e lo scafo sulla
+    // mappa pulsa. Una sola query a selezione, non nel ciclo di render.
+    function renderShips(path, fogged) {
+        document.querySelectorAll('.piece-marker.ship-focus')
+            .forEach(el => el.classList.remove('ship-focus'));
+        const scafi = (path && !fogged && R.engine.ships) ? R.engine.ships(path) : [];
+        if (!scafi.length) { metaTag('bsel-ships', '', ''); return; }
+        const perTipo = {};
+        scafi.forEach(s => {
+            const t = perTipo[s.tipo] || (perTipo[s.tipo] = { n: 0, carico: 0 });
+            t.n++; t.carico += s.carico;
+        });
+        const txt = '⚓ ' + Object.keys(perTipo).map(tipo => {
+            const t = perTipo[tipo];
+            return (t.n > 1 ? t.n + ' ' : '') + pieceName(tipo);
+        }).join(', ');
+        const title = 'Navi attraccate qui (pulsano sulla mappa): ' +
+            scafi.map(s => pieceName(s.tipo) + ' con ' + s.carico +
+                (s.carico === 1 ? ' uomo' : ' uomini') + ' a bordo').join('; ');
+        metaTag('bsel-ships', txt, '', title);
+        // Le pedine stanno in un <svg> diverso da quello delle province.
+        document.querySelectorAll('.piece-marker[data-prov="' + path.id + '"]').forEach(el => {
+            const href = el.getAttribute('href') || '';
+            if (href === '#pc-barca' || href === '#pc-vascello') el.classList.add('ship-focus');
+        });
+    }
+
     function renderSelected(player, connectedSet) {
         const nameEl = $('bp-province-name');
         const actions = $('bp-actions');
@@ -2741,6 +2770,7 @@ document.addEventListener('DOMContentLoaded', () => {
             metaTag('bsel-owner', '', '');
             metaTag('bsel-res', '', '');
             metaTag('bsel-terrain', '', '');
+            renderShips(null, false);
             actions.innerHTML = '<div class="bp-empty-hint">Clicca una provincia sulla mappa.</div>';
             // Le spedizioni in mare (§9.2) non stanno su una provincia: si comandano
             // anche a selezione vuota, altrimenti sparirebbero appena si deseleziona.
@@ -2773,6 +2803,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const terr = fogged ? '' : terrainTag(R.terrainOf ? R.terrainOf(path.id) : '');
         metaTag('bsel-terrain', terr, '',
             terr ? 'Terreno: cambia il peso del numero in battaglia (§9)' : '');
+        renderShips(path, fogged);
 
         // Le truppe sono il numero che conta: grande, accanto al nome. Il resto
         // della guarnigione (edifici, navi) sta nel titolo del riquadro.
