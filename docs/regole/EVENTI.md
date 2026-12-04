@@ -34,6 +34,12 @@ Province: Tabriz, Urmia, Erzurum, Diyarbakir (6 uomini). Marcia → Terra Santa 
 - **Sultanato di Delhi**: Delhi, Rajputana, Punjab (5 uomini ciascuna), 1500 monete, fede musulmana, Equilibrato; mete Gujarat, Central_India, Awadh, Sindh.
 - **Impero Giapponese**: Chugoku, Kansai, Shikoku (5 uomini ciascuna), 1500 monete, fede dharmica, Equilibrato; mete Kyushu, Chubu, Kanto, Tohoku. Una Città nel Kanto si chiama Edo.
 - Obiettivi: un capitolo fisso ciascuno (`objectives.js`, ciclo IV).
+- **Bonus** (2026-12-04): quarta voce da 5 punti fuori dai tre gradini (`bonus: true` nel binario). Delhi: 10 province in tutto. Giappone: Busan, Yangho e Seoul.
+
+## Regno di Ayutthaya (turno 35)
+- Kachin, Yunnan, Shan (5 uomini ciascuna), 1500 monete, arancione scuro `#c2570c`, fede dharmica; mete Chiang_Mai, Laos, Burma, Pegu, Bangkok.
+- Evento con `recupero: true`: aggiunto a partita in corso, scatta anche al primo turno dopo il 35 se nessun client l'ha applicato.
+- Obiettivi ciclo IV: Pegu, Chiang Mai e Laos con 3 uomini ciascuna (5) · Sicurezza 4 (3) · un Mercato (2) · Bonus: 10 province in tutto (5). Fuori dal tabellone del prestigio come Delhi e Giappone.
 
 ## Portogallo (turno 11), Bulgaria (turno 11), Norvegia+Svezia (turno 24)
 - **Portogallo**: 5 uomini, `soloMare`+`conservatore`, 2000 monete + 3 Legno all'avvio.

@@ -357,6 +357,23 @@
                 }
             }
         },
+        // 1350 — Ayutthaya (turno 35): scende dagli altipiani verso il Chao
+        // Phraya e il Siam del sud.
+        'Regno di Ayutthaya': {
+            bot: 'espansione',
+            fede: 'dharmiche',
+            mete: ['Chiang_Mai', 'Laos', 'Burma', 'Pegu', 'Bangkok'],
+            pesoMete: 3,
+            chat: {
+                meta: ['Il Chao Phraya scorrerà sotto una sola corona.'],
+                risposte: {
+                    minaccia: ['I nostri elefanti da guerra non temono i tuoi, {mittente}.'],
+                    pace: ['Il re di Ayutthaya accoglie chi viene in pace, {mittente}.'],
+                    saluto: ['Il Siam ti saluta, {mittente}.'],
+                    default: ['Ti ascolto, {mittente}.']
+                }
+            }
+        },
         'Regno di Svezia': {
             bot: 'espansione',
             fede: 'cristiani',

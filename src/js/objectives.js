@@ -241,9 +241,11 @@
     const FINLANDIA = new Set(['Oulu', 'Ostrobothnia', 'Kuopio', 'Uusimaa', 'West_Karelia']);
     const INDIA_KHALJI = new Set(['Gujarat', 'Central_India', 'Sindh', 'Awadh']);
     const GIAPPONE_ISOLE = new Set(['Kyushu', 'Chubu', 'Kanto', 'Tohoku']);
+    const COREA_SUD = new Set(['Busan', 'Yangho', 'Seoul']);
 
     const SETS = {
         STRETTO, STEPPA_NERA, DALMAZIA_HU, ARABIA_INTERA, REGNO_INGLESE, FINLANDIA, INDIA_KHALJI, GIAPPONE_ISOLE,
+        COREA_SUD,
         ITALIA_FED, EGYPT_SINAI, NORVEGIA,
         ANDALUS, IBERIA, BRITISH, MED_FR, ADRIATIC, LEVANT, NORMANDY_FR, GREECE, EGYPT,
         ISLANDS, HOLY_LAND, IRELAND, FRANCIA, AMERICA, INDIE,
@@ -2507,7 +2509,15 @@
                   tmpl: 'mercato', arg: {},
                   n: { avanzare: 1 },
                   testo: () => 'Costruisci un Mercato.',
-                  check: () => 'possiedi un Mercato' }
+                  check: () => 'possiedi un Mercato' },
+                // BONUS (regola dell'utente, 2026-12-04): i regni nati nel 1300
+                // hanno un quarto obiettivo da 5 punti per recuperare il
+                // prestigio dei cicli che non hanno giocato.
+                { id: 'de4-b', tipo: 'espansione', titolo: 'L’impero dei Tughlaq', fisso: true, bonus: true, punti: 5,
+                  tmpl: 'provCount', arg: {},
+                  n: { avanzare: 10 },
+                  testo: n => `Raggiungi ${n} province in tutto.`,
+                  check: n => `province possedute ≥ ${n}` }
             ] }
         ],
 
@@ -2527,7 +2537,39 @@
                   tmpl: 'conquisteNavali', arg: {},
                   n: { avanzare: 1 },
                   testo: () => 'Esegui con successo una conquista navale.',
-                  check: n => `conquiste navali nel ciclo ≥ ${n}` }
+                  check: n => `conquiste navali nel ciclo ≥ ${n}` },
+                { id: 'gi4-b', tipo: 'espansione', titolo: 'Oltre lo stretto di Tsushima', fisso: true, bonus: true, punti: 5,
+                  tmpl: 'regione', arg: { set: 'COREA_SUD' },
+                  n: { avanzare: 3 },
+                  testo: () => 'Sbarca in Corea: conquista Busan, Yangho e Seoul.',
+                  check: n => `province fra Busan, Yangho e Seoul possedute ≥ ${n}` }
+            ] }
+        ],
+
+        // Nato al turno 35 (1350), a metà del ciclo IV: obiettivi semplici, il
+        // primo ciclo è di insediamento. Più il bonus dei regni del 1300.
+        'Regno di Ayutthaya': [
+            { ciclo: 4, epoca: '1300-1399', tema: 'U Thong e la nascita del Siam', voci: [
+                { id: 'ay4-1', tipo: 'espansione', titolo: 'La discesa dagli altipiani', fisso: true,
+                  tmpl: 'province', arg: { ids: ['Pegu', 'Chiang_Mai', 'Laos'] },
+                  n: { avanzare: 3 },
+                  testo: n => `Scendi verso il Siam: conquista Pegu, Chiang Mai e Laos e difendile con almeno ${n} uomini ciascuna.`,
+                  check: n => `Pegu, Chiang_Mai e Laos possedute, ognuna con soldati ≥ ${n}` },
+                { id: 'ay4-2', tipo: 'crescita', titolo: 'La corte di U Thong', fisso: true,
+                  tmpl: 'sicurezza', arg: {},
+                  n: { avanzare: 4 },
+                  testo: n => `Porta la Sicurezza del regno al livello ${n}.`,
+                  check: n => `Sicurezza ≥ ${n}` },
+                { id: 'ay4-3', tipo: 'economia', titolo: 'Il mercato del riso', fisso: true,
+                  tmpl: 'mercato', arg: {},
+                  n: { avanzare: 1 },
+                  testo: () => 'Costruisci un Mercato.',
+                  check: () => 'possiedi un Mercato' },
+                { id: 'ay4-b', tipo: 'espansione', titolo: 'Il regno del Siam', fisso: true, bonus: true, punti: 5,
+                  tmpl: 'provCount', arg: {},
+                  n: { avanzare: 10 },
+                  testo: n => `Raggiungi ${n} province in tutto.`,
+                  check: n => `province possedute ≥ ${n}` }
             ] }
         ]
     };
@@ -2601,7 +2643,7 @@
     // nome; a pari punti stesso posto (1, 1, 3…).
     // Fuori classifica (regola dell'utente, 2026-11-26): i regni d'Asia nati
     // per evento non gareggiano per il prestigio coi regni d'Europa.
-    const TABELLONE_ESCLUSI = new Set(['Mongoli', 'Sultanato di Delhi', 'Impero Giapponese']);
+    const TABELLONE_ESCLUSI = new Set(['Mongoli', 'Sultanato di Delhi', 'Impero Giapponese', 'Regno di Ayutthaya']);
     function leaderboard(players) {
         const rows = (players || []).filter(p => !TABELLONE_ESCLUSI.has(p.name))
             .map(p => ({ player: p, punti: p.puntiPrestigio || 0 }))
@@ -2808,13 +2850,16 @@
         });
         const items = voci.map((v, i) => {
             const t = TEMPLATES[v.tmpl];
+            // Il BONUS (regola dell'utente, 2026-12-04): una quarta voce fuori
+            // dai tre gradini, coi suoi punti, per i regni nati tardi.
+            const tr = v.bonus ? { tier: 'Bonus', punti: v.punti || 5 } : TIERS[i];
             let mis = null;
             if (opts.calibra && t && ctx) {
                 try { mis = (t.misuraCal || t.misura)(ctx, v.arg || {}); } catch (e) { mis = null; }
             }
-            const n = soglia(v, intensita, mis, { tier: TIERS[i].tier, ritmo: opts.ritmo });
+            const n = soglia(v, intensita, mis, { tier: tr.tier, ritmo: opts.ritmo });
             return {
-                id: v.id, tier: TIERS[i].tier, punti: TIERS[i].punti, tipo: v.tipo,
+                id: v.id, tier: tr.tier, punti: tr.punti, tipo: v.tipo,
                 tmpl: v.tmpl, arg: v.arg || {}, soglia: n,
                 titolo: v.titolo, descrizione: v.testo(n), check: v.check(n),
                 base: typeof mis === 'number' && isFinite(mis) ? mis : null

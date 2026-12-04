@@ -363,7 +363,7 @@ const CITY_NAMES = {
     "Himalayas": "Kathmandu",
     "Ngari": "Shigatse",
     "Kachin": "Myitkyina",
-    "Shan States": "Taunggyi",
+    "Shan": "Taunggyi",
 
     // ---------- Cina, Giappone, Corea ----------
     "Beijing": "Pechino",

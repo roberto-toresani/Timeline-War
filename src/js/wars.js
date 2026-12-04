@@ -45,6 +45,7 @@
         'Impero Giapponese':     ['nippo', 'giapponese'],
         'Impero del Mali':       ['maliano', 'maliana'],
         'Mongoli':               ['mongolo', 'mongola'],
+        'Regno di Ayutthaya':    ['siamo', 'siamese'],
         'Regno di Bulgaria':     ['bulgaro', 'bulgara'],
         'Regno di Castiglia':    ['ispano', 'spagnola'],
         'Regno di Danimarca':    ['danese', 'danese'],

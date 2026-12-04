@@ -513,7 +513,7 @@ const ID_MAP = {
     "Guangxi": "Guangxi",
     "Bihar": "Bihar",
     "North_Bengal": "Bengal",
-    "Shan_States": "Shan States",
+    "Shan_States": "Shan",
     "Laos": "Laos",
     "Hyderabad": "Hyderabad",
     "Chiang_Mai": "Chiang Mai",

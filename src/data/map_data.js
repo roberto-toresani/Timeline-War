@@ -515,7 +515,7 @@ const provinces = [
     { "nome": "Guangxi", "settore": "Agricolo", "popolazione": 100, "sviluppo": 1, "ricchezza": 0 },
     { "nome": "Bihar", "settore": "Artigianale", "popolazione": 100, "sviluppo": 1, "ricchezza": 0 },
     { "nome": "Bengal", "settore": "Agricolo", "popolazione": 100, "sviluppo": 1, "ricchezza": 0 },
-    { "nome": "Shan States", "settore": "Agricolo", "popolazione": 100, "sviluppo": 1, "ricchezza": 0 },
+    { "nome": "Shan", "settore": "Agricolo", "popolazione": 100, "sviluppo": 1, "ricchezza": 0 },
     { "nome": "Laos", "settore": "Minerario", "popolazione": 100, "sviluppo": 1, "ricchezza": 0 },
     { "nome": "Hyderabad", "settore": "Minerario", "popolazione": 100, "sviluppo": 1, "ricchezza": 0 },
     { "nome": "Chiang Mai", "settore": "Commerciale", "popolazione": 100, "sviluppo": 1, "ricchezza": 0 },

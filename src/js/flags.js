@@ -258,6 +258,10 @@
         'Impero Giapponese': function () {       // d'argento, sole rosso
             return field(T.argent) + '<circle cx="12" cy="14" r="6" fill="' + T.gules + '"/>';
         },
+        'Regno di Ayutthaya': function () {      // di rosso, disco d'oro (il chakra dei re del Siam)
+            return field(T.gules) + '<circle cx="12" cy="14" r="5.5" fill="none" stroke="' + T.orCh + '" stroke-width="1.6"/>' +
+                '<circle cx="12" cy="14" r="1.8" fill="' + T.orCh + '"/>';
+        },
         'Regno di Danimarca': function () {      // Dannebrog: di rosso, croce scandinava d'argento
             const RED = '#c60c30', WHITE = '#ffffff';
             // croce bianca decentrata verso l'asta (sx), come la bandiera norvegese.

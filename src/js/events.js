@@ -375,6 +375,29 @@
         }
     };
 
+    // 1350 — IL REGNO DI AYUTTHAYA (regola dell'utente, 2026-12-04): nasce a
+    // metà del ciclo IV, al turno 35, con 5 uomini su Kachin, Yunnan e Shan e
+    // 1500 monete come gli altri regni d'Asia. Da lì scende verso il Chao
+    // Phraya, dove U Thong fonda la città nel 1351.
+    const AYUTTHAYA = {
+        name: 'Regno di Ayutthaya',
+        color: '#c2570c',            // arancione scuro, lo zafferano dei monaci
+        bot: 'espansione',
+        soloLibere: true, ripiego: true, minProvince: 1,
+        monete: 1500,
+        province: [
+            { id: 'Kachin', soldati: 5 },
+            { id: 'Yunnan', soldati: 5 },
+            { id: 'Shan_States', soldati: 5 }
+        ],
+        annuncio: {
+            tipo: 'regno',
+            titolo: 'Il Regno di Ayutthaya',
+            testo: 'Fra le alture dello Yunnan e i principati Shan si leva una corona nuova: il Siam guarda a sud, verso il Chao Phraya.',
+            nota: 'Un regno nuovo confina con te.'
+        }
+    };
+
     // Il calendario. Ogni voce è un descrittore come sopra.
     const EVENTS = [
         {
@@ -421,6 +444,16 @@
             testo: 'Fra Kyoto e il mare interno nasce l\'Impero del Sol Levante.',
             nota: '',
             onStart(ctx) { ctx.spawnKingdom(GIAPPONE); }
+        },
+        {
+            // Nato a partita in corso (regola dell'utente, 2026-12-04): con
+            // `recupero` scatta anche al primo turno DOPO il 35 se il giro che
+            // apriva il 35 l'ha chiuso un client col codice vecchio.
+            id: 'regno-ayutthaya', turn: 35, fino: null, tipo: 'regno', recupero: true,
+            titolo: 'Il Regno di Ayutthaya',
+            testo: 'Dalle alture dello Yunnan e dei principati Shan nasce il regno del Siam.',
+            nota: '',
+            onStart(ctx) { ctx.spawnKingdom(AYUTTHAYA); }
         },
         {
             id: 'invasione-mongola', turn: INVASIONE_MONGOLA.turno, fino: INVASIONE_MONGOLA.fino,

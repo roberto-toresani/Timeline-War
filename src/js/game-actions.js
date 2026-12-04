@@ -1917,7 +1917,9 @@
         const store = eventStore();
         const book = eventsBook();
         book.forEach(ev => {
-            if (ev.turn !== turn) return;
+            // `recupero`: un evento aggiunto a partita in corso scatta anche in
+            // ritardo, se il suo turno è passato senza che nessuno lo applicasse.
+            if (ev.turn !== turn && !(ev.recupero && ev.turn < turn)) return;
             if (store.fatti.indexOf(ev.id) !== -1) return;   // già scattato: niente bis
             const oneShot = (ev.fino == null);               // one-shot: niente attivi/onRound/onEnd
             const rec = { id: ev.id, dal: turn, fino: oneShot ? null : ev.fino, stato: {} };

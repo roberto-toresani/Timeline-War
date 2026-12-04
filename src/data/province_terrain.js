@@ -416,7 +416,7 @@ const PROVINCE_TERRAIN = {
     // ================= SUD-EST ASIATICO =================
     'Burma': 'chiuso',
     'Pegu': 'aperto',               // il delta dell'Irrawaddy
-    'Shan States': 'chiuso',
+    'Shan': 'chiuso',
     'Chiang Mai': 'chiuso',
     'Tenasserim': 'chiuso',         // una striscia fra monte e mare
     'Bangkok': 'aperto',            // la piana del Chao Phraya

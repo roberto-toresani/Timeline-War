@@ -7169,6 +7169,7 @@ document.addEventListener('DOMContentLoaded', () => {
         'Regno di Svezia': ['svedes', 'svezia'],
         'Sultanato di Delhi': ['delhi', 'india', 'indian'],
         'Impero Giapponese': ['giappon', 'nippon'],
+        'Regno di Ayutthaya': ['ayutthaya', 'siam'],
         'Mongoli': ['mongol', 'orda', 'tartar']
     };
     const NAME_STOPWORDS = new Set(['regno', 'ducato', 'impero', 'califfato', 'sultanato', 'di', 'del', 'della', 'the', 'of']);
