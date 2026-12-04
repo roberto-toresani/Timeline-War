@@ -791,6 +791,7 @@
         R().players().forEach(p => {
             p.politica = 0;
             p.cavalieriDaSchierare = 0;
+            p.cavGratisPulito = true;
             p.decretiCiclo = { ciclo: 0, sedute: {} };
             p.decretiAttivi = [];
             p.politicaTimbro = 0;
@@ -942,8 +943,18 @@
         // quello delle reclute. È un CREDITO: in fase Costruisci la tessera
         // Cavaliere costa zero finché ce n'è uno (vedi `recruit`). Prima del ciclo II
         // i cavalieri non esistono ancora, quindi non ne arriva nessuno.
+        // Quelli non presi SI ACCUMULANO (regola dell'utente, 2026-12-03).
+        // Una volta sola si butta il credito vecchio: è quello maturato quando
+        // il cavaliere non si poteva ancora prendere da nessuna parte (fino al
+        // commit 1f8d624), e gonfiava il serbatoio con cavalieri di cicli prima
+        // (l'Inghilterra se ne trovava 5 al primo turno di Nobiltà forte).
+        if (!player.cavGratisPulito) {
+            player.cavalieriDaSchierare = 0;
+            player.cavGratisPulito = true;
+        }
+        let cavDono = 0;
         if (prod.cavalieri && GR().isUnlocked('cavaliere', turnoGlobale)) {
-            player.cavalieriDaSchierare = (player.cavalieriDaSchierare || 0) + prod.cavalieri;
+            cavDono += prod.cavalieri;
         }
         // I DONI DIFFERITI dei decreti (oggi: il cavaliere del Torneo, regola
         // dell'utente — arriva il turno dopo l'emanazione). Ognuno porta `dal`,
@@ -957,11 +968,12 @@
                 if (!g || (g.dal != null && turnoGlobale < g.dal)) { restano.push(g); return; }
                 if (g.cavaliere) {
                     if (!GR().isUnlocked('cavaliere', turnoGlobale)) { restano.push(g); return; }
-                    player.cavalieriDaSchierare = (player.cavalieriDaSchierare || 0) + g.cavaliere;
+                    cavDono += g.cavaliere;
                 }
             });
             player.decretiPendenti = restano;
         }
+        player.cavalieriDaSchierare = (player.cavalieriDaSchierare || 0) + cavDono;
         const bound = boundPool(player);
         Object.keys(prod.vincolate || {}).forEach(id => {
             bound[id] = (bound[id] || 0) + prod.vincolate[id];
