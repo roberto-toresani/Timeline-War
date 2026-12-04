@@ -164,6 +164,9 @@
     // giocatore ha per alleggerirlo è costruire ospedali — prima che bussi, o
     // mentre imperversa (dura abbastanza per poterci ancora rimediare).
     const PESTE = { turno: 35, fino: 40 };   // 35-40 inclusi (regola dell'utente)
+    // Regni che la Peste Nera NON tocca (regola dell'utente 2026-12-04): l'Asia
+    // orientale e meridionale fuori dalla rotta del contagio verso l'Europa.
+    const PESTE_ESENTI = new Set(['Mongoli', 'Sultanato di Delhi', 'Impero Giapponese', 'Regno di Ayutthaya']);
 
     // LA PESTE — un giro: per ogni regno ANCORA IN GIOCO (ha province) legge le
     // migliorie di Sanità sulla sua Capitale e applica il piano che ne esce
@@ -176,6 +179,7 @@
         const GR = root.GameRules;
         if (!GR) return;
         (ctx.R.players() || []).forEach(regno => {
+            if (PESTE_ESENTI.has(regno.name)) return;
             if (!ctx.map.ownedPaths(regno.name).length) return;
             const cap = ctx.R.getCapitalPathFor(regno);
             const attive = cap ? ctx.map.welfare(cap).filter(e => !e.dormant).map(e => e.key) : [];
