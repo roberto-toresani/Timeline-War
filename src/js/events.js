@@ -167,6 +167,12 @@
     // Regni che la Peste Nera NON tocca (regola dell'utente 2026-12-04): l'Asia
     // orientale e meridionale fuori dalla rotta del contagio verso l'Europa.
     const PESTE_ESENTI = new Set(['Mongoli', 'Sultanato di Delhi', 'Impero Giapponese', 'Regno di Ayutthaya']);
+    const PESTE_RISPARMIATI = {
+        tipo: 'peste',
+        titolo: 'La Morte Nera',
+        testo: 'Dalle vie dei mercanti la peste nera dilaga verso occidente e falcidia le corone d\'Europa. Le tue terre restano fuori dalla sua strada: nel regno non cade nessuno.',
+        nota: 'Gli altri regni perderanno uomini fino al 1399: più migliorie di Sanità sulla Capitale, meno vittime.'
+    };
 
     // LA PESTE — un giro: per ogni regno ANCORA IN GIOCO (ha province) legge le
     // migliorie di Sanità sulla sua Capitale e applica il piano che ne esce
@@ -179,8 +185,13 @@
         const GR = root.GameRules;
         if (!GR) return;
         (ctx.R.players() || []).forEach(regno => {
-            if (PESTE_ESENTI.has(regno.name)) return;
             if (!ctx.map.ownedPaths(regno.name).length) return;
+            // Gli esenti non perdono nessuno, ma la notizia arriva anche a loro
+            // (regola dell'utente: la pergamena della peste la ricevono tutti).
+            if (PESTE_ESENTI.has(regno.name)) {
+                if (esordio) ctx.notify(regno.name, PESTE_RISPARMIATI);
+                return;
+            }
             const cap = ctx.R.getCapitalPathFor(regno);
             const attive = cap ? ctx.map.welfare(cap).filter(e => !e.dormant).map(e => e.key) : [];
             const sanita = GR.welfareCount(attive, 'sanita');

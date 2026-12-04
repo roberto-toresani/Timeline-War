@@ -6351,7 +6351,20 @@ document.addEventListener('DOMContentLoaded', () => {
         wrap.querySelector('.uf-text').textContent = info.testo || '';
         wrap.querySelector('.uf-note').textContent = info.nota || '';
 
-        const close = () => { document.removeEventListener('keydown', onKey); wrap.remove(); };
+        // `classe` marca la pergamena (chi l'ha aperta la riconosce in pagina);
+        // `onClose` gira UNA volta quando il giocatore la chiude davvero
+        // (✕, "Così sia", Invio/Esc o clic fuori) — non quando appare.
+        if (info.classe) scroll.classList.add(info.classe);
+        let chiusa = false;
+        const close = () => {
+            if (chiusa) return;
+            chiusa = true;
+            document.removeEventListener('keydown', onKey);
+            wrap.remove();
+            if (typeof info.onClose === 'function') {
+                try { info.onClose(); } catch (e) { console.error('showFoundation onClose:', e); }
+            }
+        };
         function onKey(e) {
             if (e.key === 'Escape' || e.key === 'Enter') { e.preventDefault(); close(); }
         }

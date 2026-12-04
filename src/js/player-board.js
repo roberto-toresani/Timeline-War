@@ -6066,14 +6066,32 @@ document.addEventListener('DOMContentLoaded', () => {
     // precedenza: un evento storico è il titolo del decennio. Il `tipo` (crociata/
     // mongoli/peste/guerra) colora la pergamena — la sua veste CSS arriva quando si
     // specifica l'evento; per ora ricade sullo stile neutro.
+    //
+    // LETTO SOLO ALLA CHIUSURA (regola dell'utente 2026-12-04, la Peste): la
+    // pergamena di un evento storico il giocatore DEVE chiuderla. Finché non la
+    // chiude resta in coda (`letto: false`): ricaricando la pagina riappare, e
+    // le altre pergamene aspettano dietro di lei (ritorna true = "c'è un evento
+    // aperto o in attesa", e render non srotola le altre). L'admin che sbircia
+    // non la consuma (ownsBoard).
     function showPendingEventi(player) {
         const attesa = (player.eventiAvvisi || []).filter(a => !a.letto);
-        if (!attesa.length || !R.showFoundation) return;
-        if (!isPlaying(player)) return;
-        if (!ownsBoard(player)) return;
+        if (!attesa.length || !R.showFoundation) return false;
+        if (!isPlaying(player)) return false;
+        if (!ownsBoard(player)) return false;
+        // Già aperta (render gira a ogni snapshot): non la si ridisegna.
+        if (document.querySelector('#ui-foundation .uf-evento-attesa')) return true;
 
-        attesa.forEach(a => { a.letto = true; });
-        R.save();
+        // Alla chiusura si segnano letti sul record VIVO del regno (uno snapshot
+        // arrivato nel frattempo può aver sostituito l'oggetto `player`), solo
+        // gli avvisi mostrati in questa pergamena.
+        const chiave = a => (a.turno || '') + '|' + (a.titolo || '') + '|' + (a.testo || '');
+        const mostrati = new Set(attesa.map(chiave));
+        const onClose = () => {
+            const vivo = (R.players() || []).find(p => p.id === player.id) || player;
+            (vivo.eventiAvvisi || []).forEach(a => { if (!a.letto && mostrati.has(chiave(a))) a.letto = true; });
+            R.save();
+            render();
+        };
 
         const primo = attesa[0];
         const anno = (typeof Chronicle !== 'undefined' && Chronicle.yearOfTurn)
@@ -6087,8 +6105,11 @@ document.addEventListener('DOMContentLoaded', () => {
             titolo: primo.titolo || 'Cronaca del decennio',
             testo: attesa.map(a => a.testo).filter(Boolean).join('\n\n'),
             nota: (attesa.length > 1 ? attesa.length + ' notizie ti attendevano. ' : '') +
-                (primo.nota || '')
+                (primo.nota || ''),
+            classe: 'uf-evento-attesa',
+            onClose
         });
+        return true;
     }
 
     // ---------- naufragi e morìa in mare (GameActions.advanceExpeditions) ----------
@@ -8815,8 +8836,8 @@ document.addEventListener('DOMContentLoaded', () => {
         // mentre la plancia si sta ancora ridisegnando (stessa ragione per cui
         // le fondazioni si srotolano dopo render() in run()).
         // Una conquista subita ha la precedenza su tutto e non va coperta.
-        if (!showPendingConquisteSubite(player)) {
-            showPendingEventi(player);
+        // Un evento storico aperto (o in attesa) va chiuso prima delle altre.
+        if (!showPendingConquisteSubite(player) && !showPendingEventi(player)) {
             showPendingEditti(player);
             showPendingPapaMessages(player);
             showPendingWrecks(player);
