@@ -165,8 +165,10 @@
     // mentre imperversa (dura abbastanza per poterci ancora rimediare).
     const PESTE = { turno: 35, fino: 40 };   // 35-40 inclusi (regola dell'utente)
     // Regni che la Peste Nera NON tocca (regola dell'utente 2026-12-04): l'Asia
-    // orientale e meridionale fuori dalla rotta del contagio verso l'Europa.
-    const PESTE_ESENTI = new Set(['Mongoli', 'Sultanato di Delhi', 'Impero Giapponese', 'Regno di Ayutthaya']);
+    // orientale e meridionale fuori dalla rotta del contagio verso l'Europa, e
+    // i regni scandinavi.
+    const PESTE_ESENTI = new Set(['Mongoli', 'Sultanato di Delhi', 'Impero Giapponese', 'Regno di Ayutthaya',
+        'Regno di Danimarca', 'Regno di Svezia']);
     const PESTE_RISPARMIATI = {
         tipo: 'peste',
         titolo: 'La Morte Nera',
