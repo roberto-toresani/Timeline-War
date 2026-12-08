@@ -1848,9 +1848,13 @@ document.addEventListener('DOMContentLoaded', () => {
         return pObj ? pObj.color : null;
     }
 
-    // Colore delle figure: colore memorizzato > colore proprietario > neutro.
+    // Colore delle figure: colore proprietario > colore memorizzato > neutro.
+    // Le truppe appartengono a chi possiede la PROVINCIA (vedi game-actions,
+    // decree): su una provincia con padrone la bandiera è sempre la sua. Prima
+    // vinceva il colore memorizzato, e un `data-pc-color` rimasto indietro
+    // mostrava uomini svedesi su una provincia polacca (Oulu, turno 35).
     function pieceColorOf(path) {
-        return path.getAttribute('data-pc-color') || ownerColorHex(path) || PIECE_NEUTRAL;
+        return ownerColorHex(path) || path.getAttribute('data-pc-color') || PIECE_NEUTRAL;
     }
 
     // Disegna (o ridisegna) le figure di UNA provincia: una fila compatta, piccola,
@@ -2193,11 +2197,27 @@ document.addEventListener('DOMContentLoaded', () => {
         const a = MapAnchors.landAnchor(path) || { x: bb.x + bb.w / 2, y: bb.y + bb.h / 2, r: bb.w / 2 };
         const size = Math.max(PIECE_SIZE_MIN, Math.min(Math.min(bb.w, bb.h) * PIECE_FIT, PIECE_SIZE));
         const colorOf = new Map(PLAYERS.map(p => [p.name, p.color]));
-        const cy = a.y + size * 1.35;     // sotto la fila della guarnigione
         const gapR = 0.25, n = corpi.length;
         const totalW = n * size + (n - 1) * size * gapR;
         const step = size * (1 + gapR);
-        const startX = a.x - totalW / 2;
+        // Di norma sotto la fila della guarnigione. In una provincia sottile
+        // (es. Kastamonu) quella fila uscirebbe e cadrebbe nella vicina, e il
+        // corpo sembrerebbe stare lì: si prova sopra, poi di fianco, e in
+        // ultima istanza sull'ancora stessa — purché la fila resti dentro.
+        const rowInside = (cx, cy) => {
+            const x0 = cx - totalW / 2 + size / 2;
+            for (let i = 0; i < n; i++) {
+                if (!pointInPath(path, x0 + i * step, cy)) return false;
+            }
+            return true;
+        };
+        const off = size * 1.35, side = totalW / 2 + size;
+        const spot = [
+            [a.x, a.y + off], [a.x, a.y - off],
+            [a.x + side, a.y], [a.x - side, a.y]
+        ].find(([cx, cy]) => rowInside(cx, cy)) || [a.x, a.y];
+        const cy = spot[1];
+        const startX = spot[0] - totalW / 2;
         corpi.forEach((entry, i) => {
             const color = colorOf.get(entry.owner.name) || PIECE_INK;
             const x = startX + i * step, y = cy - size / 2;
@@ -2512,6 +2532,9 @@ document.addEventListener('DOMContentLoaded', () => {
         setWelfare(p, welfare ? welfare.split(',') : []);   // migliorie civiche, §6.1
         setMerc(p, merc);   // si clampa da sé sui soldati appena applicati (§5.3)
         setCav(p, cav);     // ...e i cavalieri su quel che avanza dopo la ventura
+        // Con un proprietario la bandiera è la sua (pieceColorOf): si riallinea
+        // anche il dato, così il prossimo salvataggio ripulisce lo stato.
+        if (land || hulls.length) color = ownerColorHex(p) || color;
         if ((land || hulls.length) && color) p.setAttribute('data-pc-color', color);
         else p.removeAttribute('data-pc-color');
     }
