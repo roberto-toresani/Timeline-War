@@ -920,7 +920,7 @@ d'Oro" è stato tolto: il contatore è unico e permanente.
 
 - **Perdere la propria Capitale: −1 Prestigio** **[REGOLA, utente 2026-12-02]** (conquista o razzia,
   `PRESTIGE_CAPITAL_LOST`). Il seggio passa **subito e gratis** alla propria **Città con più uomini**
-  (`succeedCapital` in `game-actions.js`; migliorie civiche perse); senza Città si resta senza Capitale. *(Le Città non danno prestigio di conquista, salvo decisione futura.)*
+  (`succeedCapital` in `game-actions.js`; migliorie civiche perse, anche quelle della Città erede); senza Città si resta senza Capitale. *(Le Città non danno prestigio di conquista, salvo decisione futura.)*
 
 ### Cicli di 10 turni
 Gli **obiettivi** si assegnano a cicli di 10 turni. All'inizio di ogni ciclo, ogni regno riceve

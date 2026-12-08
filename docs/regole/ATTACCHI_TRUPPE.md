@@ -25,8 +25,8 @@
 - Conquista Capitale nemica: +2 prestigio e **tutto il tesoro** del vinto (monete + scorte) al
   conquistatore (`seizeTreasury` in `applyBattleOutcome`). Il tetto del magazzino scatta a fine turno.
 - **Successione** (regola dell'utente 2026-12-02): chi perde la Capitale (conquista, razzia, liberazione d'evento)
-  ne ha subito una nuova nella sua **Città con più uomini** (`succeedCapital`), gratis; le migliorie civiche
-  non passano. Perderla costa **−1 prestigio** (`PRESTIGE_CAPITAL_LOST`, non per gli eventi).
+  ne ha subito una nuova nella sua **Città con più uomini** (`succeedCapital`), gratis; senza Città resta senza Capitale. La nuova sede parte **senza edifici del benessere**
+  (azzerati anche se la Città li aveva, es. Capitale nemica declassata; regola dell'utente 2026-12-08). Perderla costa **−1 prestigio** (`PRESTIGE_CAPITAL_LOST`, non per gli eventi).
 - Senza più province il regno è **eliminato**: esce dal giro dei turni (`eliminateKingdom`,
   campo `player.eliminato`). Perdere la Capitale da sola non elimina.
 - Senza Capitale: `province÷3` reclute libere (non il normale calcolo).

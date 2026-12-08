@@ -32,7 +32,7 @@ Isole: solo via nave (`seaLinksOf`). `pesteBlocco` blocca raccolta per 1 turno.
 | `SeaRoutes.RANGE` Nave / Veliero | 12 (18 nei mari) / 170 (120 nei mari) |
 | Bonus mura Città / Fortezza | +1 / +2 (`FORT_BONUS`) |
 | Generale | +2 uomini in difesa e in attacco (`GENERAL_VALUE`, `genD`/`genA` in `battle.js`); cade per ultimo: muore solo se non resta nessun superstite (o con la provincia) |
-| Prestigio di conquista | Capitale nemica +2, Città nemica +1 (`PRESTIGE_CAPITAL`/`PRESTIGE_CITY`); chi perde la Capitale −1 e la sposta nella sua Città con più uomini (`succeedCapital`) |
+| Prestigio di conquista | Capitale nemica +2, Città nemica +1 (`PRESTIGE_CAPITAL`/`PRESTIGE_CITY`); chi perde la Capitale −1 e la sposta nella sua Città con più uomini, senza benessere (`succeedCapital`) |
 | Penale resa | −2 prestigio attaccando lo sconfitto entro 2 turni dalla resa (`Wars.RESA_TURNS`) |
 | Reclute Fortezza | +1 lì, +1 per ogni tua confinante |
 | Cavaliere (attacco aperto / chiuso / vs Città / vs Fortezza / difesa) | 1,4 / 0,8 / 0,75 / 0,65 / 1 |

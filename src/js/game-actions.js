@@ -1265,6 +1265,8 @@
         // MAGAZZINO (§Magazzino): l'eccedenza oltre il tetto si vende ora, a
         // fine turno di chi ha giocato.
         if (player) applyWarehouseCap(player);
+        // ULTIMATUM DI GUERRA: un turno d'attesa in più per chi deve rispondere.
+        if (player) warUltimatumTick(player);
 
         let idx = ordine.indexOf(R().turnoDi());
         // Chi chiude il turno è stato appena eliminato (e tolto dal giro): si
@@ -2880,15 +2882,23 @@
         return prima - player.puntiPrestigio;
     }
 
+    // Regola dell'utente 2026-12-08: la nuova sede parte SENZA edifici del
+    // benessere — anche una Capitale nemica presa e declassata a Città li
+    // avrebbe tenuti.
     function succeedCapital(player) {
         if (!player || R().getCapitalPathFor(player)) return null;
-        let best = null, bestN = -1;
-        E().ownedPaths(player.name).forEach(p => {
-            if (!(E().countPiece(p, 'citta') > 0)) return;
-            const n = E().countPiece(p, 'soldato');
-            if (n > bestN) { best = p; bestN = n; }
-        });
+        const owned = E().ownedPaths(player.name);
+        const piuPopolosa = list => {
+            let best = null, bestN = -1;
+            list.forEach(p => {
+                const n = E().countPiece(p, 'soldato');
+                if (n > bestN) { best = p; bestN = n; }
+            });
+            return best;
+        };
+        const best = piuPopolosa(owned.filter(p => E().countPiece(p, 'citta') > 0));
         if (!best) return null;
+        if (E().welfare(best).length) E().setWelfare(best, []);
         seatCapital(player, null, best);
         return best;
     }
@@ -4573,7 +4583,8 @@
                 { id: player.id, lato: 'A', capo: true, dal: turno, ritiro: null },
                 { id: altro.id, lato: 'B', capo: true, dal: turno, ritiro: null }
             ],
-            paceDa: null, fine: null
+            paceDa: null, fine: null,
+            risposta: null, attese: 0     // ultimatum: il difensore deve rispondere
         };
         if (!Array.isArray(player.guerre)) player.guerre = [];
         player.guerre.push(w);
@@ -4584,7 +4595,8 @@
         turnLog(player, { az: 'guerra', contro: altro.name });
         E().refresh(); E().save();
         return done('Hai dichiarato guerra a ' + altro.name + '. I regni vicini sono stati avvisati: ' +
-            'ogni turno di guerra vale ' + W().LEADER_QUOTA + ' monete di bottino.' + rotti, { prov: homeId(player) });
+            'ogni turno di guerra vale ' + W().LEADER_QUOTA + ' monete di bottino. ' + altro.name +
+            ' ha ' + W().REPLY_TURNS + ' turni per rispondere, o ti paga ' + W().RANSOM + ' monete.' + rotti, { prov: homeId(player) });
     }
 
     function joinWar(player, warId, lato) {
@@ -4624,15 +4636,22 @@
     // Chiude la guerra. `vince` null = pace bianca. Con un vincitore, ogni
     // perdente paga subito quel che ha; il resto diventa debito, spartito fra i
     // vincitori con la stessa proporzione.
-    function finishWar(w, vince) {
+    // `riscatto` (ultimatum): paga solo il capo aggredito, quella cifra fissa.
+    function finishWar(w, vince, riscatto) {
         const turno = R().turn();
-        w.fine = { turno, vince: vince || null, bianca: !vince, penalizzati: [] };
+        w.fine = { turno, vince: vince || null, bianca: !vince, penalizzati: [],
+            riscatto: riscatto ? riscatto.importo : 0, silenzio: !!(riscatto && riscatto.auto) };
         w.paceDa = null;
+        if (w.risposta === null) w.risposta = turno;
         if (!vince) {
             warNotifyMembers(w, { tipo: 'guerraPace' });
             return { bottino: 0 };
         }
         const s = W().settlement(w, vince, turno);
+        if (riscatto) {
+            s.payers = [{ id: riscatto.da, dovuto: riscatto.importo }];
+            s.bottino = riscatto.importo;
+        }
         s.payers.forEach(pay => {
             const p = playerOf(pay.id);
             if (!p) return;
@@ -4662,7 +4681,8 @@
             }
             pushPactNotice(p, {
                 tipo: vinto ? 'guerraVinta' : 'guerraPersa', guerra: w.id, guerraNome: warName(w),
-                conNome: nameOf(W().leaderOf(w, W().other(vince))), importo
+                conNome: nameOf(W().leaderOf(w, W().other(vince))), importo,
+                riscatto: riscatto ? (riscatto.auto ? 'auto' : 'pagato') : undefined
             });
         });
         return { bottino: s.bottino };
@@ -4674,10 +4694,73 @@
         if (!w || w.fine) return fail('Questa guerra è finita.');
         const m = W().memberOf(w, player.id);
         if (!m || !m.capo) return fail('Solo chi guida lo schieramento può chiedere la resa.');
+        if (sameId(w.dif, player.id) && W().awaitingReply(w)) acceptWar(w, player);   // la resa non costa meno del riscatto
         const r = finishWar(w, W().other(m.lato));
         E().refresh(); E().save();
         return done('Ti sei arreso. Il bottino di ' + r.bottino + ' monete va ai vincitori; ' +
             'quel che non puoi pagare ora diventa debito (al massimo ' + W().DEBT_MAX + ' a turno).', { prov: homeId(player) });
+    }
+
+    // ULTIMATUM (regola dell'utente 2026-12-08): il capo aggredito ACCETTA la
+    // guerra — da qui vale tutto come prima (quote, resa, pace bianca).
+    function answerWar(player, warId) {
+        const turnErr = requireTurn(player); if (turnErr) return turnErr;
+        const w = warById(warId);
+        if (!w || w.fine) return fail('Questa guerra è finita.');
+        if (!sameId(w.dif, player.id)) return fail('Solo chi ha subito la dichiarazione deve rispondere.');
+        if (!W().awaitingReply(w)) return fail('Hai già risposto a questa guerra.');
+        acceptWar(w, player);
+        const aggr = playerOf(w.aggr);
+        turnLog(player, { az: 'guerra-accettata', contro: aggr ? aggr.name : '?' });
+        E().refresh(); E().save();
+        return done('Hai accettato la guerra di ' + (aggr ? aggr.name : '?') + ': in palio ci sono già ' +
+            W().RANSOM + ' monete a testa, e il bottino cresce a ogni turno.', { prov: homeId(player) });
+    }
+    // Accettare: i RANSOM diventano il bottino di partenza della guerra.
+    function acceptWar(w, player) {
+        if (!W().awaitingReply(w)) return;
+        w.risposta = R().turn();
+        w.base = W().RANSOM;
+        warNotifyMembers(w, { tipo: 'guerraAccettata', conNome: player.name }, player.id);
+    }
+    // ...oppure paga il RISCATTO e la chiude subito: vince l'aggressore, che
+    // incassa la cifra (spartita col suo schieramento come un bottino). Quel che
+    // manca diventa debito. `auto` = scaduto l'ultimatum, d'ufficio.
+    function payWarRansom(w, auto) {
+        const r = finishWar(w, 'A', { da: w.dif, importo: W().RANSOM, auto: !!auto });
+        return r;
+    }
+    function ransomWar(player, warId) {
+        const turnErr = requireTurn(player); if (turnErr) return turnErr;
+        const w = warById(warId);
+        if (!w || w.fine) return fail('Questa guerra è finita.');
+        if (!sameId(w.dif, player.id)) return fail('Solo chi ha subito la dichiarazione può pagare il riscatto.');
+        if (!W().awaitingReply(w)) return fail('Hai già accettato la guerra: ora puoi solo arrenderti o trattare la pace.');
+        const aggr = playerOf(w.aggr);
+        payWarRansom(w, false);
+        turnLog(player, { az: 'guerra-riscatto', a: aggr ? aggr.name : '?', n: W().RANSOM });
+        E().refresh(); E().save();
+        return done('Hai pagato ' + W().RANSOM + ' monete a ' + (aggr ? aggr.name : '?') + ': la guerra finisce qui. ' +
+            'Quel che non avevi diventa debito (al massimo ' + W().DEBT_MAX + ' a turno).', { prov: homeId(player) });
+    }
+    // Attaccare l'aggressore (o un suo alleato) vale come risposta.
+    function warReplyByAttack(player, difRegno) {
+        openWars().forEach(w => {
+            if (!W().awaitingReply(w) || !sameId(w.dif, player.id)) return;
+            if (W().sideOf(w, difRegno.id) !== 'A') return;
+            acceptWar(w, player);
+        });
+    }
+    // A fine turno del difensore: un turno d'attesa in più. Finiti i
+    // REPLY_TURNS senza risposta, il riscatto si paga d'ufficio.
+    function warUltimatumTick(player) {
+        let pagate = 0;
+        openWars().forEach(w => {
+            if (!W().awaitingReply(w) || !sameId(w.dif, player.id)) return;
+            w.attese = (w.attese || 0) + 1;
+            if (w.attese >= W().REPLY_TURNS) { payWarRansom(w, true); pagate++; }
+        });
+        return pagate;
     }
 
     function whitePeace(player, warId) {
@@ -4686,6 +4769,7 @@
         if (!w || w.fine) return fail('Questa guerra è finita.');
         const m = W().memberOf(w, player.id);
         if (!m || !m.capo) return fail('Solo chi guida lo schieramento può trattare la pace.');
+        if (sameId(w.dif, player.id) && W().awaitingReply(w)) acceptWar(w, player);   // trattare è rispondere
         if (!W().whitePeaceOpen(w, R().turn())) {
             return fail('La pace bianca si fa solo nei primi ' + W().WHITE_PEACE_TURNS + ' turni di guerra.');
         }
@@ -4735,6 +4819,7 @@
         let testo = '';
         allWars().forEach(w => {
             if (!w.fine || w.fine.bianca || !w.fine.vince) return;
+            if (w.fine.silenzio) return;   // riscatto d'ufficio: attaccarlo dopo è gratis
             if (turno > w.fine.turno + W().RESA_TURNS) return;
             const mio = W().sideOf(w, player.id), suo = W().sideOf(w, difRegno.id);
             if (mio !== w.fine.vince || suo !== W().other(w.fine.vince)) return;
@@ -5697,7 +5782,7 @@
         noticeCorpsReturn(rientri, null, player);
         msg += corpsReturnText(rientri, player);
         // GUERRA DICHIARATA: colpire chi si è appena arreso costa prestigio.
-        if (difRegno) msg += warResaPenalty(player, difRegno);
+        if (difRegno) { msg += warResaPenalty(player, difRegno); warReplyByAttack(player, difRegno); }
 
         E().redrawProvince(from);
         E().redrawProvince(to);
@@ -7375,7 +7460,7 @@
         // Contatto via mare: una nave porta l'ambasciatore a chi non confina.
         seaContact, seaContactTargets, seaContactUsed,
         // GUERRA DICHIARATA (§Guerra): conti puri in js/wars.js.
-        declareWar, joinWar, leaveWar, surrenderWar, whitePeace, warSubsidy, tickWars,
+        declareWar, joinWar, leaveWar, surrenderWar, whitePeace, warSubsidy, tickWars, answerWar, ransomWar,
         allWars, openWars, warsOf, warTargets, warJoinable, warAudience,
         // A cosa serve l'alleanza: chiedere rinforzi (indicando DOVE servono) e
         // marciare in aiuto in fase d'attacco invece di colpire.

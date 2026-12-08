@@ -8,7 +8,7 @@
 // totale (il BOTTINO) si spartisce fra i vincitori in proporzione alle loro.
 //
 // Fine: RESA di un capo (è l'unico modo di perdere), oppure PACE BIANCA nei
-// primi 3 turni, se tutti e due i capi la vogliono. L'alleato può RITIRARSI
+// primi 2 turni, se tutti e due i capi la vogliono. L'alleato può RITIRARSI
 // gratis quando vuole: la sua quota si congela; se il suo lato perde la paga,
 // se vince non incassa. Chi non può pagare subito va a DEBITO: si preleva
 // d'obbligo, al massimo 200 monete a turno.
@@ -20,6 +20,7 @@
 //   { id, nome, dal, aggr, dif,
 //     membri: [{ id, lato: 'A'|'B', capo, dal, ritiro }],   // ritiro = turno o null
 //     paceDa: idCapo | null,                                 // pace bianca proposta
+//     risposta: null | turno, attese: n,                     // ultimatum al difensore
 //     fine: null | { turno, vince: 'A'|'B'|null, bianca, penalizzati: [] } }
 // Lato A = aggressore, lato B = aggredito.
 // ============================================================
@@ -29,10 +30,19 @@
 
     const LEADER_QUOTA = 100;     // monete / turno, capo di schieramento
     const ALLY_QUOTA = 50;        // monete / turno, alleato
-    const WHITE_PEACE_TURNS = 3;  // pace bianca solo nei primi N turni di guerra
+    const WHITE_PEACE_TURNS = 2;  // pace bianca solo nei primi N turni di guerra (utente 2026-12-08)
     const RESA_PRESTIGE = 2;      // attaccare lo sconfitto subito dopo la resa
     const RESA_TURNS = 2;         // ...entro questi turni dopo la resa (regola dell'utente 2026-12-02)
     const DEBT_MAX = 200;         // prelievo massimo di debito per turno
+    // ULTIMATUM (regola dell'utente 2026-12-08): chi subisce la dichiarazione
+    // deve RISPONDERE entro i suoi prossimi REPLY_TURNS turni:
+    //  - PAGA RANSOM: è una resa — l'aggressore incassa e, se poi lo attacca
+    //    entro RESA_TURNS, perde RESA_PRESTIGE come dopo ogni resa;
+    //  - ACCETTA (o attacca l'aggressore): i RANSOM diventano il bottino di
+    //    partenza (`war.base`, sulla quota di ciascun capo) che poi cresce;
+    //  - SILENZIO: allo scadere paga RANSOM d'ufficio, e attaccarlo dopo è gratis.
+    const REPLY_TURNS = 2;
+    const RANSOM = 300;
     // NOME DELLO SCHIERAMENTO (regola dell'utente): "Alleanza polacco-svedese",
     // "franco-spagnola", "unghero-germanica". Per ogni regno: la forma che fa
     // da PRIMO pezzo del composto e l'aggettivo femminile che lo CHIUDE.
@@ -89,7 +99,9 @@
         return Math.max(0, fino - m.dal + 1);
     }
     function rateOf(m) { return m.capo ? LEADER_QUOTA : ALLY_QUOTA; }
-    function quotaOf(war, m, turn) { return turnsOf(war, m, turn) * rateOf(m); }
+    function quotaOf(war, m, turn) {
+        return turnsOf(war, m, turn) * rateOf(m) + (m.capo ? (war.base || 0) : 0);
+    }
 
     // Turni di guerra trascorsi (il turno della dichiarazione è il primo).
     function warTurns(war, turn) {
@@ -111,6 +123,12 @@
     function sideTotal(war, lato, turn) {
         return members(war, lato).reduce((s, m) => s + quotaOf(war, m, turn), 0);
     }
+
+    // Aspetta ancora la risposta del difensore? `risposta` manca sulle guerre
+    // nate prima della regola: valgono come già accettate.
+    function awaitingReply(war) { return !!war && !war.fine && war.risposta === null; }
+    // Turni del difensore ancora a disposizione per rispondere (lui compreso il corrente).
+    function replyTurnsLeft(war) { return Math.max(0, REPLY_TURNS - (war.attese || 0)); }
 
     // Pace bianca ancora possibile?
     function whitePeaceOpen(war, turn) {
@@ -162,7 +180,8 @@
     }
 
     root.Wars = {
-        LEADER_QUOTA, ALLY_QUOTA, WHITE_PEACE_TURNS, RESA_PRESTIGE, RESA_TURNS, DEBT_MAX, allianceName,
+        LEADER_QUOTA, ALLY_QUOTA, WHITE_PEACE_TURNS, RESA_PRESTIGE, RESA_TURNS, DEBT_MAX, REPLY_TURNS, RANSOM,
+        allianceName, awaitingReply, replyTurnsLeft,
         other, turnsOf, rateOf, quotaOf, warTurns, sideOf, memberOf, leaderOf, members, active,
         sideTotal, whitePeaceOpen, settlement, split, stakeOf
     };

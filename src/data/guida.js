@@ -27,7 +27,7 @@ const GUIDA = [
   tag: 'vittoria vincere fine partita obiettivo',
   testo: `<p>Guidi un regno medievale a partire dall'anno 1000. Ogni turno vale <b>10 anni</b>.</p>
 <p>Vince chi ha <b>più Punti Prestigio</b> quando si decide di chiudere la partita. Restare l'unico regno in gioco è vittoria immediata.</p>
-<p>Si viene <b>eliminati</b> solo perdendo <b>tutte</b> le province. Perdere la Capitale costa 1 Prestigio ma non elimina: la tua Città con più uomini diventa la nuova Capitale.</p>`,
+<p>Si viene <b>eliminati</b> solo perdendo <b>tutte</b> le province. Perdere la Capitale costa 1 Prestigio ma non elimina: la tua Città con più uomini diventa la nuova Capitale (senza edifici del benessere).</p>`,
   vedi: ['prestigio', 'obiettivi', 'inizio'] },
 
 { id: 'inizio', cat: 'Primi passi', titolo: 'Come si parte',
@@ -215,7 +215,7 @@ const GUIDA = [
 <li><b>+2 Prestigio</b>.</li>
 <li>Prendi <b>tutto il tesoro</b> del vinto: monete e scorte.</li>
 <li>Se non hai una Capitale diventa la tua; se ce l'hai, scegli se tenerla come Città o promuoverla.</li>
-<li>Il vinto perde 1 Prestigio e sposta la Capitale nella sua Città con più uomini.</li>
+<li>Il vinto perde 1 Prestigio e sposta la Capitale nella sua Città con più uomini, senza edifici del benessere (senza Città resta senza Capitale).</li>
 <li>Le migliorie civiche su quella Capitale passano a te.</li>
 </ul>`,
   vedi: ['capitale', 'prestigio'] },
@@ -250,7 +250,7 @@ const GUIDA = [
 <li>Dà <b>1 strada gratuita</b>.</li>
 <li>Si può <b>spostare</b> per altre 500 monete: la vecchia sede diventa Città, ma le migliorie civiche si perdono.</li>
 </ul>
-<p><b>Se perdi la Capitale</b> (conquistata o razziata): perdi <b>1 Prestigio</b> e la tua <b>Città con più uomini</b> diventa subito, gratis, la nuova Capitale. Le migliorie civiche non passano. Se non hai Città, devi costruirne una nuova.</p>`,
+<p><b>Se perdi la Capitale</b> (conquistata o razziata): perdi <b>1 Prestigio</b> e la tua <b>Città con più uomini</b> diventa subito, gratis, la nuova Capitale, <b>senza edifici del benessere</b> (anche se quella Città ne aveva). Se non hai Città resti senza Capitale e devi costruirne una nuova.</p>`,
   vedi: ['citta', 'migliorie', 'popolarita', 'capitale-presa'] },
 
 { id: 'citta', cat: 'Costruzioni', titolo: 'Città',
@@ -509,13 +509,26 @@ const GUIDA = [
   tag: 'guerra dichiarazione schierarsi alleanza di guerra',
   testo: `<p>Dal foglio Diplomazia dichiari guerra a un regno <b>in contatto</b>. Se avevi un patto con lui, si rompe.</p>
 <p>Tutti i regni in contatto con le due parti vengono avvisati e possono <b>schierarsi</b> da una parte, in qualunque turno.</p>
-<p>Un alleato non è obbligato a combattere: può anche solo mandare <b>monete</b> al capo (sussidio di guerra).</p>`,
-  vedi: ['bottino', 'fine-guerra'] },
+<p>Un alleato non è obbligato a combattere: può anche solo mandare <b>monete</b> al capo (sussidio di guerra).</p>
+<p>Chi subisce la dichiarazione <b>deve rispondere entro 2 turni</b> (vedi <i>Rispondere a una dichiarazione</i>).</p>`,
+  vedi: ['ultimatum', 'bottino', 'fine-guerra'] },
+
+{ id: 'ultimatum', cat: 'Guerra dichiarata', titolo: 'Rispondere a una dichiarazione',
+  tag: 'ultimatum accettare guerra riscatto 300 rispondere silenzio',
+  testo: `<p>Se ti dichiarano guerra hai <b>2 dei tuoi turni</b> per rispondere, dal foglio Diplomazia → Guerre in corso:</p>
+<ul>
+<li><b>⚔ Accetta la guerra</b> (vale anche <b>attaccare</b> chi te l'ha dichiarata, o un suo alleato): <b>300 monete</b> diventano il bottino di partenza per ciascun capo, e poi crescono di turno in turno.</li>
+<li><b>💰 Paga 300</b>: è una <b>resa</b>. La guerra finisce, chi ti ha attaccato incassa 300 monete. In cambio, se ti attacca <b>entro 2 turni</b> perde <b>2 Prestigio</b>.</li>
+<li><b>Non rispondi</b>: alla fine del tuo 2° turno paghi <b>300 monete d'ufficio</b>, e attaccarti dopo <b>non costa nulla</b>.</li>
+</ul>
+<p>Se ti arrendi prima di aver risposto, conta come se avessi accettato: paghi i 300 più la tua quota. Quel che non hai diventa debito.</p>`,
+  vedi: ['guerra', 'bottino', 'fine-guerra'] },
 
 { id: 'bottino', cat: 'Guerra dichiarata', titolo: 'Bottino di guerra',
   tag: 'quota debito di guerra pagare risarcimento',
   testo: `<p>Ogni turno di guerra matura una <b>quota</b>: <b>100 monete</b> per i capi, <b>50</b> per gli alleati (da quando si sono schierati).</p>
 <ul>
+<li>Se la guerra è stata <b>accettata</b>, ogni capo parte già da <b>300 monete</b> di quota.</li>
 <li>Alla fine, <b>chi perde paga</b> la propria quota; chi vince si divide il totale in proporzione.</li>
 <li>Chi non può pagare fa <b>debito</b>: gli vengono tolte fino a 200 monete a turno finché non salda.</li>
 <li>Un alleato può <b>ritirarsi</b> gratis: la sua quota si ferma, ma se la sua parte perde la paga lo stesso, e se vince non incassa.</li>
@@ -526,7 +539,8 @@ const GUIDA = [
   tag: 'resa pace bianca arrendersi',
   testo: `<ul>
 <li><b>Resa</b>: uno dei due capi si arrende e perde. È l'unico modo di perdere: la caduta della Capitale non basta.</li>
-<li><b>Pace bianca</b>: solo nei <b>primi 3 turni</b>, se entrambi i capi accettano. Nessuno paga.</li>
+<li><b>Riscatto</b>: nei primi 2 turni chi ha subito la dichiarazione può pagare 300 monete e chiudere (vedi <i>Rispondere a una dichiarazione</i>).</li>
+<li><b>Pace bianca</b>: solo nei <b>primi 2 turni</b>, se entrambi i capi accettano. Il bottino in palio si cancella e nessuno paga.</li>
 <li>Attaccare chi si è arreso <b>entro i 2 turni successivi</b> alla resa costa <b>−2 Prestigio</b>.</li>
 </ul>`,
   vedi: ['bottino'] },

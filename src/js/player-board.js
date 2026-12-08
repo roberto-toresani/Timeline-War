@@ -72,7 +72,7 @@ document.addEventListener('DOMContentLoaded', () => {
         'refuseTrade', 'cancelTrade', 'proposePact', 'acceptPact', 'declinePact', 'breakPact', 'seaContact',
         'grantAttack', 'askReinforcements', 'cancelHelp', 'upgradeWarehouse', 'payUpkeep', 'payTroopGrain',
         'proposeRoute', 'acceptRoute', 'declineRoute', 'withdrawRoute', 'cancelRoute', 'setRouteRaid',
-        'declareWar', 'joinWar', 'leaveWar', 'surrenderWar', 'whitePeace', 'warSubsidy'
+        'declareWar', 'joinWar', 'leaveWar', 'surrenderWar', 'whitePeace', 'warSubsidy', 'answerWar', 'ransomWar'
     ]);
     const SPECTATE_MSG = '👁 Stai osservando: le decisioni di questo regno spettano al suo giocatore (per giocarlo tu, mettilo su 🧑 Admin dall’editor).';
     let gaGuarded = null, gaGuardedFor = null;
@@ -7504,6 +7504,24 @@ document.addEventListener('DOMContentLoaded', () => {
             'chi vince se la spartisce.';
         box.appendChild(costo);
 
+        // ULTIMATUM: il capo aggredito deve ancora rispondere.
+        const attende = Wr.awaitingReply && Wr.awaitingReply(w);
+        if (attende) {
+            const ult = document.createElement('div');
+            ult.className = 'bp-war-stake bp-war-ultimatum';
+            const left = Wr.replyTurnsLeft(w);
+            const io = String(w.dif) === String(player.id);
+            ult.textContent = io
+                ? '⏳ Devi rispondere. Accetti (o attacchi ' + (a ? a.name : '?') + '): in palio ' + Wr.RANSOM +
+                  ' monete a testa, che crescono a ogni turno. Paghi ' + Wr.RANSOM + ': è una resa, e chi ti attacca entro ' +
+                  Wr.RESA_TURNS + ' turni perde ' + Wr.RESA_PRESTIGE + ' prestigio. Ti resta' +
+                  (left === 1 ? ' questo turno' : 'no ' + left + ' turni') +
+                  ', poi paghi ' + Wr.RANSOM + ' d’ufficio e attaccarti diventa gratis.'
+                : '⏳ ' + (b ? b.name : '?') + ' non ha ancora risposto: ' + left + (left === 1 ? ' turno' : ' turni') +
+                  ' per accettare, o paga ' + Wr.RANSOM + ' monete a ' + (a ? a.name : '?') + '.';
+            box.appendChild(ult);
+        }
+
         const me = Wr.memberOf(w, player.id);
         if (me) {
             const st = Wr.stakeOf(w, player.id, t);
@@ -7553,6 +7571,16 @@ document.addEventListener('DOMContentLoaded', () => {
                 else renderChat(player);
             });
             acts.appendChild(chat);
+        }
+        if (me && me.ritiro == null && attende && String(w.dif) === String(player.id)) {
+            acts.appendChild(actionButton('⚔ Accetta la guerra', null, turnWhy, () => run(GA().answerWar(player, w.id))));
+            acts.appendChild(actionButton('💰 Paga ' + Wr.RANSOM + ' e chiudi', null, turnWhy, () => R.confirm({
+                title: 'Pagare il riscatto?',
+                text: 'Paghi ' + Wr.RANSOM + ' monete a ' + (a ? a.name : '?') + ' e la guerra finisce subito: è una resa. ' +
+                    'Se ' + (a ? a.name : '?') + ' ti attacca entro ' + Wr.RESA_TURNS + ' turni perde ' + Wr.RESA_PRESTIGE +
+                    ' prestigio. Quel che non hai diventa debito.',
+                ok: 'Pago', cancel: 'Aspetta', tone: 'danger'
+            }, () => run(GA().ransomWar(player, w.id)))));
         }
         if (me && me.ritiro == null) {
             if (me.capo) {
@@ -8009,7 +8037,11 @@ document.addEventListener('DOMContentLoaded', () => {
         const lato = a.capoNome || (a.lato === 'A' ? 'chi ha dichiarato guerra' : 'chi l’ha subita');
         switch (a.tipo) {
             case 'guerraSubita': return a.conNome + ' ti ha DICHIARATO GUERRA. I regni vicini lo sanno e possono schierarsi. ' +
-                'Guarda il foglio 🕊 Diplomazia → Guerre in corso.';
+                'Devi rispondere entro ' + ((window.Wars && window.Wars.REPLY_TURNS) || 2) + ' turni: accetta la guerra (o attacca ' +
+                a.conNome + ') e ' + ((window.Wars && window.Wars.RANSOM) || 300) + ' monete diventano il bottino in palio, ' +
+                'oppure arrenditi pagando ' + ((window.Wars && window.Wars.RANSOM) || 300) + ' monete. ' +
+                'Se non rispondi le paghi d’ufficio, e attaccarti dopo non costerà nulla. Foglio 🕊 Diplomazia → Guerre in corso.';
+            case 'guerraAccettata': return a.conNome + ' ha accettato la guerra ' + (a.guerraNome || '') + ': si combatte.';
             case 'guerraDichiarata': return a.conNome + ' ha dichiarato guerra a ' + a.controNome +
                 '. Puoi schierarti dal foglio 🕊 Diplomazia: chi entra prima incassa di più.';
             case 'guerraAlleato': return a.conNome + ' si è schierato con ' + lato + ' nella guerra ' + (a.guerraNome || '') + '.';
@@ -8017,8 +8049,13 @@ document.addEventListener('DOMContentLoaded', () => {
             case 'guerraPaceProposta': return a.conNome + ' propone la pace bianca: nessuno paga. Rispondi dal foglio 🕊 Diplomazia.';
             case 'guerraPace': return 'Pace bianca nella guerra ' + (a.guerraNome || '') + ': nessuno paga.';
             case 'guerraVinta': return 'Vittoria nella guerra ' + (a.guerraNome || '') + ': ' + a.conNome +
-                ' si è arreso. La tua parte del bottino: ' + (a.importo || 0) + ' monete.';
-            case 'guerraPersa': return 'Sconfitta nella guerra ' + (a.guerraNome || '') + ': devi ' + (a.importo || 0) +
+                (a.riscatto === 'auto' ? ' non ha risposto in tempo e paga il riscatto.'
+                    : a.riscatto ? ' ha pagato il riscatto per non combattere.' : ' si è arreso.') +
+                ' La tua parte: ' + (a.importo || 0) + ' monete.';
+            case 'guerraPersa': if (a.riscatto) return 'Guerra ' + (a.guerraNome || '') + ' chiusa col riscatto' +
+                (a.riscatto === 'auto' ? ' (nessuna risposta in tempo)' : '') + ': ' +
+                (a.importo ? 'paghi ' + a.importo + ' monete; quel che non hai diventa debito.' : 'tu non paghi nulla.');
+                return 'Sconfitta nella guerra ' + (a.guerraNome || '') + ': devi ' + (a.importo || 0) +
                 ' monete. Quel che non hai ora diventa debito.';
             case 'guerraSussidio': return a.conNome + ' ti manda ' + (a.importo || 0) + ' monete per la guerra.';
             default: return '';

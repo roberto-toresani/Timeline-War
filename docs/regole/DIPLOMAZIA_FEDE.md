@@ -76,13 +76,20 @@ A guerra finita:
 - **Chi vince spartisce**: il bottino si divide fra il vincitore e i suoi alleati **in proporzione alle loro quote maturate** (100 a turno il capo, 50 a turno l'alleato).
 - **Debito**: chi non può pagare subito versa quanto ha e il resto diventa debito. Il debito si preleva **d'obbligo a ogni turno**, **al massimo 200 monete a turno**, finché non è saldato. Le rate vanno ai vincitori con la stessa proporzione.
 
+### Ultimatum all'aggredito (regola dell'utente 2026-12-08)
+- Chi subisce la dichiarazione **deve rispondere entro i suoi 2 turni** (`Wars.REPLY_TURNS`):
+  - **💰 Paga 300** (`ransomWar`, `Wars.RANSOM`): è una **resa**. La guerra finisce, l'aggressore incassa 300 (spartiti col suo lato come un bottino; quel che manca diventa debito). In cambio, attaccare chi ha pagato **entro 2 turni** costa **−2 prestigio**, come dopo ogni resa.
+  - **⚔ Accetta** (`answerWar`; vale anche attaccare l'aggressore o un suo alleato, o trattare la pace bianca): i 300 diventano il **bottino di partenza** — `w.base = 300` sulla quota di ciascun capo — che poi cresce di turno in turno. Arrendersi prima di aver risposto conta come accettare: si paga base + quota.
+  - **Silenzio**: a fine del 2° turno del difensore paga 300 **d'ufficio** (`warUltimatumTick` in `endTurn`, `w.fine.silenzio`), e attaccarlo dopo **non costa nulla**. Il conto è sui turni del difensore (`w.attese`), non sui giri.
+- Record: `w.risposta = null | turno`, `w.attese`, `w.base`. Le guerre nate prima della regola (senza `risposta`) valgono come accettate.
+
 ### Fine della guerra
 - **Resa**: uno dei due capi chiede la resa e diventa lo sconfitto. È l'unico modo di perdere: la caduta della Capitale **non** obbliga alla resa.
-- **Pace bianca**: possibile solo **nei primi 3 turni** di guerra, se tutti e due i capi la accettano. Nessun bottino, nessun pagamento.
+- **Pace bianca**: possibile solo **nei primi 2 turni** di guerra (`WHITE_PEACE_TURNS`, utente 2026-12-08), se tutti e due i capi la accettano. Il bottino in palio (300 compresi) si cancella, nessuno paga.
 - **Attaccare dopo la resa**: attaccare lo sconfitto **entro 2 turni** dalla resa costa **−2 punti prestigio** (regola dell'utente 2026-12-02, `Wars.RESA_TURNS`; le guerre finite restano in archivio per quei turni).
 
 ### Nel motore
-- Conti puri in `js/wars.js` (quote, spartizione, pace bianca). Mutatori in `game-actions.js`: `declareWar`, `joinWar`, `leaveWar`, `surrenderWar`, `whitePeace`, `warSubsidy`; `tickWars` a fine giro (rate dei debiti, archivio).
+- Conti puri in `js/wars.js` (quote, spartizione, pace bianca). Mutatori in `game-actions.js`: `declareWar`, `joinWar`, `leaveWar`, `surrenderWar`, `whitePeace`, `warSubsidy`, `answerWar`, `ransomWar`; `tickWars` a fine giro (rate dei debiti, archivio).
 - La guerra vive sul record dell'aggressore (`player.guerre`); i debiti su quello del debitore (`player.debitiGuerra`).
 - Un capo che resta senza province perde la guerra a fine giro.
 - Plancia: foglio 🕊 → **⚔ Guerre in corso**: stemmi, mini mappa coi colori dei due capi (ogni schieramento: 75% colore del capo + 25% media degli alleati; tratteggio sui difensori se i due colori si somigliano). Chat di gruppo per schieramento: 💬 Consiglio di guerra (messaggi con `gruppo`), quote e bottino, azioni.
@@ -90,7 +97,8 @@ A guerra finita:
 
 ### Bot (`bot.js`, `warPlan`)
 Una mossa di guerra per turno, in fase costruisci, dopo gli araldi. Le forze sono i soldati dei regni schierati (ritirati esclusi).
-- **Pace bianca** (da capo, primi 3 turni): la propone o la accetta se il suo lato ha meno di 1,1× le forze nemiche (Guerrafondaio: 0,8×).
+- **Ultimatum** (da aggredito, prima di tutto): paga il riscatto se il suo lato è sotto la soglia di resa del carattere e ha 300 monete; altrimenti accetta.
+- **Pace bianca** (da capo, primi 2 turni): la propone o la accetta se il suo lato ha meno di 1,1× le forze nemiche (Guerrafondaio: 0,8×).
 - **Resa** (da capo, dal 2° turno): se il suo lato scende sotto una quota delle forze nemiche — Equilibrato 0,5, Chiuso 0,6, Mercante 0,65, Guerrafondaio 0,35.
 - **Ritiro** (da alleato): se il suo lato ha meno di 0,7× le forze nemiche.
 - **Schierarsi**: dal lato che, con lui dentro, ha almeno 1,25× le forze dell'altro; mai contro un amico di dottrina o un regno con cui ha un patto (il Guerrafondaio sì, se è una preda). Con un capo con cui non si tratta (fede, dottrina) solo per interesse: preda, nemico di dottrina o rancore. Il Chiuso entra solo per un amico di dottrina, il Mercante solo per un regno con cui ha un patto. Al massimo 2 guerre aperte.

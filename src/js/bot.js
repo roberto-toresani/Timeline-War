@@ -2822,7 +2822,9 @@
     //   SI SCHIERA dal lato che vince largo, con un capo con cui può trattare;
     //              mai contro un amico o un regno con cui ha un patto (il
     //              Guerrafondaio sì, se il nemico è una preda).
-    //   PACE       da capo, nei primi 3 turni: la propone/accetta se non vince.
+    //   ULTIMATUM  da aggredito: risponde sempre al primo turno — accetta se
+    //              regge, altrimenti paga 300 (resa protetta). Mai il silenzio.
+    //   PACE       da capo, nei primi 2 turni: la propone/accetta se non vince.
     //   RESA       da capo, quando è schiacciato: meglio pagare ora che dopo.
     //   RITIRO     da alleato, quando il proprio lato sta perdendo.
     // Un'azione di guerra per turno, come gli araldi.
@@ -2846,7 +2848,9 @@
     function surrenderedTo(player, other) {
         if (!warsOn() || !GA().allWars) return false;
         const t = R().turn();
-        return GA().allWars().some(w => w.fine && !w.fine.bianca && w.fine.vince && t <= w.fine.turno + W().RESA_TURNS &&
+        // Il riscatto pagato d'ufficio (silenzio) non protegge: colpirlo è gratis.
+        return GA().allWars().some(w => w.fine && !w.fine.bianca && w.fine.vince && !w.fine.silenzio &&
+            t <= w.fine.turno + W().RESA_TURNS &&
             W().sideOf(w, player.id) === w.fine.vince && W().sideOf(w, other.id) === W().other(w.fine.vince));
     }
     function sideStrength(w, lato, extra) {
@@ -2867,6 +2871,24 @@
         const key = strategyOf(player);
         const t = R().turn();
         const mie = GA().warsOf(player);
+
+        // 0. ULTIMATUM (regola dell'utente 2026-12-08): l'aggredito risponde
+        // SEMPRE, al primo turno utile. Le tre strade:
+        //  - ACCETTA: 300 in palio a testa, poi +100 a turno. Se ce la fa a
+        //    reggere (forze del suo lato ≥ soglia di resa del carattere) combatte.
+        //  - PAGA 300: è una resa, ma lo protegge (chi lo attacca entro 2 turni
+        //    perde 2 prestigio). Se è schiacciato paga, anche a debito.
+        //  - SILENZIO: costa gli stessi 300 senza protezione — mai.
+        for (const w of mie) {
+            if (!W().awaitingReply || !W().awaitingReply(w) || String(w.dif) !== String(player.id)) continue;
+            const mio = sideStrength(w, 'B'), suo = sideStrength(w, 'A');
+            const limite = WAR_SURRENDER[key] != null ? WAR_SURRENDER[key] : 0.5;
+            // Accettare mette 300 + le quote sul piatto: chi non ha in cassa
+            // nemmeno il riscatto vuole un margine in più per rischiarle.
+            const povero = (player.monete || 0) < W().RANSOM;
+            const soglia = povero ? Math.min(1, limite * 1.5) : limite;
+            return { kind: mio >= suo * soglia ? 'accetta' : 'riscatto', warId: w.id };
+        }
 
         // 1. Da capo: pace bianca, poi resa.
         for (const w of mie) {
@@ -3220,7 +3242,9 @@
             // schierarsi o dichiarare), col carattere del regno.
             const guerra = warPlan(player, s);
             if (guerra) {
-                if (guerra.kind === 'pace') yield GA().whitePeace(player, guerra.warId);
+                if (guerra.kind === 'accetta') yield GA().answerWar(player, guerra.warId);
+                else if (guerra.kind === 'riscatto') yield GA().ransomWar(player, guerra.warId);
+                else if (guerra.kind === 'pace') yield GA().whitePeace(player, guerra.warId);
                 else if (guerra.kind === 'resa') yield GA().surrenderWar(player, guerra.warId);
                 else if (guerra.kind === 'ritiro') yield GA().leaveWar(player, guerra.warId);
                 else if (guerra.kind === 'schierati') yield GA().joinWar(player, guerra.warId, guerra.lato);
