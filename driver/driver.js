@@ -316,6 +316,26 @@ async function runOnce() {
         // timbra `turnClockAt` + `turnClockFor` (il turno globale, beginStamp) —
         // ritocco mirato dei soli campi, come e-mail/auto-turno — e il timeout di
         // questo battito salta.
+        // TURNO MAI APERTO (bug di Delhi, turno 35): il turno è passato al
+        // regno ma `beginStamp` è fermo al decennio prima — niente produzione,
+        // e il cronometro del turno vecchio (già consegnato e scaduto) faceva
+        // scattare l'auto-turno nello stesso battito. Lo si apre adesso
+        // (beginTurn è idempotente) e il timeout di questo battito salta: al
+        // battito dopo il turno risulta nuovo e la consegna fa ripartire le 6h.
+        if (s.beginStamp !== s.turnGlobal) {
+          const aperto = await page.evaluate(function () {
+            try {
+              const r = window.GameActions.beginTurn();
+              if (r && r.ok !== false && window.Risiko && Risiko.engine && Risiko.engine.saveForced)
+                Risiko.engine.saveForced();
+              return r;
+            } catch (e) { return { ok: false, msg: (e && e.message) || String(e) }; }
+          });
+          log('· turno di', s.chi, 'mai aperto (beginStamp', s.beginStamp, '≠', s.turnGlobal + ') — lo apro ora',
+            aperto && aperto.ok === false ? '(rifiutato: ' + aperto.msg + ')' : '');
+          return;
+        }
+
         var appenaConsegnato = false;
         if (!s.consegnato) {
           appenaConsegnato = true;

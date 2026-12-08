@@ -7320,6 +7320,13 @@
         const player = R().players().find(p => p.id === playerId);
         if (!player) return fail('Regno sconosciuto.');
         if (player.id !== R().turnoDi()) return fail('Non è il turno di ' + player.name + '.');
+        // Un turno mai APERTO (beginStamp fermo al decennio prima: niente
+        // produzione, cronometro vecchio) non si chiude d'ufficio. Bug di Delhi
+        // (turno 35): il cronometro del turno 34 risultava scaduto, l'auto-turno
+        // scattò subito e il regno perse reclute ed entrate. Prima va aperto
+        // (beginTurn); le 6h ripartono da lì.
+        if (player.beginStamp !== R().turn())
+            return fail('Il turno di ' + player.name + ' non è ancora stato aperto: niente auto-turno.');
 
         turnLog(player, { az: 'auto-turno', modo: mode || 'niente' });
         const { posate, dove } = distributeFree(player, mode);
