@@ -520,13 +520,18 @@
                 0, mercDif, 0, E().cav(tp), terrainOf(tp), GR().generalDefence(unitsOf([tp])));
             if (!res) return;
 
-            // Gli attaccanti lasciano comunque la provincia neutrale (resta il
-            // presidio). Sono uomini VERI (regola dell'utente): partiti, non
-            // tornano — in vittoria marciano sulla provincia presa, in sconfitta
-            // cadono. Il rifornimento neutrale non li ripiana (garrisonNeutrals è
-            // additivo, non un top-up): la razzia costa davvero, e la provincia
-            // resta scoperta finché non scatta la crescita del decennio.
-            E().addPiece(np, 'soldato', -attaccanti);
+            // CONQUISTA IN SUPERIORITÀ (regola dell'utente, 2026-12-08): se la
+            // razzia riesce i neutrali NON si indeboliscono. La provincia di
+            // partenza resta con tutti i suoi uomini e quella presa riceve
+            // attaccanti − 1 (4 neutrali contro 1 → partenza 4, presa 3), cioè
+            // `attaccanti` (= spendableTroops), qualunque siano le perdite in
+            // battaglia. Prima i neutrali svuotavano la partenza e portavano solo
+            // i superstiti: ogni razzia riuscita li indeboliva, ed era un
+            // vantaggio per chi veniva razziato.
+            // In SCONFITTA invece gli attaccanti partiti cadono davvero (uomini
+            // veri, il rifornimento neutrale non li ripiana).
+            // Mai oltre il tetto delle terre di nessuno (NEUTRAL_MAX = 6).
+            const presidioPreso = Math.min(attaccanti, GR().NEUTRAL_MAX);
 
             let esito;
             let conversione = null;
@@ -552,7 +557,7 @@
                     loseCapitalPrestige(difensore);
                     succeedCapital(difensore);   // la Città con più uomini diventa Capitale
                 }
-                E().addPiece(tp, 'soldato', res.attackerSurvivors);
+                E().addPiece(tp, 'soldato', presidioPreso);
                 E().setMerc(tp, 0);           // i contratti sono morti col regno che li pagava
                 E().setCav(tp, 0);            // e i cavalieri sono caduti con lui
                 E().setArmyColor(tp, null);
@@ -576,7 +581,9 @@
                 pruneDeadRoutes();   // un Mercato di capolinea perso scioglie la sua rotta
                 esito = 'riconquistata';
             } else {
-                // Respinta: il difensore perde solo i caduti, tiene la provincia.
+                // Respinta: gli attaccanti partiti cadono, il difensore perde solo
+                // i caduti e tiene la provincia.
+                E().addPiece(np, 'soldato', -attaccanti);
                 const caduti = difTruppe - res.defenderSurvivors;
                 loseFromPath(tp, caduti);   // cadono per primi i mercenari, poi fanti e cavalieri
                 esito = 'respinta';
@@ -591,7 +598,7 @@
                 fedeNeutrale: nf,
                 attaccanti, difensori: difTruppe,
                 perditeDifensore: res.attackerWins ? difTruppe : (difTruppe - res.defenderSurvivors),
-                superstiti: res.attackerWins ? res.attackerSurvivors : res.defenderSurvivors,
+                superstiti: res.attackerWins ? presidioPreso : res.defenderSurvivors,
                 battle: res,
                 conversione,
                 coloreDifensore: (R().players().find(p => p.name === difOwner) || {}).color || null

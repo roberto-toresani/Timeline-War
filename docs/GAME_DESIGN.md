@@ -310,7 +310,11 @@ Nessuna provincia neutrale è vuota, e nessuna è un avversario in più: sono un
   Prima bastava 1 soldato in più e le razzie erano continue: una neutrale da 3 uomini
   strappava una provincia difesa da 2, e nessun confine reggeva. Ora la razzia è la punizione
   per una **porta lasciata aperta**, non un secondo fronte.
-- Vinta la razzia, la provincia **torna neutrale** coi superstiti; le costruzioni restano e
+- **Conquista in superiorità** [REGOLA, utente 2026-12-08]: vinta la razzia i neutrali **non
+  si indeboliscono**. La provincia di partenza **resta intatta** e quella presa riceve
+  **attaccanti − 1** soldati (4 neutrali contro 1 → partenza 4, presa 3), qualunque siano le
+  perdite in battaglia. Respinta la razzia, invece, gli attaccanti partiti cadono davvero.
+- Vinta la razzia, la provincia **torna neutrale**; le costruzioni restano e
   cambiano colore, come in ogni conquista. Torna neutrale **anche la sua fede**: prende la
   confessione della neutrale che l'ha razziata e si **libera dal vincolo di conquista**
   (§9), tornando soggetta agli scismi come ogni altra terra di nessuno.
