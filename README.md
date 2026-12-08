@@ -1,4 +1,4 @@
-# RISIKO ONLINE
+# TIMELINE WAR
 
 Gioco di strategia tipo Risiko su una mappa storica interattiva, giocabile online.
 App web statica (HTML/CSS/JavaScript vanilla) con multiplayer via Firebase e hosting su

@@ -2976,7 +2976,105 @@ document.addEventListener('DOMContentLoaded', () => {
         let vb = { x: base.x, y: base.y, w: base.w, h: base.h };
 
         function apply() {
+            // Un gesto col dito ancora "in volo" (vedi liveBegin) si chiude qui:
+            // il transform va via nello stesso frame in cui arriva il viewBox
+            // vero, così la mappa non salta.
+            if (live) {
+                if (liveRaf !== null) { cancelAnimationFrame(liveRaf); liveRaf = null; }
+                svg.style.transform = '';
+                svg.style.willChange = '';
+                svg.classList.remove('map-interacting');
+                live = null;
+            }
             svg.setAttribute('viewBox', vb.x + ' ' + vb.y + ' ' + vb.w + ' ' + vb.h);
+        }
+
+        /* --------------------------------------------------------------
+           GESTO COL DITO = IMMAGINE CHE SCORRE.
+           Sul telefono riscrivere il viewBox a ogni passo del dito costava
+           ~400 ms a fotogramma (CPU 4×, misurato 2026-12-08): il browser
+           ridisegna 628 province, gli strati di decoro e le pedine. Durante
+           il gesto, invece, la mappa già disegnata si sposta e si ingrandisce
+           con un transform CSS (lo fa la scheda grafica, senza ridisegnare);
+           il viewBox vero arriva una volta sola, quando il dito si alza
+           (liveCommit), o quando il gesto è andato così lontano che ai bordi
+           si vedrebbe il vuoto.
+           `live` tiene la geometria del momento in cui il gesto è partito:
+             a, d   px dello schermo per unità della mappa (al viewBox vb0)
+             ox, oy dove cade, nell'elemento, il bordo sinistro/alto di vb0
+             left, top  angolo dell'elemento non trasformato
+           Con quei numeri il punto sotto il dito si calcola senza chiedere
+           al browser (getScreenCTM conterebbe anche il transform).
+           -------------------------------------------------------------- */
+        let live = null, liveRaf = null;
+
+        function liveBegin() {
+            if (live) return;
+            const ctm = svg.getScreenCTM();
+            if (!ctm) return;
+            const r = svg.getBoundingClientRect();
+            live = {
+                vb0: { x: vb.x, y: vb.y, w: vb.w, h: vb.h },
+                a: ctm.a, d: ctm.d,
+                ox: ctm.a * vb.x + ctm.e - r.left,
+                oy: ctm.d * vb.y + ctm.f - r.top,
+                left: r.left, top: r.top
+            };
+            svg.style.transformOrigin = '0 0';
+            svg.style.willChange = 'transform';
+        }
+
+        function liveScale() { return live ? live.vb0.w / vb.w : 1; }
+
+        // Punto della mappa sotto un punto dello schermo, durante il gesto.
+        function liveUserPoint(e) {
+            const s = liveScale();
+            return {
+                x: vb.x + (e.clientX - live.left - live.ox) / (live.a * s),
+                y: vb.y + (e.clientY - live.top - live.oy) / (live.d * s)
+            };
+        }
+
+        function liveDraw() {
+            liveRaf = null;
+            if (!live) return;
+            const s = liveScale();
+            const tx = live.ox * (1 - s) + live.a * s * (live.vb0.x - vb.x);
+            const ty = live.oy * (1 - s) + live.d * s * (live.vb0.y - vb.y);
+            // Troppo lontano dal disegno di partenza: ai bordi comparirebbe il
+            // vuoto (o, zoomando, la mappa si sgranerebbe). Si ridisegna qui e
+            // il gesto riparte dal nuovo disegno.
+            const W = svg.clientWidth || 1, H = svg.clientHeight || 1;
+            if (s > 3 || s < 0.5 || Math.abs(tx) > W * 0.5 || Math.abs(ty) > H * 0.5) {
+                liveRecenter();
+                return;
+            }
+            svg.style.transform = 'translate(' + tx + 'px,' + ty + 'px) scale(' + s + ')';
+        }
+
+        function liveSoon() {
+            liveBegin();
+            if (!live) { applySoon(); return; }
+            if (liveRaf === null) liveRaf = requestAnimationFrame(liveDraw);
+        }
+
+        // Ridisegno a metà gesto: stesso schermo, nuovo punto di partenza.
+        // La scala nuova si ricava dalla vecchia, niente letture dal DOM.
+        function liveRecenter() {
+            const s = liveScale();
+            // bordi senza antialiasing finché il dito è giù (vedi style.css):
+            // questo ridisegno costa un terzo; quello pieno arriva al rilascio
+            svg.classList.add('map-interacting');
+            svg.style.transform = '';
+            svg.setAttribute('viewBox', vb.x + ' ' + vb.y + ' ' + vb.w + ' ' + vb.h);
+            live.vb0 = { x: vb.x, y: vb.y, w: vb.w, h: vb.h };
+            live.a *= s; live.d *= s;
+        }
+
+        // Dito alzato: il viewBox vero, una volta sola.
+        function liveCommit() {
+            if (!live) return;
+            apply();
         }
 
         /* --------------------------------------------------------------
@@ -3208,7 +3306,9 @@ document.addEventListener('DOMContentLoaded', () => {
         wrapper.addEventListener('touchmove', (e) => {
             if (pinch && e.touches.length === 2) {
                 e.preventDefault();
-                const p = cursorUserPoint(touchMid(e.touches[0], e.touches[1]));
+                liveBegin();
+                const mid = touchMid(e.touches[0], e.touches[1]);
+                const p = live ? liveUserPoint(mid) : cursorUserPoint(mid);
                 if (!p) return;
                 const minW = base.w / MAX_ZOOM;
                 const ratio = pinch.dist / touchDist(e.touches[0], e.touches[1]);
@@ -3219,7 +3319,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 vb.w = newW;
                 vb.h = vb.h * scale;
                 clampPan();
-                applySoon();
+                liveSoon();
                 return;
             }
             if (!touchPan || e.touches.length !== 1) return;
@@ -3228,11 +3328,15 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!touchPan.moved && Math.hypot(dx, dy) > DRAG_THRESHOLD * 2) touchPan.moved = true;
             if (!touchPan.moved) return;
             e.preventDefault();
-            const rect = svg.getBoundingClientRect();
-            vb.x = touchPan.vbx - dx * (vb.w / rect.width);
-            vb.y = touchPan.vby - dy * (vb.h / rect.height);
+            liveBegin();
+            // unità della mappa per pixel: dal gesto se è in volo (il rect
+            // misurato ora conterrebbe già il transform), se no dal rect
+            const ux = live ? 1 / (live.a * liveScale()) : vb.w / svg.getBoundingClientRect().width;
+            const uy = live ? 1 / (live.d * liveScale()) : vb.h / svg.getBoundingClientRect().height;
+            vb.x = touchPan.vbx - dx * ux;
+            vb.y = touchPan.vby - dy * uy;
             clampPan();
-            applySoon();
+            liveSoon();
         }, { passive: false });
 
         wrapper.addEventListener('touchend', (e) => {
@@ -3244,6 +3348,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 pinch = null;
                 return;
             }
+            if (e.touches.length === 0) liveCommit();
             touchPan = null; pinch = null;
             if (wasMoved) {
                 const suppress = (ev) => { ev.stopPropagation(); ev.preventDefault(); };
@@ -3251,7 +3356,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 setTimeout(() => wrapper.removeEventListener('click', suppress, { capture: true }), 400);
             }
         });
-        wrapper.addEventListener('touchcancel', () => { touchPan = null; pinch = null; });
+        wrapper.addEventListener('touchcancel', () => { touchPan = null; pinch = null; liveCommit(); });
 
         // Ricomputa la vista intera quando la finestra cambia dimensione.
         let resizeTimer = null;

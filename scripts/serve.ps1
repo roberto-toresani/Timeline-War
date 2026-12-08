@@ -24,7 +24,7 @@ try {
     Write-Host "Impossibile avviare il server sulla porta ${Port}: $($_.Exception.Message)"
     exit 1
 }
-Write-Host "Risiko Online in ascolto su http://localhost:$Port/  (chiudi questa finestra per fermarlo)"
+Write-Host "Timeline War in ascolto su http://localhost:$Port/  (chiudi questa finestra per fermarlo)"
 
 $mime = @{
     ".html" = "text/html; charset=utf-8"

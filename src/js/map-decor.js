@@ -409,6 +409,66 @@
         relief.setAttribute('pointer-events', 'none');
         relief.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
         land.before(relief);
+
+        // 5. Sul telefono alone e rilievo diventano un'immagine (vedi bakeCoast).
+        if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) {
+            setTimeout(() => bakeCoast(land, halo, relief), 1200);
+        }
+    }
+
+    /* ------------------------------------------------------------------
+       ALONE E RILIEVO COTTI IN UN'IMMAGINE (solo telefono/tablet).
+       I due cloni filtrati vanno ricalcolati a ogni ridisegno della mappa:
+       sul telefono era più di metà del costo di ogni rilascio del dito
+       (CPU 4×, misurato 2026-12-08: 544 → 112 ms senza i due strati).
+       Qui si disegnano UNA volta, con gli stessi filtri, in un SVG a parte
+       trasformato in bitmap; poi i cloni escono dal DOM e resta un'<image>.
+       Sono sfocature: ingrandite non perdono niente, le coste vere restano
+       vettoriali sopra. Se qualcosa non va (canvas, decode) restano i cloni.
+       ------------------------------------------------------------------ */
+    function bakeCoast(land, halo, relief) {
+        try {
+            if (!halo.isConnected || !relief.isConnected) return;
+            const b = land.getBBox();
+            if (!b || !b.width || !b.height) return;
+            const PAD = 24;   // la sfocatura larga (7) arriva a ~3σ
+            const x = b.x - PAD, y = b.y - PAD, w = b.width + 2 * PAD, h = b.height + 2 * PAD;
+            const MAXPX = 2400;
+            const k = Math.min(3, MAXPX / w, MAXPX / h);
+            const PW = Math.round(w * k), PH = Math.round(h * k);
+            const src = '<svg xmlns="' + SVG_NS + '" width="' + PW + '" height="' + PH + '"' +
+                ' viewBox="' + x + ' ' + y + ' ' + w + ' ' + h + '"><defs>' + DEFS +
+                '<g id="L">' + halo.innerHTML + '</g></defs>' +
+                '<use href="#L" filter="url(#decor-coast)"/>' +
+                '<use href="#L" filter="url(#decor-relief)" transform="translate(1.4,1.9)"/></svg>';
+            const svgUrl = URL.createObjectURL(new Blob([src], { type: 'image/svg+xml' }));
+            const img = new Image();
+            img.onload = () => {
+                try {
+                    const canvas = document.createElement('canvas');
+                    canvas.width = PW; canvas.height = PH;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, PW, PH);
+                    URL.revokeObjectURL(svgUrl);
+                    canvas.toBlob(png => {
+                        if (!png || !halo.isConnected) return;
+                        const im = document.createElementNS(SVG_NS, 'image');
+                        im.id = 'decor-coast-baked';
+                        im.setAttribute('x', x); im.setAttribute('y', y);
+                        im.setAttribute('width', w); im.setAttribute('height', h);
+                        im.setAttribute('preserveAspectRatio', 'none');
+                        im.setAttribute('pointer-events', 'none');
+                        im.setAttribute('href', URL.createObjectURL(png));
+                        if (land.getAttribute('transform')) im.setAttribute('transform', land.getAttribute('transform'));
+                        halo.before(im);
+                        halo.remove();
+                        relief.remove();
+                    }, 'image/png');
+                } catch (e) { URL.revokeObjectURL(svgUrl); }
+            };
+            img.onerror = () => URL.revokeObjectURL(svgUrl);
+            img.src = svgUrl;
+        } catch (e) { /* restano i cloni filtrati */ }
     }
 
     window.MapDecor = { decorate };

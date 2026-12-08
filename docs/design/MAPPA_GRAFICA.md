@@ -15,6 +15,16 @@
 ## map-decor.js — carta antica
 - Stile "carta antica": texture grana, colore mare, alone costiero.
 - L'alone costiero è un clone di `#map-group` con `class="state"` → non usare `querySelectorAll` crudo.
+- **Telefono/tablet (`pointer: coarse`)**: alone e rilievo si cuociono una volta in un'immagine
+  (`bakeCoast` → `#decor-coast-baked`), i due cloni escono dal DOM. Onde, nave e serpente
+  animati solo con `pointer: fine`: animati, ridisegnavano tutta la mappa (11 fps da fermi).
+
+## Zoom e pan col dito (`wireMapZoom`, app.js)
+- Durante il gesto la mappa si muove con un `transform` CSS (`liveBegin`/`liveDraw`): niente ridisegno.
+- Il viewBox vero arriva al rilascio (`liveCommit`) o a metà gesto se scala >3/<0,5 o
+  spostamento >50% (`liveRecenter`). `apply()` chiude sempre un gesto in volo.
+- Mouse e rotella (computer) restano col vecchio percorso `applySoon`.
+- Misure CPU 4× (2026-12-08): fermo 11→60 fps, trascinamento 362→18 ms a fotogramma, rilascio 544→81 ms.
 - Viene iniettato **prima** di `#map-group` nell'SVG (z-order più basso).
 
 ## Render pedine (`renderPiecesForPath`)

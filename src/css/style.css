@@ -844,8 +844,12 @@ svg.map-interacting #decor-relief-layer { display: none; }
    solo su gruppi INTERNI (map-decor.js) così il transform d'ogni ornamento non
    viene sovrascritto. Sotto `prefers-reduced-motion: reduce` non partono: la
    query qui è `no-preference`, quindi chi chiede meno moto vede la carta ferma.
+   Solo con mouse (`pointer: fine`): un'onda che si muove costringe il browser
+   a ridisegnare TUTTA la mappa a ogni fotogramma. Su telefono (CPU 4×,
+   misurato 2026-12-08) la carta ferma girava a 11 fps invece di 60, e ogni
+   tocco arrivava in ritardo. Sul telefono la carta resta ferma.
    ============================================================ */
-@media (prefers-reduced-motion: no-preference) {
+@media (prefers-reduced-motion: no-preference) and (pointer: fine) {
     .decor-wave-bob {
         transform-box: fill-box;
         transform-origin: center;

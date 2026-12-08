@@ -103,3 +103,8 @@ Costi fissi: Apple 99 $/anno, Google 25 $ una tantum, commissione store 15% sott
   bot da 16 turni senza errori). **Da tarare**: senza province di Grano i regni perdono ~6 uomini
   a testa in 16 turni; nessun bot amplia il magazzino prima del turno 16 (monete scarse).
   Non ancora committato né pubblicato.
+- 2026-12-08 — **Fase A avviata.** Nome: Timeline War (titoli delle pagine). Le novità della fase A
+  valgono per partite NUOVE single player private; la partita online con gli amici non si tocca,
+  salvo nome e fluidità della mappa da telefono (fatta: vedi `docs/design/MAPPA_GRAFICA.md`).
+  Tutorial = guida della plancia + regolamento `guida.html`. Inglese per ultimo; fine partita
+  subito dopo. Restano: modalità single player locale, plancia da telefono ripensata (UI), tutorial.
