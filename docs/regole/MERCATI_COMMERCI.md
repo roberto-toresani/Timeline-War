@@ -86,6 +86,54 @@ Se un regno terzo possiede una provincia del corridoio, nella sua **sezione Merc
 - Avere una rotta attiva con un regno → +10 standing (vedi `DIPLOMAZIA_FEDE.md § Criteri di standing`, criterio 3b).
 - Razziare → `aggressione` verso entrambi i capi → penalità standing automatica.
 
+## Rotte commerciali navali — mercato di rotta [PROGETTO, utente 2026-12-04, non implementato]
+
+Una rotta navale è un **mercato condiviso**: tracciato fisso che attraversa certi mari e tocca
+certi porti storici. Chi ha un **Mercato su un mare attraversato dalla rotta** vende e compra con
+tutti i regni collegati alla stessa rotta. Distinta dalle rotte inter-regno (bilaterali, via terra).
+
+### Lotto (vendere)
+- Una **sola risorsa** per lotto (es. 3 Grano).
+- Il venditore indica **fino a 2 risorse accettate** in cambio; le **monete** sono sempre accettate.
+- La merce esce subito dal magazzino ed è in **custodia** sulla rotta.
+- **Acquisto parziale**: chi compra prende da 1 a N unità; il resto resta in vendita.
+
+### Ordine d'acquisto (comprare senza merce)
+- "Cerco N di una risorsa, pago al massimo P a unità", P ∈ {100, 150, 200}.
+- Si paga **solo in monete** (un lotto che chiede merce in cambio è già, di fatto, un ordine pagato in merce).
+- Custodia: N × P monete escono subito dalla cassa.
+- Evasione anche parziale; il venditore incassa il **prezzo di rotta del momento**, mai più di P; la differenza torna a chi ha messo l'ordine.
+- Mettendo un lotto, se c'è un ordine per quella risorsa compare **"Vendi subito a X"**.
+
+### Prezzo di rotta — 3 gradini (unità di moneta = 50)
+Per ogni risorsa, per rotta:
+- **domanda** = unità comprate sulla rotta negli ultimi 3 turni + richieste di quella risorsa nei lotti aperti + unità cercate negli ordini aperti
+- **offerta** = unità di quella risorsa nei lotti aperti
+- `r = (domanda + 1) / (offerta + 1)`
+
+| Livello | Prezzo | Condizione |
+|---|---|---|
+| Abbondante | **100** | r < 0,75 |
+| Normale | **150** | 0,75 ≤ r ≤ 1,5 |
+| Rara | **200** | r > 1,5 |
+
+- Il prezzo si calcola **al momento dello scambio**.
+- **Tetto della banca**: forbice 100–200 = fattore 2 → il cambio sulla rotta non è mai peggiore della banca 2:1, di solito migliore. Per questo i gradini sono solo tre.
+
+### Pagamento in merce
+- Cambio in base ai prezzi di rotta; la differenza si paga in monete (sempre multipli di 50).
+- Es. Grano 200, Legno 100 → 1 Grano = 2 Legno. Grano 150, Legno 100 → 1 Grano = 1 Legno + 50 monete.
+
+### Limiti
+- Max **3 voci aperte per Mercato** (lotti + ordini insieme).
+- Lotti e ordini **scadono dopo 3 turni**: merce invenduta e monete non spese tornano a chi le aveva messe.
+
+### Ancora da decidere
+1. Tracciato delle rotte (Hansa, Levante, Spezie, Seta di mare…), porti toccati, apertura per epoche.
+2. Accesso: Mercato costiero sul mare della rotta; vantaggi del porto storico.
+3. Dazi negli stretti (vedi sotto, in progettazione).
+4. Pirateria: Vascelli che bloccano un tratto (più avanti).
+
 ## Costi costruzioni (fonte: `COSTS` in `js/game-rules.js`)
 | Edificio | Monete | Risorse / soldati |
 |---|---|---|
