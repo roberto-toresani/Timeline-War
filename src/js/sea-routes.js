@@ -191,6 +191,44 @@
         return n;
     }
 
+    // COSTA PER LATO, NON PER SPIGOLO. Dove la penisola è stretta (l'Italia è
+    // larga 5-6 celle) una provincia tocca il mare dell'altro lato per un solo
+    // spigolo in diagonale: la Toscana "bagnava" l'Adriatico e una sua Nave
+    // vedeva la Croazia, che per mare sta dall'altra parte dello Stivale.
+    // Quindi una provincia è sul mare solo dove una sua cella ha l'acqua di
+    // LATO. Lo spigolo resta valido per le sole province che di lato non hanno
+    // acqua (Slovenia, Aragona...): così nessuna perde lo sbocco che aveva.
+    // `g.diagOnly[p] = 1` per quelle. Si calcola a griglia pronta (prepare).
+    function buildDiagOnly(g) {
+        const lato = new Uint8Array(g.ids.length), spigolo = new Uint8Array(g.ids.length);
+        for (let j = 0; j < GH; j++) {
+            for (let i = 0; i < GW; i++) {
+                const k = j * GW + i;
+                const p = g.prov[k];
+                if (g.kind[k] !== LAND || p === NO_PROV || lato[p]) continue;
+                for (let dj = -1; dj <= 1; dj++) {
+                    for (let di = -1; di <= 1; di++) {
+                        if (!di && !dj) continue;
+                        const ni = i + di, nj = j + dj;
+                        const acqua = (ni < 0 || nj < 0 || ni >= GW || nj >= GH) ||
+                            g.kind[nj * GW + ni] === WATER;
+                        if (!acqua) continue;
+                        if (di && dj) spigolo[p] = 1; else lato[p] = 1;
+                    }
+                }
+            }
+        }
+        const out = new Uint8Array(g.ids.length);
+        for (let p = 0; p < out.length; p++) out[p] = (!lato[p] && spigolo[p]) ? 1 : 0;
+        return out;
+    }
+
+    // La cella di terra (i,j) della provincia p tocca l'acqua a (i+di, j+dj)?
+    // Di lato sempre; in diagonale solo se p non ha costa di lato (vedi sopra).
+    function bagna(g, p, di, dj) {
+        return !(di && dj) || !g.diagOnly || !!g.diagOnly[p];
+    }
+
     function kindAt(svg, g, i, j) {
         if (i < 0 || j < 0 || i >= GW || j >= GH) return WATER; // fuori mappa = mare
         const k = j * GW + i;
@@ -283,6 +321,7 @@
                 }
             }
             buildInnerSeas(g);
+            g.diagOnly = buildDiagOnly(g);
             // Portate calcolate col ripiego lento (tutto oceano) prima che i
             // bacini esistessero: si buttano, si ricalcolano giuste.
             svg.__seaReach = null; svg.__seaReachPt = null;
@@ -367,6 +406,7 @@
                         if (!di && !dj) continue;
                         const ni = i + di, nj = j + dj;
                         if (ni < 0 || nj < 0 || ni >= GW || nj >= GH) continue;
+                        if (!bagna(g, n, di, dj)) continue;
                         if (kindAt(svg, g, ni, nj) === WATER) out.push(nj * GW + ni);
                     }
                 }
@@ -468,7 +508,7 @@
                             // Terra bagnata da questa cella d'acqua: la provincia è
                             // raggiungibile a questa distanza.
                             const p = g.prov[k];
-                            if (p !== NO_PROV && p !== selfIdx) {
+                            if (p !== NO_PROV && p !== selfIdx && bagna(g, p, di, dj)) {
                                 const prev = out.get(g.ids[p]);
                                 if (prev === undefined || d < prev) out.set(g.ids[p], d);
                             }
