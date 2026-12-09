@@ -10,7 +10,7 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600&display=swap">
     <link rel="stylesheet" href="css/tokens.css?v=90">
     <link rel="stylesheet" href="css/style.css?v=104">
-    <link rel="stylesheet" href="css/board.css?v=157">
+    <link rel="stylesheet" href="css/board.css?v=160">
 </head>
 
 <!-- data-mode="player" dice ad app.js di comportarsi da plancia: niente reset del
@@ -79,6 +79,8 @@
             <button id="board-rules" type="button" title="Regolamento: cerca una regola per parola chiave">📖 Regole</button>
             <button id="board-switch" type="button" title="Scegli un altro regno">Cambia regno</button>
             <a id="board-editor-link" href="index.html" title="Torna all'editor mappa (admin)">🛠 Editor</a>
+            <!-- Single player (js/solo.js): ritorno all'elenco delle partite. -->
+            <a id="board-solo-menu" href="gioca.html" title="Le tue partite" style="display:none">🏠 Partite</a>
             <!-- VISTA SEMPLICE DA TELEFONO (regola dell'utente): su schermo stretto la
                  plancia si riduce a mappa + barra in basso (#lite-bar). Il primo
                  bottone torna alla vista semplice da quella completa; il ⋯ apre il
@@ -614,6 +616,7 @@
             <button type="button" id="lm-rules">📖 Regolamento</button>
             <div class="lm-auto" id="lm-auto-slot"></div>
             <button type="button" id="lm-full">🖥 Versione completa</button>
+            <a id="lm-solo-menu" href="gioca.html" style="display:none">🏠 Le tue partite</a>
         </div>
     </div>
 
@@ -622,7 +625,9 @@
     <script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore-compat.js"></script>
     <script src="js/firebase-config.js"></script>
-    <script src="js/sync.js?v=14"></script>
+    <!-- Single player (?solo=N): va letto PRIMA di sync.js, che resta locale. -->
+    <script src="js/solo.js?v=4"></script>
+    <script src="js/sync.js?v=15"></script>
 
     <script src="data/map_data.js?v=92"></script>
     <script src="data/id_mapping.js?v=92"></script>
@@ -638,7 +643,7 @@
     <script src="js/religions.js?v=90"></script>
     <!-- Eventi storici (crociate, mongoli, peste, Cent'Anni): calendario puro,
          letto da game-actions. Prima di app.js, come religions.js. -->
-    <script src="js/events.js?v=97"></script>
+    <script src="js/events.js?v=98"></script>
     <!-- Cronache storiche: vignette di colore che scattano sulla SITUAZIONE del
          regno (la marina inglese, il feudo francese, i teutonici). Puro, letto
          da player-board. Nessun effetto sulla mappa. -->
@@ -651,7 +656,7 @@
     <script src="js/audio.js?v=90"></script>
     <script src="js/politics.js?v=4"></script>
     <script src="js/kingdom-stats.js?v=91"></script>
-    <script src="js/game-rules.js?v=145"></script>
+    <script src="js/game-rules.js?v=147"></script>
     <!-- PRIMA di app.js: vedi la nota in index.html. -->
     <script src="js/popularity.js?v=90"></script>
     <script src="js/map-anchors.js?v=90"></script>
@@ -660,17 +665,22 @@
     <script src="js/spies.js?v=91"></script>
     <!-- Diplomazia (alleanze): puro, serve a game-actions/app/bot. Prima di app.js. -->
     <script src="js/diplomacy.js?v=98"></script>
-    <script src="js/wars.js?v=5"></script>
+    <script src="js/wars.js?v=6"></script>
     <script src="js/doctrines.js?v=107"></script>
     <!-- Obiettivi di prestigio (§10): catalogo puro, letto da app.js. Prima di app.js. -->
-    <script src="js/objectives.js?v=111"></script>
+    <script src="js/objectives.js?v=114"></script>
+    <script src="js/objectives-solo.js?v=5"></script>
+    <script src="js/mazzi-solo.js?v=2"></script>
     <script src="js/flags.js?v=4"></script>
-    <script src="js/app.js?v=153"></script>
-    <script src="js/game-actions.js?v=156"></script>
-    <script src="js/bot.js?v=144"></script>
-    <script src="js/player-board.js?v=177"></script>
+    <script src="js/app.js?v=159"></script>
+    <script src="js/game-actions.js?v=161"></script>
+    <script src="js/bot.js?v=147"></script>
+    <!-- Servono solo alla partita nuova del single player (js/solo.js). -->
+    <script src="js/setup.js?v=1"></script>
+    <script src="js/start-map.js?v=1"></script>
+    <script src="js/player-board.js?v=181"></script>
     <!-- ✝ Il Papa: la finestra dell'admin, solo senza codice d'invito (js/pope-chat.js). -->
-    <script src="js/pope-chat.js?v=4"></script>
+    <script src="js/pope-chat.js?v=5"></script>
 </body>
 
 </html>

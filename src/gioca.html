@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="it">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Timeline War</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600&display=swap">
+    <link rel="stylesheet" href="css/tokens.css?v=90">
+    <!-- PAGINA D'INGRESSO DEL SINGLE PLAYER: sceglie lo slot e il regno, poi
+         apre la plancia in modalità solo (js/solo.js). Non carica il motore
+         né Firebase: legge solo i riassunti degli slot e l'elenco dei regni
+         della mappa iniziale (data/start_map.json). -->
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            margin: 0; min-height: 100vh;
+            background: radial-gradient(ellipse at 50% 30%, #3b2d1d 0%, var(--bg-page) 75%);
+            color: var(--text); font-family: Georgia, 'Times New Roman', serif;
+            display: flex; justify-content: center; padding: 32px 16px 48px;
+        }
+        main { width: 100%; max-width: 560px; }
+        h1 {
+            font-family: 'Cinzel', serif; font-weight: 600; letter-spacing: .12em;
+            color: var(--gold-bright); text-align: center; font-size: 2.2rem; margin: 8px 0 4px;
+        }
+        .sub { text-align: center; color: var(--parchment-dim); margin: 0 0 28px; font-style: italic; }
+        h2 {
+            font-family: 'Cinzel', serif; font-size: 1rem; letter-spacing: .08em;
+            color: var(--gold); margin: 24px 0 10px; border-bottom: 1px solid var(--rule); padding-bottom: 6px;
+        }
+        .slot {
+            display: flex; align-items: center; gap: 12px;
+            background: var(--bg-panel-solid); border: 1px solid var(--rule-strong);
+            border-radius: var(--board-radius); padding: 12px 14px; margin-bottom: 10px;
+        }
+        .slot .swatch { width: 14px; align-self: stretch; border-radius: 4px; flex: none; }
+        .slot .info { flex: 1; min-width: 0; }
+        .slot .nome { color: var(--gold-bright); font-size: 1.05rem; }
+        .slot .det { color: var(--parchment-muted); font-size: .85rem; margin-top: 2px; }
+        .slot.vuoto .nome { color: var(--parchment-muted); font-style: italic; }
+        button, .btn {
+            font: inherit; color: var(--gold-bright); background: var(--btn-face);
+            border: 1px solid var(--gold-edge); border-radius: 6px; padding: 8px 14px;
+            cursor: pointer; text-decoration: none; white-space: nowrap;
+        }
+        button:hover, .btn:hover { background: var(--btn-face-hover); }
+        button.sec { color: var(--parchment-dim); border-color: var(--rule-strong); background: transparent; }
+        button.sec:hover { background: var(--bg-inset); }
+        .regni { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .regno {
+            text-align: left; display: flex; align-items: center; gap: 10px;
+            background: var(--bg-panel-solid); border: 1px solid var(--rule-strong);
+            border-left: 6px solid var(--c, #888); color: var(--text); padding: 10px 12px;
+        }
+        .regno small { display: block; color: var(--parchment-muted); font-size: .78rem; }
+        .regno:hover { border-color: var(--gold-edge); border-left-color: var(--c, #888); }
+        #scelta { display: none; }
+        .modi { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 6px; }
+        .modo {
+            text-align: left; background: var(--bg-panel-solid); border: 1px solid var(--rule-strong);
+            color: var(--text); padding: 10px 12px; white-space: normal;
+        }
+        .modo b { color: var(--gold-bright); font-weight: normal; display: block; }
+        .modo small { color: var(--parchment-muted); font-size: .8rem; }
+        .modo[aria-pressed="true"] { border-color: var(--gold-edge); box-shadow: inset 0 0 0 1px var(--gold-edge); background: var(--btn-face); }
+        .barra { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+        .piede { text-align: center; margin-top: 32px; }
+        .piede a { color: var(--parchment-dim); }
+        .nota { color: var(--parchment-muted); font-size: .85rem; margin: 8px 0 0; }
+        /* conferma fatta in casa: window.confirm nel pannello anteprima torna sempre false */
+        #conferma {
+            position: fixed; inset: 0; background: rgba(0, 0, 0, .6);
+            display: none; align-items: center; justify-content: center; padding: 16px; z-index: 10;
+        }
+        #conferma .box {
+            background: var(--bg-panel-solid); border: 1px solid var(--gold-edge);
+            border-radius: var(--board-radius); padding: 18px; max-width: 380px; width: 100%;
+        }
+        #conferma p { margin: 0 0 16px; white-space: pre-line; }
+        #conferma .acts { display: flex; justify-content: flex-end; gap: 8px; }
+        @media (max-width: 480px) {
+            h1 { font-size: 1.7rem; }
+            .regni { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+
+<body>
+    <main>
+        <h1>TIMELINE WAR</h1>
+        <p class="sub">Anno 1000. Un regno, otto secoli, dodici rivali.</p>
+
+        <section id="partite">
+            <h2>Le tue partite</h2>
+            <div id="slot-list"></div>
+            <p class="nota">Le partite restano su questo dispositivo, in questo browser.</p>
+        </section>
+
+        <section id="scelta">
+            <div class="barra">
+                <h2 id="scelta-titolo">Nuova partita</h2>
+                <button class="sec" id="scelta-annulla" type="button">Annulla</button>
+            </div>
+            <h2>Come si vince</h2>
+            <div class="modi" id="modi">
+                <button type="button" class="modo" data-v="obiettivi" aria-pressed="true">
+                    <b>🏆 Obiettivi</b><small>Il primo regno a 50 punti Prestigio vince.</small>
+                </button>
+                <button type="button" class="modo" data-v="conquista" aria-pressed="false">
+                    <b>⚔ Conquista</b><small>Vince chi resta l'unico regno in piedi.</small>
+                </button>
+            </div>
+            <h2>Il tuo regno</h2>
+            <div class="regni" id="regni"></div>
+            <p class="nota">Gli altri regni li guida l'IA; altri tre nascono a partita in corso (Turchi, Portogallo, Bulgaria). Si parte senza Capitale: è la prima cosa da costruire. Allo scadere del 1799 vince chi è in testa.</p>
+        </section>
+
+        <div class="piede"><a href="guida.html" target="_blank" rel="noopener">📜 Regolamento</a></div>
+    </main>
+
+    <div id="conferma" role="dialog" aria-modal="true">
+        <div class="box">
+            <p id="conferma-testo"></p>
+            <div class="acts">
+                <button class="sec" id="conferma-no" type="button">Annulla</button>
+                <button id="conferma-si" type="button">Conferma</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/solo.js?v=4"></script>
+    <script>
+    (function () {
+        'use strict';
+        const SM = window.SoloMode;
+        const $ = id => document.getElementById(id);
+        let slotScelto = null;
+        let vittoria = 'obiettivi';
+        document.querySelectorAll('#modi .modo').forEach(b => {
+            b.onclick = () => {
+                vittoria = b.dataset.v;
+                document.querySelectorAll('#modi .modo').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+            };
+        });
+
+        function quando(ts) {
+            if (!ts) return '';
+            const d = new Date(ts);
+            return d.toLocaleDateString('it-IT', { day: 'numeric', month: 'short' }) + ', ' +
+                d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+        }
+
+        function conferma(testo, ok, onSi) {
+            $('conferma-testo').textContent = testo;
+            $('conferma-si').textContent = ok;
+            $('conferma').style.display = 'flex';
+            $('conferma-si').onclick = () => { $('conferma').style.display = 'none'; onSi(); };
+            $('conferma-no').onclick = () => { $('conferma').style.display = 'none'; };
+        }
+
+        function el(tag, cls, text) {
+            const e = document.createElement(tag);
+            if (cls) e.className = cls;
+            if (text !== undefined) e.textContent = text;
+            return e;
+        }
+
+        function renderSlots() {
+            const list = $('slot-list');
+            list.innerHTML = '';
+            SM.slots().forEach(({ n, meta }) => {
+                const row = el('div', 'slot' + (meta ? '' : ' vuoto'));
+                const sw = el('div', 'swatch');
+                sw.style.background = meta ? meta.colore : 'var(--rule)';
+                const info = el('div', 'info');
+                if (meta) {
+                    info.appendChild(el('div', 'nome', meta.regno));
+                    const modo = meta.vittoria === 'conquista' ? 'conquista' : 'obiettivi';
+                    const esito = meta.esito === 'vittoria' ? ' · 🏆 vinta' : (meta.esito === 'sconfitta' ? ' · ✝ persa' : '');
+                    info.appendChild(el('div', 'det', 'Turno ' + meta.turno + ' · anno ' + meta.anno + ' · a ' + modo + esito +
+                        (meta.quando ? ' · ' + quando(meta.quando) : '')));
+                } else {
+                    info.appendChild(el('div', 'nome', 'Slot ' + n + ' libero'));
+                }
+                row.append(sw, info);
+                if (meta) {
+                    const go = el('button', '', 'Continua');
+                    go.type = 'button';
+                    go.onclick = () => { location.href = 'play.html?solo=' + n; };
+                    const del = el('button', 'sec', '✕');
+                    del.type = 'button';
+                    del.title = 'Elimina la partita';
+                    del.setAttribute('aria-label', 'Elimina la partita dello slot ' + n);
+                    del.onclick = () => conferma('Eliminare la partita di ' + meta.regno +
+                        ' (turno ' + meta.turno + ')?\nNon si potrà recuperare.', 'Elimina',
+                        () => { SM.remove(n); renderSlots(); });
+                    row.append(go, del);
+                } else {
+                    const nuova = el('button', '', 'Nuova partita');
+                    nuova.type = 'button';
+                    nuova.onclick = () => apriScelta(n);
+                    row.append(nuova);
+                }
+                list.appendChild(row);
+            });
+        }
+
+        // L'elenco dei regni è quello della mappa iniziale: chi ha province all'anno 1000.
+        let regniCache = null;
+        function caricaRegni() {
+            if (regniCache) return Promise.resolve(regniCache);
+            return fetch('data/start_map.json', { cache: 'no-cache' })
+                .then(r => r.json())
+                .then(d => {
+                    const conta = {};
+                    Object.values(d.provinces || {}).forEach(nome => { conta[nome] = (conta[nome] || 0) + 1; });
+                    regniCache = (d.players || []).filter(p => conta[p.name])
+                        .map(p => ({ id: p.id, name: p.name, color: p.color, province: conta[p.name] }));
+                    return regniCache;
+                });
+        }
+
+        function apriScelta(n) {
+            slotScelto = n;
+            $('partite').style.display = 'none';
+            $('scelta').style.display = 'block';
+            $('scelta-titolo').textContent = 'Nuova partita';
+            const box = $('regni');
+            box.innerHTML = '<p class="nota">Carico i regni…</p>';
+            caricaRegni().then(regni => {
+                box.innerHTML = '';
+                regni.forEach(r => {
+                    const b = el('button', 'regno');
+                    b.type = 'button';
+                    b.style.setProperty('--c', r.color);
+                    const t = el('span');
+                    t.appendChild(document.createTextNode(r.name));
+                    t.appendChild(el('small', '', r.province + (r.province === 1 ? ' provincia' : ' province')));
+                    b.appendChild(t);
+                    b.onclick = () => {
+                        location.href = 'play.html?solo=' + slotScelto + '&nuova=1&regno=' + r.id + '&vittoria=' + vittoria;
+                    };
+                    box.appendChild(b);
+                });
+            }).catch(() => {
+                box.innerHTML = '<p class="nota">Non riesco a leggere i regni. Ricarica la pagina.</p>';
+            });
+        }
+
+        $('scelta-annulla').onclick = () => {
+            $('scelta').style.display = 'none';
+            $('partite').style.display = 'block';
+        };
+
+        renderSlots();
+    })();
+    </script>
+</body>
+
+</html>

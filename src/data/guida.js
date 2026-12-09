@@ -415,8 +415,37 @@ const GUIDA = [
 <li><b>Nobiltà forte</b> (estremo): <b>1 cavaliere gratis a ogni turno</b>, da schierare dove vuoi (dal turno 11).</li>
 <li><b>Popolo forte</b> (estremo): <b>+100 monete</b> a ogni turno.</li>
 </ul>
-<p><b>Concedi un feudo</b> (verso la nobiltà): su una tua provincia non Capitale con almeno 5 uomini. La provincia diventa <b>terra di nessuno per sempre</b>; gli uomini restano lì come presidio e ogni costruzione viene distrutta.</p>`,
-  vedi: ['cavalieri', 'popolarita'] },
+<p>L'ago ha 5 gradi: <b>Nobiltà forte</b>, <b>Pro-nobiltà</b>, <b>Equilibrio</b>, <b>Pro-popolo</b>, <b>Popolo forte</b>. Non si sceglie a mano: lo spostano i <b>decreti</b>.</p>
+<p>La Popolarità decide <b>quanto</b> ricevi, la politica <b>come si divide</b>. In Equilibrio reclute e risorse seguono la tabella della Popolarità. Verso la nobiltà ricevi <b>+1 recluta e −1 risorsa</b>; verso il popolo <b>+1 risorsa e −1 recluta</b>. Il totale non cambia: se un lato non ha niente da togliere, il malus passa all'altro.</p>
+<p>I gradi estremi aggiungono un privilegio:</p>
+<ul>
+<li><b>Nobiltà forte</b>: <b>1 cavaliere gratis a ogni turno</b>, da schierare dove vuoi (dal turno 11). Quelli non presi si accumulano.</li>
+<li><b>Popolo forte</b>: <b>+100 monete</b> a ogni turno.</li>
+</ul>`,
+  vedi: ['decreti', 'cavalieri', 'popolarita'] },
+
+{ id: 'decreti', cat: 'Popolarità e politica', titolo: 'Decreti del Consiglio della Corona',
+  tag: 'decreto decreti consiglio corona torneo corvee feudo decime granai affranca servi franchigia seduta straordinario',
+  testo: `<p>Un decreto sposta la politica di <b>un passo</b> verso la nobiltà o verso il popolo, e ha sempre un prezzo.</p>
+<p><b>Quando</b>: solo mentre siede il <b>Consiglio della Corona</b>, due volte per ciclo (10 turni):</p>
+<ul>
+<li><b>Consiglio d'apertura</b>: i primi 3 turni del ciclo (turni 1-3, 11-13, 21-23…). Un regno nato da un evento lo ha anche nei suoi primi 3 turni.</li>
+<li><b>Consiglio straordinario</b>: il 7° turno del ciclo (turni 7, 17, 27…), un turno solo.</li>
+</ul>
+<p>Ogni seduta vale <b>un decreto solo</b>. Si emana in qualunque fase del tuo turno e non la consuma. <b>Senza Capitale il Consiglio non siede</b>: niente decreti, e la politica resta ferma dov'era.</p>
+<p><b>Il ritorno all'Equilibrio</b>: all'inizio di ogni ciclo l'ago torna indietro di un passo. Chi era a un estremo scende al moderato e perde il privilegio finché non emana un altro decreto. I favori si dimenticano: i decreti servono anche solo a mantenere la politica che hai.</p>
+<p>Non puoi emanare un decreto che spingerebbe oltre l'estremo, né lo stesso decreto due volte nella stessa seduta. Su una provincia può esserci un solo decreto in corso.</p>
+<table><tr><th>Decreto</th><th>Verso</th><th>Prezzo</th><th>Effetto</th></tr>
+<tr><td>🏆 Bandisci un torneo</td><td>Nobiltà</td><td>200 monete + 2 Bestiame</td><td>Dal turno dopo, 1 cavaliere gratis da reclutare in Costruisci (dal ciclo II)</td></tr>
+<tr><td>⛏ Corvée per i signori</td><td>Nobiltà</td><td>Una tua provincia con risorsa, collegata, non Capitale</td><td>+2 Pietra subito; quella provincia non raccoglie fino a fine ciclo</td></tr>
+<tr><td>🏰 Concedi un feudo</td><td>Nobiltà</td><td>Una tua provincia non Capitale con almeno 5 uomini (cavalieri compresi)</td><td>La provincia torna <b>terra di nessuno per sempre</b>: gli uomini restano lì come presidio (i mercenari diventano fanti), ogni costruzione e nave si distrugge</td></tr>
+<tr><td>💰 Esenta dalle decime</td><td>Popolo</td><td>300 monete</td><td>Nessun altro effetto</td></tr>
+<tr><td>🌾 Apri i granai</td><td>Popolo</td><td>3 Grano</td><td>Nessun altro effetto</td></tr>
+<tr><td>🔓 Affranca i servi</td><td>Popolo</td><td>2 uomini (oltre al presidio) da una tua provincia con risorsa, collegata</td><td>Fino a fine ciclo quella provincia rende +1 della sua risorsa</td></tr>
+<tr><td>📜 Carta di franchigia</td><td>Popolo</td><td>Una tua Città, non Capitale</td><td>Dal turno dopo, quella Città non paga tasse per 3 turni</td></tr></table>
+<p>Per ogni ceto c'è un decreto in monete, uno in risorse e uno che si paga sulla mappa: una strada resta sempre aperta, qualunque cosa ti manchi.</p>
+<p>Corvée e affrancamento valgono solo su province <b>collegate</b>: su una scollegata non si raccoglie comunque. Se perdi la provincia, il suo decreto si spegne.</p>`,
+  vedi: ['politica', 'cavalieri', 'tasse'] },
 
 /* ---------------- MARE ---------------- */
 { id: 'nave', cat: 'Mare', titolo: 'Nave',

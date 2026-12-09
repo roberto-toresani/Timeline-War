@@ -410,6 +410,9 @@
         const turn = R().turn();
         const seed = !!(opts && opts.seed);
         let province = 0, soldati = 0, target = 0;
+        // Catena di blocco del single player (GameRules.SOLO_BARRIER): solo al seed
+        // di una partita solo, quelle neutrali partono da 5.
+        const catena = seed && R().solo && R().solo() && GR().soloBarrierGarrison;
         E().allPaths().forEach(path => {
             if (E().owner(path)) return;
             // Le terre lontane (Americhe, Asia, Africa sub-sahariana — corridoio
@@ -419,7 +422,8 @@
             // alla sua zona, non una volta sola per tutta la mappa.
             const c = E().provinceCenter(path);
             const far = !!(c && GR().isFarProvince(c.x, c.y));
-            const tgt = GR().neutralGarrison(turn, far);
+            const tgt = Math.max(GR().neutralGarrison(turn, far),
+                catena ? GR().soloBarrierGarrison(path.id) : 0);
             // crescita del decennio: 0 di norma, 1 nel giro che scavalca una soglia.
             const grow = tgt - GR().neutralGarrison(turn - 1, far);
             const cur = E().countPiece(path, 'soldato');
@@ -845,6 +849,10 @@
         } else {
             ordine = ordine.slice();
         }
+        // Lo stato `solo` nasce DOPO prepareGame (solo.js lo imposta fra i due
+        // tempi): la catena di blocco del single player si posa qui. Alle altre
+        // neutrali non cambia nulla (sono già alla quota del decennio).
+        if (R().solo && R().solo()) garrisonNeutrals({ seed: true });
         for (let i = ordine.length - 1; i > 0; i--) {
             const j = Math.floor(Math.random() * (i + 1));
             [ordine[i], ordine[j]] = [ordine[j], ordine[i]];
@@ -1240,7 +1248,10 @@
             player.obiettiviCiclo = OB().generate(player.name, ctx, {
                 ciclo: nuovoCiclo, capitolo: player.capitolo,
                 intensita: player.intensita, ritmo: ritmo,
-                turno: R().turn(), calibra: true
+                turno: R().turn(), calibra: true,
+                // Single player: obiettivi dai mazzi (js/objectives-solo.js).
+                solo: R().solo ? R().solo() : null,
+                eventi: (R().eventi && R().eventi() && R().eventi().fatti) || []
             });
             // I contatori per-ciclo (Popolarità/tassazione turno per turno) hanno
             // fatto il loro dovere per il ciclo appena valutato: si azzerano per
@@ -1410,7 +1421,12 @@
     // vive in R().eventi() = { attivi:[{id,dal,fino,stato}], fatti:[id…] }; `fatti`
     // è la guardia anti-doppio-scatto — uno spawn NON è idempotente.
     function eventsBook() {
-        return (EV() && Array.isArray(EV().EVENTS)) ? EV().EVENTS : [];
+        const book = (EV() && Array.isArray(EV().EVENTS)) ? EV().EVENTS : [];
+        // Single player: in gioco solo i 10 regni iniziali + i 3 nati dopo
+        // (regola dell'utente, 2026-12-09) — niente Nordici, Delhi, Giappone, Siam.
+        const solo = R().solo ? R().solo() : null;
+        const fuori = EV() && EV().SOLO_ESCLUSI;
+        return (solo && fuori) ? book.filter(e => !fuori.has(e.id)) : book;
     }
     function eventStore() {
         const s = R().eventi ? R().eventi() : null;
@@ -4618,12 +4634,13 @@
         }
         const nemicoId = W().leaderOf(w, W().other(lato));
         const rotti = breakPactsForWar(player, nemicoId);
-        w.membri.push({ id: player.id, lato, capo: false, dal: R().turn(), ritiro: null });
+        w.membri.push({ id: player.id, lato, capo: false, dal: R().turn(), entrato: null, ritiro: null });
         warNotifyMembers(w, { tipo: 'guerraAlleato', conNome: player.name, lato,
             capoNome: nameOf(W().leaderOf(w, lato)) }, player.id);
         E().refresh(); E().save();
         return done('Ti sei schierato con ' + nameOf(W().leaderOf(w, lato)) + ' contro ' + nameOf(nemicoId) +
-            ': ogni turno ti vale ' + W().ALLY_QUOTA + ' monete se vincete.' + rotti, { prov: homeId(player) });
+            '. Entri in guerra col primo attacco contro ' + nameOf(nemicoId) + ' o i suoi alleati: da quel turno ' +
+            'maturi ' + W().ALLY_QUOTA + ' monete a turno.' + rotti, { prov: homeId(player) });
     }
 
     function leaveWar(player, warId) {
@@ -4633,6 +4650,13 @@
         const m = W().memberOf(w, player.id);
         if (!m || m.ritiro != null) return fail('Non sei schierato in questa guerra.');
         if (m.capo) return fail('Chi guida lo schieramento non si ritira: può solo arrendersi o fare pace.');
+        // Solo schierato (mai entrato): esce e basta, non ha nulla in conto.
+        if (!W().entered(m)) {
+            w.membri.splice(w.membri.indexOf(m), 1);
+            warNotifyMembers(w, { tipo: 'guerraRitiro', conNome: player.name }, player.id);
+            E().refresh(); E().save();
+            return done('Non sei più schierato: non eri entrato in guerra, non paghi e non incassi nulla.', { prov: homeId(player) });
+        }
         m.ritiro = R().turn();
         warNotifyMembers(w, { tipo: 'guerraRitiro', conNome: player.name }, player.id);
         E().refresh(); E().save();
@@ -4751,6 +4775,24 @@
             'Quel che non avevi diventa debito (al massimo ' + W().DEBT_MAX + ' a turno).', { prov: homeId(player) });
     }
     // Attaccare l'aggressore (o un suo alleato) vale come risposta.
+    // INGRESSO IN GUERRA: il primo attacco (anche respinto, anche sbarco o
+    // corpo di spedizione) di uno schierato contro il capo nemico o un suo
+    // alleato in campo lo fa entrare da questo turno. Torna il testo da accodare.
+    function warEntryByAttack(player, difRegno) {
+        let testo = '';
+        openWars().forEach(w => {
+            const m = W().memberOf(w, player.id);
+            if (!m || m.capo || m.ritiro != null || W().entered(m)) return;
+            const n = W().memberOf(w, difRegno.id);
+            if (!n || n.ritiro != null || n.lato !== W().other(m.lato)) return;
+            m.entrato = R().turn();
+            warNotifyMembers(w, { tipo: 'guerraEntrato', conNome: player.name,
+                capoNome: nameOf(W().leaderOf(w, m.lato)) }, player.id);
+            testo += ' Sei entrato in guerra al fianco di ' + nameOf(W().leaderOf(w, m.lato)) +
+                ': da questo turno maturi ' + W().ALLY_QUOTA + ' monete a turno.';
+        });
+        return testo;
+    }
     function warReplyByAttack(player, difRegno) {
         openWars().forEach(w => {
             if (!W().awaitingReply(w) || !sameId(w.dif, player.id)) return;
@@ -5789,7 +5831,7 @@
         noticeCorpsReturn(rientri, null, player);
         msg += corpsReturnText(rientri, player);
         // GUERRA DICHIARATA: colpire chi si è appena arreso costa prestigio.
-        if (difRegno) { msg += warResaPenalty(player, difRegno); warReplyByAttack(player, difRegno); }
+        if (difRegno) { msg += warResaPenalty(player, difRegno); warReplyByAttack(player, difRegno); msg += warEntryByAttack(player, difRegno); }
 
         E().redrawProvince(from);
         E().redrawProvince(to);
@@ -7052,6 +7094,9 @@
         if (res.attackerWins) rientri = rientri.concat(homeCorps(player, c => c.prov === toId));
         noticeCorpsReturn(rientri, null, player);
         msg += corpsReturnText(rientri, player);
+        // GUERRA DICHIARATA: anche il corpo di spedizione risponde all'ultimatum,
+        // fa entrare in guerra e paga il colpo dopo la resa, come l'attacco normale.
+        if (difRegno) { msg += warResaPenalty(player, difRegno); warReplyByAttack(player, difRegno); msg += warEntryByAttack(player, difRegno); }
 
         E().redrawProvince(to);
         E().redrawRoads();

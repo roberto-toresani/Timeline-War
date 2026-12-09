@@ -856,6 +856,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function resolvePlayer() {
         invitePinned = false;
+        // SINGLE PLAYER (js/solo.js): si comanda il solo regno umano, come col
+        // link d'invito — niente cambio regno, mappa generale né editor.
+        if (window.SoloMode && window.SoloMode.active) {
+            const me = humanPlayers()[0] || null;
+            if (me) invitePinned = true;
+            return me;
+        }
         const code = new URLSearchParams(location.search).get('p');
         if (code) {
             // Col codice d'invito si comanda QUEL regno e nessun altro. I codici
@@ -894,6 +901,9 @@ document.addEventListener('DOMContentLoaded', () => {
         if (sw) sw.style.display = single ? 'none' : '';
         const spec = $('board-spectate');
         if (spec) spec.style.display = single ? 'none' : '';
+        // Single player: al posto dell'editor, il ritorno all'elenco delle partite.
+        const solo = !!(window.SoloMode && window.SoloMode.active);
+        ['board-solo-menu', 'lm-solo-menu'].forEach(id => { const a = $(id); if (a) a.style.display = solo ? '' : 'none'; });
     }
 
     // ---------- utilità di render ----------
@@ -7341,7 +7351,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const capo = warPlayer(window.Wars.leaderOf(w, lato));
         const base = (capo && capo.color) || WAR_COL[lato];
         const alleati = window.Wars.members(w, lato)
-            .filter(m => !m.capo && m.ritiro == null)
+            .filter(m => !m.capo && m.ritiro == null && window.Wars.entered(m))
             .map(m => warPlayer(m.id)).filter(p => p && p.color);
         if (!alleati.length) return base;
         const c = warRgb(base);
@@ -7374,11 +7384,13 @@ document.addEventListener('DOMContentLoaded', () => {
         warBoxCache.set(pt.id, b);
         return b;
     }
-    // Il nome dello schieramento: capo + alleati ancora schierati (wars.js).
+    // Il nome dello schieramento: capo + alleati ENTRATI in guerra (wars.js),
+    // nell'ordine d'ingresso. Gli schierati non ancora entrati non lo firmano.
     function warSideName(w, lato) {
-        const nomi = window.Wars.members(w, lato)
-            .filter(m => m.capo || m.ritiro == null)
-            .sort((x, y) => (y.capo ? 1 : 0) - (x.capo ? 1 : 0))
+        const Wr = window.Wars;
+        const nomi = Wr.members(w, lato)
+            .filter(m => m.capo || (m.ritiro == null && Wr.entered(m)))
+            .sort((x, y) => (y.capo ? 1 : 0) - (x.capo ? 1 : 0) || (Wr.entryOf(x) - Wr.entryOf(y)))
             .map(m => (warPlayer(m.id) || {}).name);
         return window.Wars.allianceName(nomi);
     }
@@ -7423,9 +7435,11 @@ document.addEventListener('DOMContentLoaded', () => {
             const d = pt.getAttribute('d'); if (!d) return;
             const owner = R.engine.owner ? R.engine.owner(pt) : null;
             const m = owner ? lato[owner] : null;
-            // Tutto lo schieramento, capo e alleati, nel colore del lato.
+            // Tutto lo schieramento, capo e alleati, nel colore del lato; chi è
+            // solo schierato (non ancora entrato) in chiaro.
             const fill = !m ? (owner ? '#d8cba8' : '#e9e0c9') : col[m.lato];
-            parti.push('<path d="' + d + '" fill="' + fill + '"/>');
+            const op = m && !window.Wars.entered(m) ? ' fill-opacity="0.4"' : '';
+            parti.push('<path d="' + d + '" fill="' + fill + '"' + op + '/>');
             if (m && m.lato === 'B' && clash) parti.push('<path d="' + d + '" fill="url(#' + hatchId + ')" stroke="none"/>');
         });
         const wrap = document.createElement('div');
@@ -7454,15 +7468,17 @@ document.addEventListener('DOMContentLoaded', () => {
         Wr.members(w, lato).forEach(m => {
             const p = warPlayer(m.id);
             const row = document.createElement('div');
-            row.className = 'bp-war-member' + (m.ritiro != null ? ' gone' : '') +
+            const dentro = Wr.entered(m);
+            row.className = 'bp-war-member' + (m.ritiro != null ? ' gone' : '') + (!dentro ? ' pledged' : '') +
                 (String(m.id) === String(player.id) ? ' me' : '');
             row.innerHTML = '<span class="bp-war-dot" style="background:' + (p && p.color || '#888') + '"></span>' +
                 '<span class="bp-war-flag">' + (p ? flagHTML(p.name, p.color, 22) : '') + '</span>' +
                 '<span class="bp-war-name"></span>' +
-                '<span class="bp-war-quota" title="' + (m.capo ? Wr.LEADER_QUOTA : Wr.ALLY_QUOTA) + ' a turno">' +
-                Wr.quotaOf(w, m, t) + '</span>';
+                '<span class="bp-war-quota" title="' + (dentro ? (m.capo ? Wr.LEADER_QUOTA : Wr.ALLY_QUOTA) + ' a turno'
+                    : 'Schierato: entra in guerra col primo attacco') + '">' +
+                (dentro ? Wr.quotaOf(w, m, t) : '—') + '</span>';
             row.querySelector('.bp-war-name').textContent = (m.capo ? '👑 ' : '') + (p ? p.name : 'Regno scomparso') +
-                (m.ritiro != null ? ' (ritirato)' : '');
+                (m.ritiro != null ? ' (ritirato)' : !dentro ? ' (schierato)' : '');
             col.appendChild(row);
         });
         return col;
@@ -7497,7 +7513,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const costo = document.createElement('div');
         costo.className = 'bp-war-cost';
         const totA = Wr.sideTotal(w, 'A', t), totB = Wr.sideTotal(w, 'B', t);
-        const alleati = (w.membri || []).filter(m => !m.capo && m.ritiro == null).length;
+        const alleati = (w.membri || []).filter(m => !m.capo && m.ritiro == null && Wr.entered(m)).length;
         const perTurno = Wr.LEADER_QUOTA * 2 + Wr.ALLY_QUOTA * alleati;
         costo.innerHTML = 'Bottino maturato: <b>' + totA + '</b> da una parte, <b>' + totB +
             '</b> dall’altra. Cresce di <b>' + perTurno + '</b> monete a turno. Chi perde paga la sua parte, ' +
@@ -7527,9 +7543,13 @@ document.addEventListener('DOMContentLoaded', () => {
             const st = Wr.stakeOf(w, player.id, t);
             const mio = document.createElement('div');
             mio.className = 'bp-war-stake';
+            const nemicoCapo = warPlayer(Wr.leaderOf(w, Wr.other(me.lato)));
             mio.textContent = st.ritirato
                 ? 'Ti sei ritirato: se il tuo schieramento perde paghi ' + st.paga + ' monete, se vince non incassi.'
-                : 'Se vincete incassi ' + st.incasso + ' monete. Se perdete ne paghi ' + st.paga + '.';
+                : !st.entrato
+                    ? 'Sei schierato, ma non ancora in guerra: entri col primo attacco contro ' +
+                      (nemicoCapo ? nemicoCapo.name : '?') + ' o i suoi alleati. Fino ad allora non paghi e non incassi.'
+                    : 'Se vincete incassi ' + st.incasso + ' monete. Se perdete ne paghi ' + st.paga + '.';
             box.appendChild(mio);
         }
 
@@ -7547,8 +7567,9 @@ document.addEventListener('DOMContentLoaded', () => {
                             window.Diplomacy.pactsWith(player, nemico.id).length;
                         R.confirm({
                             title: 'Schierarti con ' + (capo ? capo.name : '?') + '?',
-                            text: 'Ogni turno di guerra ti vale ' + Wr.ALLY_QUOTA + ' monete se vincete, ' +
-                                'e ne paghi altrettante se perdete. Non sei obbligato a combattere.' +
+                            text: 'Schierarti è una dichiarazione d’intenti: entri in guerra col primo attacco contro ' +
+                                (nemico ? nemico.name : '?') + ' o i suoi alleati. Da quel turno maturi ' + Wr.ALLY_QUOTA +
+                                ' monete a turno se vincete, e ne paghi altrettante se perdete.' +
                                 (patti ? '\nI tuoi patti con ' + nemico.name + ' si rompono.' : ''),
                             ok: 'Schierati', cancel: 'Aspetta', tone: patti ? 'danger' : undefined
                         }, () => run(GA().joinWar(player, w.id, lato)));
@@ -7603,8 +7624,10 @@ document.addEventListener('DOMContentLoaded', () => {
             } else {
                 acts.appendChild(actionButton('↩ Ritirati', null, turnWhy, () => R.confirm({
                     title: 'Ritirarti dalla guerra?',
-                    text: 'Non costa nulla, ma la tua quota (' + Wr.quotaOf(w, me, t) + ' monete) resta: ' +
-                        'se il tuo schieramento perde la paghi, se vince non incassi.',
+                    text: !Wr.entered(me)
+                        ? 'Non eri ancora entrato in guerra: esci e basta, senza pagare né incassare.'
+                        : 'Non costa nulla, ma la tua quota (' + Wr.quotaOf(w, me, t) + ' monete) resta: ' +
+                          'se il tuo schieramento perde la paghi, se vince non incassi.',
                     ok: 'Mi ritiro', cancel: 'Resto', tone: 'danger'
                 }, () => run(GA().leaveWar(player, w.id)))));
             }
@@ -8046,6 +8069,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 '. Puoi schierarti dal foglio 🕊 Diplomazia: chi entra prima incassa di più.';
             case 'guerraAlleato': return a.conNome + ' si è schierato con ' + lato + ' nella guerra ' + (a.guerraNome || '') + '.';
             case 'guerraRitiro': return a.conNome + ' si è ritirato dalla guerra ' + (a.guerraNome || '') + '.';
+            case 'guerraEntrato': return a.conNome + ' è entrato in guerra al fianco di ' + (a.capoNome || '?') +
+                ' nella guerra ' + (a.guerraNome || '') + ': ha sferrato il primo attacco.';
             case 'guerraPaceProposta': return a.conNome + ' propone la pace bianca: nessuno paga. Rispondi dal foglio 🕊 Diplomazia.';
             case 'guerraPace': return 'Pace bianca nella guerra ' + (a.guerraNome || '') + ': nessuno paga.';
             case 'guerraVinta': return 'Vittoria nella guerra ' + (a.guerraNome || '') + ': ' + a.conNome +
@@ -9153,7 +9178,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // ---------- avvio ----------
 
-    R.onRefresh = render;
+    // Single player: dopo ogni ridisegno si controlla la fine partita (js/solo.js).
+    R.onRefresh = function () {
+        render();
+        if (window.SoloMode && window.SoloMode.active && window.SoloMode.checkEnd) {
+            try { window.SoloMode.checkEnd(); } catch (e) { console.error('fine partita:', e); }
+        }
+    };
 
     // I turni dell'IA (js/bot.js) arrivano qui: la mappa si ridisegna da sola
     // (ogni azione chiama refresh), a noi resta da raccontare cosa è successo e,
@@ -9180,6 +9211,11 @@ document.addEventListener('DOMContentLoaded', () => {
     applyLite();
 
     function boot(attempt) {
+        // Single player, partita nuova: solo.js la sta preparando (mappa
+        // iniziale, sorteggio, avvio). Si aspetta, senza contare i tentativi.
+        const SM = window.SoloMode;
+        if (SM && SM.active && !SM.ready) { showSoloWait(); setTimeout(() => boot(attempt), 250); return; }
+        if (SM && SM.active && SM.error) { showSoloWait(SM.error); return; }
         let player = resolvePlayer();
         const hasCode = !!new URLSearchParams(location.search).get('p');
         // Più regni tuoi (solitaria, o 2+ regni con l'IA sugli altri): la plancia si
@@ -9247,6 +9283,25 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         if (attempt < maxAttempts) { setTimeout(() => boot(attempt + 1), 120); return; }
         showPicker();
+    }
+
+    // Cartello d'attesa della partita single player (o del suo errore).
+    function showSoloWait(errore) {
+        const box = $('board-picker');
+        if (!box) return;
+        const h = box.querySelector('h2'), p = box.querySelector('p');
+        if (h) h.textContent = errore ? 'Partita non creata' : 'Preparo la partita…';
+        if (p) p.textContent = errore ? errore : 'Il mondo dell’anno 1000 si sta disponendo sulla mappa.';
+        const list = $('board-picker-list');
+        if (list) {
+            list.innerHTML = '';
+            if (errore) {
+                const a = document.createElement('a');
+                a.href = 'gioca.html'; a.className = 'board-pick'; a.textContent = '← Torna al menu';
+                list.appendChild(a);
+            }
+        }
+        box.style.display = 'flex';
     }
 
     let inviteWaitFrom = 0;

@@ -273,6 +273,22 @@
         return Math.min(NEUTRAL_MAX, n);
     }
 
+    // LA CATENA DI BLOCCO DEL SINGLE PLAYER (regola dell'utente). Mori, Abbasidi
+    // e Rus' hanno davanti Africa, Asia centrale e Siberia vuote: senza un argine
+    // si allargano senza limiti e vincono quasi tutte le partite simulate. Una
+    // catena di terre di nessuno parte con 5 uomini invece di 2 e frena la prima
+    // espansione. Vale SOLO per le partite single player nuove (stato `solo`) ed
+    // è un presidio di partenza: poi la provincia segue la crescita normale
+    // (non sale finché la quota del decennio non supera 5).
+    const SOLO_BARRIER = new Set([
+        'Nenetsia', 'Galich', 'Vyatka', 'Ufa', 'Aktobe', 'Khiva', 'Khorasan', 'Sistan',
+        'Dongola', 'Darfur', 'Chad', 'Outer_Hausaland', 'Volta',
+        'Eastern_Mali', 'Western_Mali', 'Mauritania',
+        'Timbuktu', 'Inner_Mauritania', 'West_Sahara'
+    ]);
+    const SOLO_BARRIER_GARRISON = 5;
+    function soloBarrierGarrison(id) { return SOLO_BARRIER.has(id) ? SOLO_BARRIER_GARRISON : 0; }
+
     // RAZZIE DELLE TERRE DI NESSUNO (regola dell'utente). Una neutrale marcia
     // contro un vicino di fede diversa SOLO in schiacciante superiorità: tre
     // attaccanti per ogni difensore. Il presidio minimo (§5) vale anche per loro,
@@ -1067,6 +1083,7 @@
         NEUTRAL_START, NEUTRAL_EVERY, NEUTRAL_STEP, NEUTRAL_MAX, neutralGarrison, CONQUEST_BOUNTY, PRESTIGE_CAPITAL, PRESTIGE_CITY, PRESTIGE_CAPITAL_LOST,
         FAR_UNTIL_TURN, FAR_GARRISON_LATE, isFarProvince,
         NEUTRAL_RAID_RATIO, neutralCanRaid, neutralSafeGarrison, PAPAL_NEUTRALS, isPapalNeutral,
+        SOLO_BARRIER, SOLO_BARRIER_GARRISON, soloBarrierGarrison,
         TRADE_RATE, TRADE_MAX_PENDING, TRADE_MAX_UNITS, TRADE_EXPIRY,
         GOLD_UNIT, TRADE_MAX_GOLD, isTradeGood, checkGoods,
         ROUTE_BONUS, ROUTE_MAX_TYPES, ROUTE_MAX_UNITS, ROUTE_PER_MARKET, ROUTE_BREAK_TURNS, checkRouteGoods,

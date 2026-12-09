@@ -598,8 +598,12 @@
     // un piano, non toccano niente. (La peste non ha bisogno di un pianificatore
     // a parte: il suo piano è GameRules.plagueTier, letto da plagueRound qui sopra.)
 
+    // Single player: eventi che NON scattano (regni fuori dai 13 in gioco).
+    // I filtra eventsBook in game-actions.js quando lo stato ha `solo`.
+    const SOLO_ESCLUSI = new Set(['regni-nordici', 'sultanato-delhi', 'impero-giapponese', 'regno-ayutthaya']);
+
     root.Events = {
-        EVENTS,
+        EVENTS, SOLO_ESCLUSI,
         startingAt, activeAt, byId
     };
 

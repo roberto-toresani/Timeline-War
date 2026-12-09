@@ -108,3 +108,9 @@ Costi fissi: Apple 99 $/anno, Google 25 $ una tantum, commissione store 15% sott
   salvo nome e fluidità della mappa da telefono (fatta: vedi `docs/design/MAPPA_GRAFICA.md`).
   Tutorial = guida della plancia + regolamento `guida.html`. Inglese per ultimo; fine partita
   subito dopo. Restano: modalità single player locale, plancia da telefono ripensata (UI), tutorial.
+- 2026-12-08 — **Modalità single player in locale** (`gioca.html`, `js/solo.js`): 3 slot sul
+  dispositivo (localStorage, ~100–150 KB a partita), scelta del regno fra i 10, bot nella scheda
+  a 100 ms/azione (giro dei 9 bot ~10 s su computer), ripresa anche a metà giro dei bot, menu ⋯
+  → "Le tue partite". Firebase spento: la partita online non è raggiungibile da lì. Obiettivi dei
+  cicli successivi generati dal motore (binari scritti fino al 1799). Restano: UI telefono
+  ripensata, tutorial, fine partita, livelli di difficoltà, inglese.

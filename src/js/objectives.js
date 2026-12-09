@@ -242,10 +242,18 @@
     const INDIA_KHALJI = new Set(['Gujarat', 'Central_India', 'Sindh', 'Awadh']);
     const GIAPPONE_ISOLE = new Set(['Kyushu', 'Chubu', 'Kanto', 'Tohoku']);
     const COREA_SUD = new Set(['Busan', 'Yangho', 'Seoul']);
+    // Regioni dei mazzi del single player (js/objectives-solo.js).
+    const FIANDRE = new Set(['Flanders', 'French_Low_Countries', 'Wallonia', 'Lowlands', 'Holland', 'Gelre']);
+    const ITALIA_SUD_SICILIA = new Set(['Abruzzo', 'Campania', 'Apulia', 'Calabria', 'Sicily']);
+    const SAHEL = new Set(['Mauritania', 'Inner_Mauritania', 'Western_Mali', 'Eastern_Mali', 'Timbuktu', 'Niger']);
+    const NORDAFRICA = new Set([...EGYPT, 'Libya', 'Libyan_Desert', ...MAGHREB]);
+    const POLONIA_EST_RUTENIA = new Set([...POLONIA_EST, ...RUTENIA]);
+    const CARAIBI = new Set(['Cuba', 'Haiti', 'Santo_Domingo', 'West_Indies', 'Bahamas']);
+    const ISOLE_MED = new Set(['Sicily', 'Sardinia', 'Corsica', 'Crete', 'Cyprus']);
 
     const SETS = {
         STRETTO, STEPPA_NERA, DALMAZIA_HU, ARABIA_INTERA, REGNO_INGLESE, FINLANDIA, INDIA_KHALJI, GIAPPONE_ISOLE,
-        COREA_SUD,
+        COREA_SUD, FIANDRE, ITALIA_SUD_SICILIA, SAHEL, NORDAFRICA, CARAIBI, ISOLE_MED, POLONIA_EST_RUTENIA,
         ITALIA_FED, EGYPT_SINAI, NORVEGIA,
         ANDALUS, IBERIA, BRITISH, MED_FR, ADRIATIC, LEVANT, NORMANDY_FR, GREECE, EGYPT,
         ISLANDS, HOLY_LAND, IRELAND, FRANCIA, AMERICA, INDIE,
@@ -371,6 +379,11 @@
         strade: { misura: c => c.roadCount(), hint: (a, n) => ({ roads: n }) },
         collegate: { misura: c => c.connectedCount(), hint: (a, n) => ({ connected: n }) },
         tipiCollegati: { misura: c => c.connectedTypes(), hint: (a, n) => ({ connectedTypes: n }) },
+        // Province di UNA risorsa collegate alla Capitale (single player, la preparazione).
+        collegateRisorsa: {
+            misura: (c, a) => c.connectedOfRes ? c.connectedOfRes(a.res) : 0,
+            hint: (a, n) => ({ connectedRes: a.res, min: n })
+        },
         mercato: { misura: c => c.hasMercato() ? 1 : 0, hint: () => ({ mercato: true }) },
         // Un Mercato su una provincia PRECISA (il «gran mercato» di una città
         // nominata: Stoccolma = Svealand, Oslo = Eastern_Norway). È il gemello
@@ -490,7 +503,10 @@
         // province musulmane in Iberia» (Castiglia C2, regola dell'utente).
         // Booleano come `mercato`: 1 = regione libera, 0 = no.
         regioneSenzaFede: {
-            misura: (c, a) => [...SETS[a.set]].some(id => c.faithFamilyOf(id) === a.famiglia) ? 0 : 1,
+            // `famiglia` può anche essere una confessione ('cattolici', 'protestanti'):
+            // il single player la usa per «nessuna provincia cattolica in Irlanda».
+            misura: (c, a) => [...SETS[a.set]].some(id => c.faithFamilyOf(id) === a.famiglia ||
+                (c.faithKeyOf && c.faithKeyOf(id) === a.famiglia)) ? 0 : 1,
             hint: (a) => ({ region: SETS[a.set], clearOfFaith: a.famiglia })
         },
         // Le MIGLIORIE civiche ATTIVE sulla Capitale (§6.1, Sanità + Felicità,
@@ -539,6 +555,35 @@
         // modo misurabile di «apri una rotta e mantienila fino a fine ciclo»:
         // tenere viva la rotta = continuare a commerciare durante il ciclo.
         rottaCommerciale: { misura: c => c.tradesThisCycle(), hint: (a, n) => ({ tradeRoute: n }) },
+        // LOTTA DI FEDE (single player): «strappa N province ai regni di un'altra
+        // fede». Siccome chi conquista CONVERTE la provincia (GameActions,
+        // «la fede segue la spada»), la fede di adesso non basta a riconoscerle
+        // a fine ciclo: l'elenco dei bersagli (`arg.ids`) lo fissa il generatore
+        // quando assegna l'obiettivo — province di quella fede, non ancora tue —
+        // e qui si conta quante di quelle sono diventate tue.
+        conquisteFede: {
+            misura: (c, a) => (a.ids || []).filter(id => c.owns(id)).length,
+            tetto: a => (a.ids || []).length,
+            hint: (a, n) => ({ provinces: (a.ids || []).slice(), min: 0, count: n })
+        },
+        // N province fra quelle ELENCATE (single player): «2 fra Char'kov,
+        // Cherson e Tauride». Il gemello di `regione` per un elenco scritto a mano.
+        elenco: {
+            misura: (c, a) => (a.ids || []).filter(id => c.owns(id)).length,
+            tetto: a => (a.ids || []).length,
+            hint: (a, n) => ({ provinces: (a.ids || []).slice(), min: 0, count: n })
+        },
+        // UNO FRA (single player): basta UNA delle strade elencate, ognuna con la
+        // sua soglia — «vara un Veliero, oppure metti da parte legno e oro per
+        // vararlo». 1 = fatto, 0 = no.
+        unoDi: {
+            misura: (c, a) => (a.opzioni || []).some(p => {
+                const t = TEMPLATES[p.tmpl];
+                return t && t.misura(c, p.arg || {}) >= p.soglia;
+            }) ? 1 : 0,
+            tetto: () => 1,
+            hint: (a) => ({ oneOf: (a.opzioni || []).length })
+        },
         // Combinato: una parte SCALABILE (`capo`) più parti fisse (`altri`) che
         // vanno tutte soddisfatte. Finché le fisse non lo sono la misura è -1,
         // così l'obiettivo non risulta mai completo; per la calibrazione conta
@@ -2838,6 +2883,12 @@
     // soglie sono le ancore, cioè il catalogo scritto a mano.
     function generate(name, ctx, opts) {
         opts = opts || {};
+        // SINGLE PLAYER: gli obiettivi vengono dai mazzi (js/objectives-solo.js),
+        // non dal binario della partita online. Un regno senza mazzo ricade qui.
+        if (opts.solo && root.ObiettiviSolo && root.ObiettiviSolo.has(name)) {
+            const sa = root.ObiettiviSolo.generate(name, ctx, opts);
+            if (sa) return sa;
+        }
         const cap = chapter(name, opts.capitolo || opts.ciclo || 1);
         if (!cap) return null;
         const intensita = INTENSITA.indexOf(opts.intensita) >= 0 ? opts.intensita : 'avanzare';

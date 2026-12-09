@@ -18,7 +18,9 @@
 //
 // DOVE VIVE una guerra: sul record dell'AGGRESSORE, `player.guerre = [rec]`:
 //   { id, nome, dal, aggr, dif,
-//     membri: [{ id, lato: 'A'|'B', capo, dal, ritiro }],   // ritiro = turno o null
+//     membri: [{ id, lato: 'A'|'B', capo, dal, entrato, ritiro }],
+//              // entrato = turno del primo attacco (alleati), null = solo schierato;
+//              // ritiro = turno o null
 //     paceDa: idCapo | null,                                 // pace bianca proposta
 //     risposta: null | turno, attese: n,                     // ultimatum al difensore
 //     fine: null | { turno, vince: 'A'|'B'|null, bianca, penalizzati: [] } }
@@ -90,13 +92,26 @@
     const same = (a, b) => String(a) === String(b);
     const other = lato => (lato === 'A' ? 'B' : 'A');
 
+    // INGRESSO IN GUERRA (regola dell'utente 2026-12-09): schierarsi è solo
+    // una dichiarazione d'intenti; l'alleato ENTRA col primo attacco contro lo
+    // schieramento nemico (`entrato` = quel turno). I capi sono in guerra dalla
+    // dichiarazione. Un alleato senza il campo (guerre di prima) vale entrato
+    // dal turno in cui si è schierato.
+    function entryOf(m) {
+        if (!m) return null;
+        if (m.capo || m.entrato === undefined) return m.dal;
+        return m.entrato;
+    }
+    function entered(m) { return entryOf(m) != null; }
     // Quanti turni di guerra ha contato un membro: dal turno in cui è entrato
     // fino a `turn` (o al ritiro, o alla fine della guerra), estremi compresi.
     function turnsOf(war, m, turn) {
+        const da = entryOf(m);
+        if (da == null) return 0;
         let fino = turn;
         if (m.ritiro != null) fino = Math.min(fino, m.ritiro);
         if (war.fine) fino = Math.min(fino, war.fine.turno);
-        return Math.max(0, fino - m.dal + 1);
+        return Math.max(0, fino - da + 1);
     }
     function rateOf(m) { return m.capo ? LEADER_QUOTA : ALLY_QUOTA; }
     function quotaOf(war, m, turn) {
@@ -176,13 +191,13 @@
             const p = parti.find(x => same(x.id, playerId));
             incasso = p ? p.parte : 0;
         }
-        return { quota: mia, incasso, paga: mia, ritirato: !active(m) };
+        return { quota: mia, incasso, paga: mia, ritirato: !active(m), entrato: entered(m) };
     }
 
     root.Wars = {
         LEADER_QUOTA, ALLY_QUOTA, WHITE_PEACE_TURNS, RESA_PRESTIGE, RESA_TURNS, DEBT_MAX, REPLY_TURNS, RANSOM,
         allianceName, awaitingReply, replyTurnsLeft,
-        other, turnsOf, rateOf, quotaOf, warTurns, sideOf, memberOf, leaderOf, members, active,
+        other, entryOf, entered, turnsOf, rateOf, quotaOf, warTurns, sideOf, memberOf, leaderOf, members, active,
         sideTotal, whitePeaceOpen, settlement, split, stakeOf
     };
 })(typeof window !== 'undefined' ? window : globalThis);

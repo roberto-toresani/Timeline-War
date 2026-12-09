@@ -47,6 +47,8 @@
     // Una plancia aperta col link d'invito (?p=) è la pagina di un giocatore:
     // lì il Papa non compare nemmeno se chi guarda è l'admin.
     const onPlayerLink = (() => {
+        // Anche in single player (js/solo.js): lì l'"admin" è solo il motore locale.
+        if (root.SoloMode && root.SoloMode.active) return true;
         try { return new URLSearchParams(root.location.search).has('p'); } catch (e) { return false; }
     })();
 

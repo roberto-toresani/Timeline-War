@@ -13,6 +13,7 @@ Segui sempre `rules and behaviours.md` per il modus operandi (risposte, sintesi,
 ```
 src/
 ├─ index.html            editor mappa admin (homepage)
+├─ gioca.html            ingresso single player: slot, nuova partita, scelta regno
 ├─ play.html             plancia del giocatore (?p=CODICE)
 ├─ css/
 │  ├─ tokens.css         palette e misure :root
@@ -32,10 +33,13 @@ src/
 │  ├─ sea-routes.js      portata navi via acqua (Dijkstra su griglia) — puro
 │  ├─ doctrines.js       carattere storico dei regni d'evento — puro
 │  ├─ objectives.js      obiettivi §10: binario storico, generatore, leva — puro
+│  ├─ objectives-solo.js generatore del single player + mazzo Castiglia (solo con stato `solo`) — puro
+│  ├─ mazzi-solo.js     gli altri 12 mazzi del single player (da docs/regole/MAZZO_*.md)
 │  ├─ bot.js             regni IA: 4 strategie + driver turni
 │  ├─ setup.js           "Nuova partita": sorteggio feudi, Capitali, umano vs bot
 │  ├─ start-map.js       salva/ricarica posizione di partenza
 │  ├─ save-slots.js      archivio partite: salva/carica/nuova, slot locali
+│  ├─ solo.js            single player (?solo=N): locale, slot sul dispositivo, partita nuova
 │  ├─ pope-chat.js       console del Papa: chat admin verso regni
 │  ├─ kingdom-stats.js   calcoli puri cruscotto (province, truppe, entrate)
 │  ├─ chronicle.js       calendario (1 turno = 1 decennio) e fondazione città — puro
@@ -73,6 +77,7 @@ salvataggi/              partite salvate JSON (git-ignored)
 - **Turno a fasi**: `schiera → costruisci → attacca → sposta` (`GameActions.PHASES`). Solo `game-actions.js` muta lo stato — mai mutare direttamente `PLAYERS` o simili.
 - **Admin vs giocatore**: `Risiko.isAdmin()` controlla chi muove i bot e chi può intervenire. `?local=1` forza modalità locale concedendo anche l'admin.
 - **Registro del turno**: ogni azione riuscita lascia una voce in `player.registro` (ultimi 3 turni: schieramenti, acquisti, attacchi con A/D/probabilità, fronte, menu degli attacchi, consiglio dell'IA per gli umani). A giro finito si archivia per sempre in `games/main/turns/registro-N`. Serve a ricostruire i turni e a **educare i bot** sulle mosse umane → `docs/sync/MULTIPLAYER_SYNC.md`.
+- **Single player** (`gioca.html` → `play.html?solo=N`): `js/solo.js` spegne Firebase, salva in `tw_solo_save_N`, la plancia comanda il solo regno umano e muove i bot in scheda (100 ms/azione). Non tocca `games/main`.
 - **Partita in due tempi**: `prepareGame` (prepara, `turnoDi = null`) → `beginMatch` (avvia, sorteggia l'ordine).
 - Per dettagli su ogni sottosistema → vedi la **guida di navigazione** qui sotto.
 
@@ -124,6 +129,7 @@ Per ogni domanda su meccaniche, simulazioni, nuove funzionalità: carica sempre 
 | Eventi storici, crociate, Peste, Mongoli, spie, spedizioni | `docs/regole/EVENTI.md` |
 | Regole complete (§1–§11) | `docs/GAME_DESIGN.md` |
 | Numeri esatti obiettivi per regno | `docs/BINARI_STORICI.md` |
+| Obiettivi generati del single player (traccia) | `docs/regole/OBIETTIVI_SOLO.md` |
 | Vendibilità, roadmap verso app/store, nome del prodotto | `docs/ANALISI_COMMERCIALE.md` |
 
 ---

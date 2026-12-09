@@ -242,6 +242,9 @@ document.addEventListener('DOMContentLoaded', () => {
     // prepareGame (da GameSetup.finalize, opzione tuttiUmani); lo azzera ogni partita
     // normale "Gioca con l'IA".
     let senzaIA = false;
+    // SINGLE PLAYER (js/solo.js): { vittoria: 'obiettivi'|'conquista', regni: [nomi],
+    // esito } — null nella partita online, che non ha fine partita né filtro regni.
+    let solo = null;
 
     const TESORO_INIZIALE = 1000;   // §11
     const SOLDATI_INIZIALI = 5;     // §11, per provincia posseduta
@@ -4993,6 +4996,7 @@ document.addEventListener('DOMContentLoaded', () => {
             turnProgress: turnProgress,
             eventi: eventi,
             senzaIA: senzaIA,
+            solo: solo,
             // Intervento admin in attesa del prossimo cambio turno (vedi
             // commitIntervention). Viaggia nello stato — anche in PASS-THROUGH sui
             // client non-admin — così un reload non lo perde e una mossa altrui non
@@ -5106,8 +5110,14 @@ document.addEventListener('DOMContentLoaded', () => {
         // La copia LOCALE non deve mai fermare quella ONLINE: un telefono con la
         // memoria del sito piena (o in navigazione privata) lanciava qui
         // QuotaExceededError e la mossa non partiva per Firestore.
-        try { localStorage.setItem('antigravity_map_save', JSON.stringify(stateSnapshot)); }
-        catch (e) { console.warn('Autosave locale non riuscito (si salva comunque online):', e && e.name); }
+        try {
+            localStorage.setItem(autosaveKey(), JSON.stringify(stateSnapshot));
+            if (soloActive()) window.SoloMode.writeMeta(stateSnapshot);
+        } catch (e) {
+            console.warn('Autosave locale non riuscito (si salva comunque online):', e && e.name);
+            // In single player il dispositivo è l'UNICO salvataggio: va detto.
+            if (soloActive()) showPieceNotice('Salvataggio non riuscito: la memoria del browser è piena.');
+        }
         // Mentre l'admin sta preparando un intervento (vedi beginIntervention) le
         // sue modifiche NON devono uscire: restano locali finché non le committa,
         // e verranno applicate al cambio turno sopra lo stato aggiornato.
@@ -5135,8 +5145,15 @@ document.addEventListener('DOMContentLoaded', () => {
         hasHandoff = false; handoffFrom = null;
     }
 
+    // Single player (js/solo.js): ogni slot ha la sua chiave, separata da quella
+    // dell'editor e delle prove locali. `function`: hoistate, le chiama initMap.
+    function soloActive() { return !!(window.SoloMode && window.SoloMode.active); }
+    function autosaveKey() { return soloActive() ? window.SoloMode.saveKey() : 'antigravity_map_save'; }
+
     function loadAutoSave() {
-        const json = localStorage.getItem('antigravity_map_save');
+        // Partita nuova in single player: si parte dalla mappa pulita, la
+        // prepara solo.js (gli avanzi dello slot non devono rientrare).
+        const json = (soloActive() && window.SoloMode.nuova) ? null : localStorage.getItem(autosaveKey());
         if (!json) {
             internalApplyMapData(INITIAL_MAP_DATA);
             updateTurnUI();
@@ -5209,6 +5226,7 @@ document.addEventListener('DOMContentLoaded', () => {
         // snapshot deve sapere che questa partita non ha bot. Assente = stato vecchio
         // (partita con IA) → false.
         senzaIA = !!(data && data.senzaIA);
+        solo = (data && data.solo && typeof data.solo === 'object') ? data.solo : null;
         // Intervento admin in attesa: si ADOTTA dallo stato solo se il campo c'è
         // (assente = stato vecchio → si tiene quello in memoria, non lo si cancella).
         // Presente e null = già applicato altrove → si azzera. La APPLICAZIONE resta
@@ -5759,11 +5777,13 @@ document.addEventListener('DOMContentLoaded', () => {
         const connected = (typeof GameActions !== 'undefined' && GameActions.connectedOf)
             ? GameActions.connectedOf(player) : new Set();
         let connOwned = 0; const types = new Set();
+        const resConn = {}, resOwned = {};     // province per risorsa: collegate / possedute
         paths.forEach(p => {
+            const k = resourceKeyOf(p);
+            if (k) resOwned[k] = (resOwned[k] || 0) + 1;
             if (!connected.has(p.id)) return;
             connOwned++;
-            const k = resourceKeyOf(p);
-            if (k) types.add(k);
+            if (k) { types.add(k); resConn[k] = (resConn[k] || 0) + 1; }
         });
         let roads = 0;                          // strade con ENTRAMBI gli estremi miei
         ROADS.forEach(r => { if (idSet.has(r.a) && idSet.has(r.b)) roads++; });
@@ -5805,6 +5825,10 @@ document.addEventListener('DOMContentLoaded', () => {
             scorteOf: res => (player.scorte && player.scorte[res]) || 0,
             connectedCount: () => connOwned,
             connectedTypes: () => types.size,
+            // Province di UNA risorsa: collegate alla Capitale / possedute (single player:
+            // «collega 2 province di Legno» prepara il Veliero).
+            connectedOfRes: res => resConn[res] || 0,
+            ownedOfRes: res => resOwned[res] || 0,
             isConnected: id => connected.has(id),
             roadCount: () => roads,
             isCoastal: id => { const el = document.getElementById(id); return el ? isCoastalProvince(el) : false; },
@@ -5871,6 +5895,34 @@ document.addEventListener('DOMContentLoaded', () => {
                 const f = el ? religionKeyOf(el) : null;
                 return f ? Religions.familyOf(f) : null;
             },
+            // Per i mazzi del single player (js/objectives-solo.js): confessione
+            // esatta, padrone e vicini di una provincia qualunque, regni
+            // confinanti, entrate per turno dalle tasse.
+            faithKeyOf: id => {
+                const el = document.getElementById(id);
+                return el ? (religionKeyOf(el) || null) : null;
+            },
+            ownerOf: id => {
+                const el = document.getElementById(id);
+                return el ? (el.getAttribute('data-owner') || null) : null;
+            },
+            neighborsOf: id => Array.from(NEIGHBORS_LAND[id] || []),
+            // La religione di stato (confessione esatta, es. 'protestanti'), o null.
+            statoFede: () => { try { return stateReligionOf(player) || null; } catch (e) { return null; } },
+            confinanti: () => {
+                const out = new Set();
+                ids.forEach(id => (NEIGHBORS_LAND[id] || new Set()).forEach(n => {
+                    const el = document.getElementById(n);
+                    const ow = el && el.getAttribute('data-owner');
+                    if (ow && ow !== player.name) out.add(ow);
+                }));
+                return out;
+            },
+            entrate: () => {
+                const rate = (GameRules.TAX_INCOME || {})[player.tassazione || 'normale'] || 100;
+                const paganti = paths.filter(p => countPiece(p, 'citta') > 0).length + (capId ? 1 : 0);
+                return paganti * rate;
+            },
             // Le migliorie civiche ATTIVE sulla Capitale (§6.1): template `migliorie`.
             welfareBuilt: () => {
                 const cap = getCapitalPathFor(player);
@@ -5930,15 +5982,19 @@ document.addEventListener('DOMContentLoaded', () => {
         // Rigenera anche quando il capitolo dell'assegnazione salvata non combacia
         // più con quello atteso: è il caso della migrazione qui sopra su un regno
         // che, sotto la vecchia regola, era rimasto fermo a un capitolo vecchio.
+        // Single player: un'assegnazione nata dal binario online (generata prima
+        // che la partita ricevesse lo stato `solo`) si rifà dal mazzo.
+        const daMazzo = !!(solo && window.ObiettiviSolo && window.ObiettiviSolo.has(player.name));
         if (a && a.ciclo === cyc && a.capitolo === player.capitolo
-            && Array.isArray(a.items) && a.items.length) return a;
+            && Array.isArray(a.items) && a.items.length && (!daMazzo || a.solo)) return a;
         backfillCycles(player, cyc);
         // Calibrata come quella di closeCycle: senza ritmo (non c'è uno storico
         // su cui misurarlo) ma con la soglia che parte da dove il regno è,
         // così anche un salvataggio migrato non riceve obiettivi già fatti.
         player.obiettiviCiclo = O.generate(player.name, objectiveContext(player), {
             ciclo: cyc, capitolo: player.capitolo,
-            intensita: player.intensita, turno: currentTurn, calibra: true
+            intensita: player.intensita, turno: currentTurn, calibra: true,
+            solo: solo, eventi: eventi.fatti
         });
         return player.obiettiviCiclo;
     }
@@ -7616,6 +7672,8 @@ document.addEventListener('DOMContentLoaded', () => {
         // per far nascere i regni d'evento in mano all'admin invece che all'IA.
         senzaIA: () => senzaIA,
         setSenzaIA(v) { senzaIA = !!v; },
+        solo: () => solo,
+        setSolo(v) { solo = (v && typeof v === 'object') ? v : null; },
         // Aggiunge un REGNO a partita in corso (evento: spawnKingdom). Come
         // addPlayer, ma con nome/colore dati; restituisce il record creato. NON
         // tocca province né ordine dei turni — quello lo fa game-actions, che
@@ -7884,6 +7942,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 turnoDi = null;
                 eventi = { attivi: [], fatti: [] };
                 senzaIA = false;
+                solo = null;
                 ordine = [];
                 primoDelGiro = 0;
                 renderPlayerTabs();

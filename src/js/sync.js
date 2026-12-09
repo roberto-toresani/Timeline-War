@@ -11,6 +11,9 @@ const MultiplayerSync = (function () {
     // `?local=0`. È un interruttore da sviluppatore: sul deploy vero nessuno passa quei
     // parametri, quindi il multiplayer resta pieno.
     const forceLocal = (function () {
+        // Partita single player (js/solo.js, ?solo=N): sempre e solo locale, ma
+        // senza toccare l'interruttore di sessione dello sviluppo qui sotto.
+        if (typeof window !== 'undefined' && window.SoloMode && window.SoloMode.active) return true;
         try {
             const p = new URLSearchParams(location.search).get('local');
             const KEY = 'risiko_local_only';

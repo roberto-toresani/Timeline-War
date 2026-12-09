@@ -411,6 +411,7 @@
     // pavimento ricorda che la Capitale va comunque difesa.
     const GUARD_FLOOR = 5;
     function guardWanted(st, s) {
+        if (s && s._grazia) return s.guardiaCapitale;     // single player, grazia: vedi gracePush
         return Math.max(GUARD_FLOOR, st ? st.piano.soldiers : (s.guardiaCapitale || 6));
     }
     // La guardia che la Capitale vuole DAVVERO: quella che ottimizza la Popolarità
@@ -561,6 +562,19 @@
     function profileAllows(player, s, doc, t) {
         const g = s.guerra || 'conviene';
         if (g === 'conviene' || g === 'sempre') return true;
+        // SINGLE PLAYER (regola dell'utente, 2026-12-09): le simulazioni hanno
+        // mostrato Chiusi e Mercanti fermi a 3-4 province per otto secoli, con la
+        // mappa vuota e gli obiettivi irraggiungibili. In solitaria:
+        //  - un obiettivo aperto apre SEMPRE il suo bersaglio, come una meta storica;
+        //  - le terre di nessuno sono aperte a tutti i caratteri (il Mercante le
+        //    preferisce comunque con una risorsa, via resourceBonus).
+        // Verso gli altri REGNI il carattere resta quello di sempre. La partita
+        // online non cambia (stato `solo` assente).
+        // (`__simBotVecchi`: solo diagnostica, il banco _dev-sim-solo.html confronta prima/dopo.)
+        if (R().solo && R().solo() && !root.__simBotVecchi) {
+            if (!t.owner || t.owner === 'Neutrale') return true;
+            if (objectiveTargets(player).has(t.id)) return true;
+        }
         if (retakeBonus(player, t) > 0 || grudgeAgainst(player, t.id) > 0) return true;
         if (aggressorWeight(player, t.owner) > 1) return true;
         if (doc && (DOC().isMeta(doc, t.id) || guardedArea(player, doc, t))) return true;
@@ -608,6 +622,27 @@
         return ev.items
             .filter(it => it.hint && !it.completato)
             .map(it => ({ id: it.id, punti: it.punti, hints: Array.isArray(it.hint) ? it.hint : [it.hint] }));
+    }
+
+    // Le province che gli obiettivi aperti del regno chiedono di prendere (una
+    // provincia, un elenco, una regione). Memo per regno e turno: profileAllows
+    // gira su ogni vicino di ogni provincia, e la valutazione degli obiettivi costa.
+    const objTargetMemo = new Map();
+    function objectiveTargets(player) {
+        const turn = R().turn ? R().turn() : 0;
+        const m = objTargetMemo.get(player.name);
+        if (m && m.turn === turn) return m.ids;
+        const ids = new Set();
+        try {
+            objectiveGoals(player).forEach(g => g.hints.forEach(h => {
+                if (!h) return;
+                if (h.province) ids.add(h.province);
+                if (h.provinces) h.provinces.forEach(id => ids.add(id));
+                if (h.region && h.region.forEach) h.region.forEach(id => ids.add(id));
+            }));
+        } catch (e) { /* senza obiettivi: nessun bersaglio in più */ }
+        objTargetMemo.set(player.name, { turn, ids });
+        return ids;
     }
 
     // Quante monete NON toccare perché un obiettivo aperto chiede un tesoro. Solo
@@ -2854,7 +2889,7 @@
             W().sideOf(w, player.id) === w.fine.vince && W().sideOf(w, other.id) === W().other(w.fine.vince));
     }
     function sideStrength(w, lato, extra) {
-        let n = W().members(w, lato).filter(m => m.ritiro == null).reduce((tot, m) => {
+        let n = W().members(w, lato).filter(m => m.ritiro == null && W().entered(m)).reduce((tot, m) => {
             const p = R().players().find(x => String(x.id) === String(m.id));
             return tot + (p ? kingdomStrength(p) : 0);
         }, 0);
@@ -3051,8 +3086,27 @@
         }
     }
 
+    // SINGLE PLAYER, LA GRAZIA DELL'INSEDIAMENTO (regola dell'utente, 2026-12-09):
+    // nei primi turni di vita del regno (Popularity.graceBonus > 0) TUTTI i regni
+    // si espandono, qualunque sia il carattere; la Capitale si presidia sul serio
+    // solo quando la grazia svanisce. In grazia la Popolarità ha già il suo +2,
+    // quindi la guardia del piano (che la Sicurezza ripaga) non serve: bastano 2
+    // uomini, e se un regno arriva alle porte `holdFloor` la rialza comunque.
+    // La partita online non cambia (stato `solo` assente).
+    function gracePush(player, s) {
+        if (!s || !(R().solo && R().solo()) || root.__simBotVecchi) return s;
+        const P = root.Popularity;
+        const turn = R().turn ? R().turn() : 1;
+        if (!P || !P.graceBonus || !(P.graceBonus(turn, player.nato || 1) > 0)) return s;
+        return Object.assign({}, s, {
+            _grazia: true, guardiaCapitale: 2, riservaCasa: 0,
+            soglia: Math.min(s.soglia, 0.6), maxAttacchi: Math.max(s.maxAttacchi, 4),
+            pesoNeutrali: Math.max(s.pesoNeutrali, 1.3)
+        });
+    }
+
     function* turnScript(player) {
-        let s = strategyOf(player);
+        let s = gracePush(player, strategyOf(player));
         if (!s) return;
         if (!E().ownedPaths(player.name).length) return;   // regno annientato: niente da fare
         resetTurnMemo();

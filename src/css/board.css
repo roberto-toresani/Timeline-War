@@ -278,7 +278,7 @@ body.spectating #map-wrapper { box-shadow: inset 0 0 0 2px var(--gold-edge); }
 }
 
 /* link di ritorno all'editor: visibile solo all'admin (vedi player-board.js) */
-#board-editor-link {
+#board-editor-link, #board-solo-menu {
     background: transparent;
     border: 1px solid var(--rule-strong);
     color: var(--parchment-muted);
@@ -291,7 +291,7 @@ body.spectating #map-wrapper { box-shadow: inset 0 0 0 2px var(--gold-edge); }
     flex: 0 0 auto;
 }
 
-#board-editor-link:hover { border-color: var(--gold-edge); color: var(--gold); }
+#board-editor-link:hover, #board-solo-menu:hover { border-color: var(--gold-edge); color: var(--gold); }
 
 /* ---------- la scena: la mappa e basta ----------
    (richiesta dell'utente) Non più tre colonne che si spartiscono lo schermo:
@@ -3389,6 +3389,7 @@ svg path.state.spied {
     body:not(.mobile-lite) #board-rules,
     body:not(.mobile-lite) #board-switch,
     body:not(.mobile-lite) #board-editor-link,
+    body:not(.mobile-lite) #board-solo-menu,
     body:not(.mobile-lite) #board-lite-on { font-size: .78rem; padding: 6px 10px; }
 
     /* Aggiornamenti aperti da telefono: non oltre metà altezza, il resto è
@@ -3781,13 +3782,14 @@ body.mobile-lite #lite-bar {
     border-radius: 10px;
     box-shadow: 0 12px 34px rgba(0, 0, 0, .6);
 }
-#lite-menu button, #lite-menu select {
+#lite-menu button, #lite-menu select, #lite-menu a {
     font-family: inherit; font-size: .9rem;
     min-height: 44px; padding: 0 12px;
     text-align: left;
     background: var(--bg-inset); color: var(--parchment-dim);
     border: 1px solid var(--rule-strong); border-radius: 8px;
 }
+#lite-menu a { display: flex; align-items: center; text-decoration: none; }
 #lite-menu .lm-auto:empty { display: none; }
 #lite-menu .lm-auto select { width: 100%; }
 
@@ -4269,3 +4271,11 @@ body.mobile-lite #ui-foundation .uf-sheet { max-height: 72dvh; overflow-y: auto;
 /* il colore con cui il regno compare sulla mini mappa (alleati: mescolato col capo) */
 .bp-war-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; box-shadow: 0 0 0 1px rgba(0,0,0,.5); }
 .bp-war-chat { margin: 4px 0 2px; }
+
+/* Single player: in vista semplice il ritorno alle partite sta nel menu ⋯
+   (#lm-solo-menu), non nella barra in alto dove toglierebbe spazio al nome. */
+body.mobile-lite #board-solo-menu { display: none !important; }
+
+/* guerra: schierato ma non ancora entrato (primo attacco mancante) */
+.bp-war-member.pledged .bp-war-name { font-style: italic; opacity: .75; }
+.bp-war-member.pledged .bp-war-quota { color: var(--parchment-muted); }

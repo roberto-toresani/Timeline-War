@@ -20,10 +20,8 @@ Senza questa base si entra nel ciclo decrescente difficile da invertire.
 `Popularity.graceBonus(turn, nato)`: bonus decrescente nei primi turni (regni d'evento).
 
 ## Politica del regno (`js/politics.js`)
-Asse **nobiltà ↔ popolo**: ogni scelta sposta l'ago.
-- Nobiltà: esercito più forte, tasse più alte tollerate, meno produzione.
-- Popolo: costo reclute ridotto (apposta), produzione maggiore, meno toleranza militare.
-`player.politica` = valore corrente dell'asse; impatta `popularityFactors`.
+Asse **nobiltà ↔ popolo**, 5 gradi (`player.politica` da −2 a +2): Nobiltà forte, Pro-nobiltà, Equilibrio, Pro-popolo, Popolo forte.
+La Popolarità decide **quanto** (±0..2 a reclute e risorse), la politica **come si divide** (`Politics.effect`): fuori dall'Equilibrio **1 unità** passa da un canale all'altro (nobiltà → +1 recluta −1 risorsa; popolo → il contrario), uguale a moderato ed estremo. Il netto non cambia: il malus che un canale non può pagare trabocca sull'altro (`spill`).
 
 **Privilegi dei gradi estremi** (`Politics.perks`):
 - **Nobiltà forte** (−2) **[REGOLA, utente 2026-12-01]**: **1 cavaliere gratuito a ogni turno**: in fase
@@ -33,7 +31,23 @@ Asse **nobiltà ↔ popolo**: ogni scelta sposta l'ago.
 - **Popolo forte** (+2): +100 monete a turno (`PERK_MONETE`).
 - Su un ciclo: 10 cavalieri contro 1000 monete — non più alla pari, da ritarare se serve.
 
-**Decreti** (`Politics.DECREES`, mutati da `issueDecree`). *Concedi un feudo* (→ nobiltà, dal 2026-11-27): su qualunque provincia propria **non Capitale** con **almeno 5 uomini schierati** (cavalieri compresi), Città incluse. La provincia **torna terra di nessuno per sempre** (`cedeToNoOne`): gli uomini restano col barone come presidio (mercenari → fanti normali, cavalieri restano cavalieri); **tutto il resto si distrugge** (Città, Fortezza, Mercato, Strada, Generale, navi, migliorie civiche), strade e rotte potate. Non tocca il raccolto e non lascia voci in `decretiAttivi`; si riprende solo conquistandola. Il bot lo concede solo su terre senza risorsa, Città, Mercato, Generale né Fortezza, preferendo quella con meno uomini.
+**Decreti** (`Politics.DECREES`, mutati da `issueDecree`). Unico modo di spostare il grado: un decreto = **un passo** nel suo verso, con un prezzo.
+- **Consiglio della Corona**: siede 2 volte per ciclo — *apertura* turni 1-3 del ciclo (anche i primi 3 turni di vita di un regno d'evento, `nato`) e *straordinaria* al 7° turno. **1 decreto per seduta** (`MAX_DECREES`), sedute contate a parte in `decretiCiclo.sedute`. Non consuma la fase.
+- **Ritorno all'Equilibrio** (`politicsDrift`): a inizio ciclo il grado torna di un passo verso 0 → l'estremo scende a moderato e perde il privilegio. **Senza Capitale** niente Consiglio e niente ritorno: il grado si congela.
+- Rifiutato se sfora la scala (±2), se già emanato nella seduta, o se sulla provincia c'è già un decreto in corso.
+- Durata: `decretiAttivi = [{id, prov, dal, fino}]`, potati a scadenza o se la provincia non è più propria.
+
+| Decreto | Verso | Prezzo | Effetto |
+|---|---|---|---|
+| Torneo | nobiltà | 200 monete + 2 Bestiame | 1 cavaliere gratis dal turno dopo (`decretiPendenti`, solo dal ciclo II) |
+| Corvée | nobiltà | provincia con risorsa, collegata, non Capitale | +2 Pietra subito; la provincia non raccoglie fino a fine ciclo |
+| Feudo | nobiltà | provincia non Capitale con ≥5 uomini | ceduta per sempre (sotto) |
+| Decime | popolo | 300 monete | nient'altro |
+| Granai | popolo | 3 Grano | nient'altro |
+| Affranca | popolo | 2 uomini oltre il presidio, provincia con risorsa collegata | +1 risorsa in quella provincia fino a fine ciclo |
+| Franchigia | popolo | una Città non Capitale | dal turno dopo, niente tasse per 3 turni |
+
+*Concedi un feudo* (→ nobiltà, dal 2026-11-27): su qualunque provincia propria **non Capitale** con **almeno 5 uomini schierati** (cavalieri compresi), Città incluse. La provincia **torna terra di nessuno per sempre** (`cedeToNoOne`): gli uomini restano col barone come presidio (mercenari → fanti normali, cavalieri restano cavalieri); **tutto il resto si distrugge** (Città, Fortezza, Mercato, Strada, Generale, navi, migliorie civiche), strade e rotte potate. Non tocca il raccolto e non lascia voci in `decretiAttivi`; si riprende solo conquistandola. Il bot lo concede solo su terre senza risorsa, Città, Mercato, Generale né Fortezza, preferendo quella con meno uomini.
 
 ## Festa / Malcontento §6.1
 `joyTier(felicita)`: legge le **migliorie di Felicità sulla Capitale (0-5)** — non produzione/popolarità — e piega i costi del turno, **dentro il prezzo** (`costFor`), mai come rimborso: un acquisto non può far crescere il tesoro.

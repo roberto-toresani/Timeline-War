@@ -57,11 +57,15 @@ Una guerra ufficiale fra due regni, con un **bottino** che cresce ogni turno e c
 - Ogni schieramento ha un **nome di alleanza** fatto dagli aggettivi dei regni: prima il capo, poi gli alleati nell'ordine di entrata ("Alleanza polacco-svedese", "franco-spagnola", "unghero-germanica"; oltre tre regni "(+N)"). Senza alleati è il nome del capo. Tabella in `Wars.allianceName` (`js/wars.js`).
 - Ogni regno avvisato può schierarsi con una delle due parti, in qualunque turno finché la guerra è aperta.
 - Un regno che ha un patto con entrambi deve scegliere: schierarsi contro uno dei due **rompe il patto** con quello.
-- L'alleato **non è obbligato a combattere**. Può anche solo **finanziare** la guerra, mandando monete al capo del suo schieramento (*sussidio di guerra*, azione nuova).
-- **Ritirarsi**: un alleato può uscire dalla guerra in qualunque momento, **gratis**. La sua quota si **congela** al turno del ritiro e resta nel conto:
-  - se il suo schieramento **perde**, paga la quota congelata come gli altri;
-  - se il suo schieramento **vince**, **non incassa** nulla.
-  Ritirarsi limita il debito, non lo cancella: conviene sostenere l'alleato fino in fondo.
+- **Schierarsi non basta: si ENTRA in guerra col primo attacco** (regola dell'utente 2026-12-09; `member.entrato`, `Wars.entered`, `warEntryByAttack`).
+  - Schierarsi è una **dichiarazione d'intenti**: il regno compare nella fazione come *schierato* ed entra nel 💬 Consiglio di guerra, ma **non matura quota, non paga e non incassa**.
+  - Entra in guerra col **primo attacco** — anche respinto, anche senza conquista — contro il **capo nemico o un suo alleato**. Valgono anche lo **sbarco** e l'attacco di un **corpo di spedizione**.
+  - Da quel turno matura la sua quota (50 a turno): il premio per chi arriva presto resta, ma conta il primo colpo, non il clic.
+  - **Finanziare non fa entrare**: il *sussidio di guerra* (monete a un regno del proprio schieramento) resta possibile anche da schierato, ma senza un attacco non dà diritto al bottino.
+  - Lo schieramento prende il **nome d'alleanza** e il **colore** solo dai regni entrati in guerra; gli schierati compaiono a parte, in chiaro.
+- **Ritirarsi**: un alleato può uscire dalla guerra in qualunque momento, **gratis**.
+  - **Solo schierato** (mai entrato): esce e basta, non ha nulla in conto.
+  - **Entrato**: la sua quota si **congela** al turno del ritiro e resta nel conto. Se il suo schieramento **perde**, la paga come gli altri; se **vince**, **non incassa** nulla. Ritirarsi limita il debito, non lo cancella: conviene sostenere l'alleato fino in fondo.
 
 ### Bottino
 Ogni partecipante matura una **quota** a ogni turno di guerra:
@@ -69,10 +73,10 @@ Ogni partecipante matura una **quota** a ogni turno di guerra:
 | Chi | Quota | Da quando |
 |---|---|---|
 | Capo di schieramento (aggressore o aggredito) | 100 monete / turno | dalla dichiarazione |
-| Alleato | 50 monete / turno | dal turno in cui si è schierato |
+| Alleato | 50 monete / turno | dal turno del suo **primo attacco** contro lo schieramento nemico (non dallo schieramento) |
 
 A guerra finita:
-- **Chi perde paga**: lo sconfitto e ciascun suo alleato versano la propria quota maturata. La somma è il **bottino**.
+- **Chi perde paga**: lo sconfitto e ciascun suo alleato **entrato in guerra** versano la propria quota maturata. La somma è il **bottino**. Chi si era solo schierato non paga.
 - **Chi vince spartisce**: il bottino si divide fra il vincitore e i suoi alleati **in proporzione alle loro quote maturate** (100 a turno il capo, 50 a turno l'alleato).
 - **Debito**: chi non può pagare subito versa quanto ha e il resto diventa debito. Il debito si preleva **d'obbligo a ogni turno**, **al massimo 200 monete a turno**, finché non è saldato. Le rate vanno ai vincitori con la stessa proporzione.
 
@@ -89,18 +93,19 @@ A guerra finita:
 - **Attaccare dopo la resa**: attaccare lo sconfitto **entro 2 turni** dalla resa costa **−2 punti prestigio** (regola dell'utente 2026-12-02, `Wars.RESA_TURNS`; le guerre finite restano in archivio per quei turni).
 
 ### Nel motore
-- Conti puri in `js/wars.js` (quote, spartizione, pace bianca). Mutatori in `game-actions.js`: `declareWar`, `joinWar`, `leaveWar`, `surrenderWar`, `whitePeace`, `warSubsidy`, `answerWar`, `ransomWar`; `tickWars` a fine giro (rate dei debiti, archivio).
+- Conti puri in `js/wars.js` (quote, spartizione, pace bianca). Mutatori in `game-actions.js`: `declareWar`, `joinWar`, `leaveWar`, `surrenderWar`, `whitePeace`, `warSubsidy`, `answerWar`, `ransomWar`; `tickWars` a fine giro (rate dei debiti, archivio). L'ingresso in guerra lo registra `warEntryByAttack`, chiamata da `attack` e `corpsAttack` a battaglia applicata; un alleato senza `entrato` (guerre di prima) vale entrato dal turno in cui si è schierato.
 - La guerra vive sul record dell'aggressore (`player.guerre`); i debiti su quello del debitore (`player.debitiGuerra`).
 - Un capo che resta senza province perde la guerra a fine giro.
 - Plancia: foglio 🕊 → **⚔ Guerre in corso**: stemmi, mini mappa coi colori dei due capi (ogni schieramento: 75% colore del capo + 25% media degli alleati; tratteggio sui difensori se i due colori si somigliano). Chat di gruppo per schieramento: 💬 Consiglio di guerra (messaggi con `gruppo`), quote e bottino, azioni.
 - Avvisi in `pattiAvvisi` (tipi `guerra*`).
 
 ### Bot (`bot.js`, `warPlan`)
-Una mossa di guerra per turno, in fase costruisci, dopo gli araldi. Le forze sono i soldati dei regni schierati (ritirati esclusi).
+Una mossa di guerra per turno, in fase costruisci, dopo gli araldi. Le forze sono i soldati dei regni schierati (solo gli entrati in guerra, ritirati esclusi).
 - **Ultimatum** (da aggredito, prima di tutto): paga il riscatto se il suo lato è sotto la soglia di resa del carattere e ha 300 monete; altrimenti accetta.
 - **Pace bianca** (da capo, primi 2 turni): la propone o la accetta se il suo lato ha meno di 1,1× le forze nemiche (Guerrafondaio: 0,8×).
 - **Resa** (da capo, dal 2° turno): se il suo lato scende sotto una quota delle forze nemiche — Equilibrato 0,5, Chiuso 0,6, Mercante 0,65, Guerrafondaio 0,35.
 - **Ritiro** (da alleato): se il suo lato ha meno di 0,7× le forze nemiche.
+- **Entrare** (da schierato): nessuna mossa apposta — il nemico di guerra pesa già ×1,35 nella scelta dei bersagli, e il primo attacco lo fa entrare.
 - **Schierarsi**: dal lato che, con lui dentro, ha almeno 1,25× le forze dell'altro; mai contro un amico di dottrina o un regno con cui ha un patto (il Guerrafondaio sì, se è una preda). Con un capo con cui non si tratta (fede, dottrina) solo per interesse: preda, nemico di dottrina o rancore. Il Chiuso entra solo per un amico di dottrina, il Mercante solo per un regno con cui ha un patto. Al massimo 2 guerre aperte.
 - **Dichiarare**: solo il Guerrafondaio, o chi ha un nemico di dottrina; a un vicino senza patti, almeno 1,8× più debole; una guerra da capo alla volta.
 - **In attacco**: il nemico di guerra vale ×1,35 nel punteggio dei bersagli; chi si è appena arreso a lui quasi non si tocca (eviterebbe il −2 prestigio).
