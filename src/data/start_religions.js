@@ -88,7 +88,14 @@ const RELIGIONS_START = {
     'Novgorod': 'cristiani',
     'Pskov': 'cristiani',
     'Moscow': 'cristiani',
-    'Volhynia': 'cristiani'
+    'Volhynia': 'cristiani',
+
+    // --- Birmania/Yunnan: il blocco regionale dell'Asia centrale musulmana
+    // (Turkestan) sborda su queste coordinate. Sono le province di partenza
+    // del Regno di Ayutthaya (turno 35, js/events.js): buddhiste, non musulmane. ---
+    'Kachin': 'buddhisti',
+    'Yunnan': 'buddhisti',
+    'Shan_States': 'buddhisti'
 };
 
 if (typeof window !== 'undefined') window.RELIGIONS_START = RELIGIONS_START;
