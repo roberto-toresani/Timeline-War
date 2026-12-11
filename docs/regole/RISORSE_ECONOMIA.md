@@ -35,6 +35,15 @@ L'**Oro** NON è una risorsa di `RES`: sono le **monete** (`monete`), canale a p
 - `squadRowsHtml`: riga separata nel cursore d'ordine quando ci sono cavalieri.
 - I cavalieri contribuiscono al presidio (`spendableTroops` li include).
 
+## Cannoni (dal ciclo V, turno 41)
+- Sbloccati al **turno 41** (ciclo V, anno 1400) — `UNLOCK_TURN = { cavaliere: 11, cannone: 41 }`.
+- **Costo: 400 monete + 1 Pietra + 2 Argilla** (`COSTS.cannone`).
+- `data-cann` sul path: conteggio cannoni (quota di `soldato`, come i cavalieri — non un `PIECES` a sé).
+- Valore (`CANNON_*` in `battle.js`): **2** fanti in campo aperto, **1,5** in terreno chiuso; **3** contro Città/Capitale, **3,5** contro Fortezza — le mura lo RAFFORZANO (`Math.max(campo, mura)`), al contrario del Cavaliere. In **difesa** vale sempre **1,5**.
+- **Immune alla Peste** (escluso dal lotto dei morti in `GameRules.plagueVictims`) e **niente consumo di Grano/Bestiame** (`upkeepInventory` lo toglie dal conto dei fanti): non mangia e non si ammala.
+- **Resta a casa di default**: a differenza dei cavalieri, parte solo se il giocatore lo sceglie esplicitamente (`cannWanted` in `GameRules.troopsLeaving`); terzo cursore (fanti/cavalieri/cannoni) in `player-board.js`.
+- Bot: non li usano ancora.
+
 ## Costi reali (sink di risorse) — fonte: `COSTS` in `game-rules.js`
 Reclutare e costruire sono già sink ricorrenti: oltre alle monete spendono risorse a ogni acquisto.
 | Voce | Monete | Risorse / soldati |
@@ -50,6 +59,7 @@ Reclutare e costruire sono già sink ricorrenti: oltre alle monete spendono riso
 | Mercenario | 100 | — |
 | Guarnigione | — | 1 Bestiame, 1 Grano, 1 Argilla |
 | Cavaliere | 50 | 1 Bestiame |
+| Cannone | 400 | 1 Pietra, 2 Argilla |
 | Spia | 200 | — |
 
 > Fonte di verità: `COSTS` in `js/game-rules.js`. Verificare prima di citare cifre.

@@ -551,6 +551,8 @@
         },
         // Quanti CAVALIERI in armi in tutto il regno (§Cavalieri, data-cav).
         cavalieri: { misura: c => c.knightCount(), hint: (a, n) => ({ knights: n }) },
+        // Quanti CANNONI in armi in tutto il regno (§Cannoni, data-cann; dal ciclo V).
+        cannoni: { misura: c => c.cannonCount(), hint: (a, n) => ({ cannons: n }) },
         // ROTTA COMMERCIALE (§7): quanti scambi il regno ha concluso in QUESTO
         // ciclo (player.commerciCiclo, azzerato da closeCycle come popCiclo). È il
         // modo misurabile di «apri una rotta e mantienila fino a fine ciclo»:

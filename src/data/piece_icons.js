@@ -131,6 +131,34 @@ const PIECE_SYMBOLS = `
   <use href="#sh-cavaliere" xlink:href="#sh-cavaliere"/>
 </symbol>
 
+<!-- CANNONE (dal ciclo V): affardellatura su due ruote, canna in resta verso
+     destra-alto, bocca scurita. Non sta in PIECES: è una QUOTA dei soldati
+     (data-cann), la sagoma la disegna renderPiecesForPath, come il cavaliere. -->
+<g id="sh-cannone" fill="currentColor" stroke-linejoin="round" stroke-linecap="round">
+  <ellipse cx="50" cy="89" rx="26" ry="3.8" fill="#000" opacity="0.20" stroke="none"/>
+  <path d="M30 65 L30 91 M17 78 L43 78 M21 67 L39 89 M21 89 L39 67" stroke="currentColor" stroke-opacity="0.9" stroke-width="2.4" fill="none"/>
+  <path d="M68 65 L68 91 M55 78 L81 78 M59 67 L77 89 M59 89 L77 67" stroke="currentColor" stroke-opacity="0.9" stroke-width="2.4" fill="none"/>
+  <circle cx="30" cy="78" r="13"/>
+  <circle cx="68" cy="78" r="13"/>
+  <circle cx="30" cy="78" r="13" fill="none" stroke="#000" stroke-opacity="0.18" stroke-width="1.6"/>
+  <circle cx="68" cy="78" r="13" fill="none" stroke="#000" stroke-opacity="0.18" stroke-width="1.6"/>
+  <circle cx="30" cy="78" r="4" fill="#fff" opacity="0.3" stroke="none"/>
+  <circle cx="68" cy="78" r="4" fill="#fff" opacity="0.3" stroke="none"/>
+  <path d="M24 70 L74 70 L70 50 L28 50 Z"/>
+  <path d="M24 70 L49 70 L46 50 L28 50 Z" fill="#fff" opacity="0.12" stroke="none"/>
+  <path d="M49 70 L74 70 L70 50 L46 50 Z" fill="#000" opacity="0.14" stroke="none"/>
+  <circle cx="58" cy="48" r="7"/>
+  <path d="M30 56 L90 30 L96 42 L36 68 Z"/>
+  <path d="M30 56 L63 42 L69 54 L36 68 Z" fill="#fff" opacity="0.15" stroke="none"/>
+  <path d="M63 42 L90 30 L96 42 L69 54 Z" fill="#000" opacity="0.14" stroke="none"/>
+  <ellipse cx="92" cy="32" rx="5.5" ry="7" transform="rotate(-24 92 32)" fill="#000" opacity="0.45" stroke="none"/>
+  <ellipse cx="93" cy="31" rx="3" ry="4" transform="rotate(-24 93 31)" fill="#000" stroke="none"/>
+</g>
+<symbol id="pc-cannone" viewBox="0 0 100 100">
+  <use href="#sh-cannone" xlink:href="#sh-cannone" stroke="${PC_INK}" stroke-width="${PC_OUT}"/>
+  <use href="#sh-cannone" xlink:href="#sh-cannone"/>
+</symbol>
+
 <g id="sh-generale" fill="currentColor" stroke-linejoin="round" stroke-linecap="round"><path d="M22 82 C22 58 28 50 33 50 C39 50 45 58 45 82 Z"/><circle cx="33" cy="40" r="6"/><path d="M27 40 a6 6 0 0 1 12 0 z"/><path d="M33 34 C31 27 36 25 38 25 C35 29 35 32 35 34 Z"/><path d="M43 16 C60 14 68 24 84 20 L84 42 C68 46 60 36 43 42 Z"/><path d="M60 24 h4 v5 h5 v4 h-5 v6 h-4 v-6 h-5 v-4 h5 z" fill="#fff" stroke="none"/><rect x="40" y="12" width="3" height="70" rx="1.5"/><path d="M41.5 8 l3.5 8 h-7 z"/></g>
 <symbol id="pc-generale" viewBox="0 0 100 100">
   <use href="#sh-generale" xlink:href="#sh-generale" stroke="${PC_INK}" stroke-width="${PC_OUT}"/>

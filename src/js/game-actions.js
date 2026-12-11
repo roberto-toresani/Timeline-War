@@ -332,61 +332,81 @@
     // Chi aggiunge un'azione che porta soldati da una provincia all'altra passa
     // da groupLeaving → takeGroup → putGroup, e da loseFromPath per i caduti sul
     // posto: così ventura e cavalleria viaggiano con gli uomini.
-    function groupLeaving(path, n, cavWanted) {
-        return GR().troopsLeaving(E().countPiece(path, 'soldato'), E().merc(path), E().cav(path), n, cavWanted);
+    function groupLeaving(path, n, cavWanted, cannWanted) {
+        return GR().troopsLeaving(E().countPiece(path, 'soldato'), E().merc(path), E().cav(path), n, cavWanted,
+            E().cann(path), cannWanted);
     }
 
     // FANTI E CAVALIERI SONO REPARTI DISTINTI (regola dell'utente): un ordine di
     // truppe è un numero (i cavalieri partono per primi — i bot e le strade
     // vecchie) oppure { n, cav }: quanti in tutto e quanti di loro a cavallo,
     // scelti dal giocatore. `cav` resta undefined se non è stato scelto.
+    // I CANNONI (regola dell'utente 2026-12-11) sono un terzo reparto, `cann`:
+    // a differenza dei cavalieri NON partono mai di default — restano a
+    // guarnigione finché non li si sceglie esplicitamente.
     function troopOrder(x) {
         if (x && typeof x === 'object') {
             const cav = (x.cav === undefined || x.cav === null) ? undefined : Math.max(0, Math.floor(x.cav));
-            return { n: Math.floor(x.n || 0), cav };
+            const cann = (x.cann === undefined || x.cann === null) ? undefined : Math.max(0, Math.floor(x.cann));
+            return { n: Math.floor(x.n || 0), cav, cann };
         }
-        return { n: Math.floor(x), cav: undefined };
+        return { n: Math.floor(x), cav: undefined, cann: undefined };
     }
     // Un ordine scelto a mano deve stare nei reparti che ci sono davvero.
     function orderFail(path, ord) {
-        if (ord.cav === undefined) return null;
-        const cav = E().cav(path), fanti = E().countPiece(path, 'soldato') - cav;
-        if (ord.cav > cav) {
-            return fail('In ' + R().provinceLabel(path) + ' hai solo ' + cav +
-                (cav === 1 ? ' cavaliere.' : ' cavalieri.'));
+        const cav = E().cav(path), cann = E().cann(path);
+        const fanti = E().countPiece(path, 'soldato') - cav - cann;
+        if (ord.cav !== undefined) {
+            if (ord.cav > cav) {
+                return fail('In ' + R().provinceLabel(path) + ' hai solo ' + cav +
+                    (cav === 1 ? ' cavaliere.' : ' cavalieri.'));
+            }
+            if (ord.cav > ord.n) return fail('I cavalieri sono parte degli uomini che partono.');
         }
-        if (ord.cav > ord.n) return fail('I cavalieri sono parte degli uomini che partono.');
-        if (ord.n - ord.cav > fanti) {
+        if (ord.cann !== undefined) {
+            if (ord.cann > cann) {
+                return fail('In ' + R().provinceLabel(path) + ' hai solo ' + cann +
+                    (cann === 1 ? ' cannone.' : ' cannoni.'));
+            }
+            if (ord.cann > ord.n) return fail('I cannoni sono parte degli uomini che partono.');
+        }
+        if ((ord.cav || 0) + (ord.cann || 0) > ord.n) {
+            return fail('Cavalieri e cannoni insieme sono più degli uomini che partono.');
+        }
+        if (ord.n - (ord.cav || 0) - (ord.cann || 0) > fanti) {
             return fail('In ' + R().provinceLabel(path) + ' hai solo ' + fanti + (fanti === 1 ? ' fante.' : ' fanti.'));
         }
         return null;
     }
     function takeGroup(path, g) {
-        const mp = E().merc(path), cp = E().cav(path);
+        const mp = E().merc(path), cp = E().cav(path), np = E().cann(path);
         E().addPiece(path, 'soldato', -g.n);
         E().setMerc(path, mp - (g.merc || 0));
         E().setCav(path, cp - (g.cav || 0));
+        E().setCann(path, np - (g.cann || 0));
     }
     function putGroup(path, g) {
         if (!g || !(g.n > 0)) return;
         E().addPiece(path, 'soldato', g.n);
         if (g.merc) E().addMerc(path, g.merc);
         if (g.cav) E().addCav(path, g.cav);
+        if (g.cann) E().addCann(path, g.cann);
     }
     // Il gruppo che resta dopo `lost` caduti.
     function survivorsOf(g, lost) {
         const c = GR().casualtySplit(g, lost);
-        return { n: Math.max(0, g.n - lost), merc: g.merc - c.merc, cav: g.cav - c.cav };
+        return { n: Math.max(0, g.n - lost), merc: g.merc - c.merc, cav: g.cav - c.cav, cann: (g.cann || 0) - (c.cann || 0) };
     }
     // Caduti SUL POSTO (difensore che regge, peste, razzia respinta).
     function loseFromPath(path, lost) {
         lost = Math.max(0, Math.floor(lost || 0));
         if (!lost) return;
-        const g = { n: E().countPiece(path, 'soldato'), merc: E().merc(path), cav: E().cav(path) };
+        const g = { n: E().countPiece(path, 'soldato'), merc: E().merc(path), cav: E().cav(path), cann: E().cann(path) };
         const c = GR().casualtySplit(g, lost);
         E().addPiece(path, 'soldato', -lost);
         E().setMerc(path, g.merc - c.merc);
         E().setCav(path, g.cav - c.cav);
+        E().setCann(path, g.cann - c.cann);
     }
 
     function garrisonFail(path) {
@@ -521,7 +541,8 @@
             // difende, e pesa anche qui (§5.3).
             const mercDif = E().merc(tp);
             const res = RisikoBattle.resolveFullBattle(attaccanti, difTruppe, fort, null, terrainExp(tp),
-                0, mercDif, 0, E().cav(tp), terrainOf(tp), GR().generalDefence(unitsOf([tp])));
+                0, mercDif, 0, E().cav(tp), terrainOf(tp), GR().generalDefence(unitsOf([tp])), 0,
+                0, E().cann(tp));
             if (!res) return;
 
             // CONQUISTA IN SUPERIORITÀ (regola dell'utente, 2026-12-08): se la
@@ -1553,7 +1574,7 @@
         const g = groupLeaving(daPath, soldati);
         takeGroup(daPath, g);
         E().redrawProvince(daPath);
-        return { soldati, merc: g.merc, cav: g.cav, fromId: daPath.id, fromLabel: R().provinceLabel(daPath) };
+        return { soldati, merc: g.merc, cav: g.cav, cann: g.cann, fromId: daPath.id, fromLabel: R().provinceLabel(daPath) };
     }
 
     // CROCIATE — l'oste SBARCA e assalta `metaId`: stessa battaglia dello sbarco
@@ -1566,8 +1587,8 @@
         const regno = R().players().find(p => p.name === regnoName);
         const to = E().path(metaId);
         if (!regno || !to || !host || host.soldati <= 0) return null;
-        const mossi = host.soldati, mercMossi = host.merc || 0, cavMossi = host.cav || 0;
-        const oste = { n: mossi, merc: mercMossi, cav: cavMossi };
+        const mossi = host.soldati, mercMossi = host.merc || 0, cavMossi = host.cav || 0, cannMossi = host.cann || 0;
+        const oste = { n: mossi, merc: mercMossi, cav: cavMossi, cann: cannMossi };
         if (E().owner(to) === regnoName) {
             putGroup(to, oste);
             E().redrawProvince(to);
@@ -1579,7 +1600,8 @@
         const difensore = E().owner(to) || 'Neutrale';
         const mercDif = E().merc(to);
         const res = RisikoBattle.resolveFullBattle(mossi, defTroops, fort, null, terrainExp(to), mercMossi, mercDif,
-            cavMossi, E().cav(to), terrainOf(to), GR().generalDefence(unitsOf([to])));
+            cavMossi, E().cav(to), terrainOf(to), GR().generalDefence(unitsOf([to])), 0,
+            cannMossi, E().cann(to));
         if (!res) return null;
         const arrivati = res.attackerWins ? survivorsOf(oste, res.losses) : null;
         const conversione = applyBattleOutcome(regno, to, res, defTroops, arrivati);
@@ -1718,16 +1740,20 @@
         function strike(path, want, tipo) {
             if (!path || want <= 0) return;
             const disp = GR().spendableTroops(E().countPiece(path, 'soldato'));
-            const persi = Math.min(want, disp);
+            // I CANNONI sono immuni (macchine, non uomini): non si può uccidere più
+            // di chi può davvero morire (fanti, ventura e cavalieri).
+            const mortali = Math.max(0, E().countPiece(path, 'soldato') - E().cann(path));
+            const persi = Math.min(want, disp, mortali);
             if (persi <= 0) return;
             // La peste colpisce A CASO (regola dell'utente): niente mercenari per
             // primi come in battaglia; i cavalieri si salvano dove i fanti sono il
             // triplo (GameRules.plagueVictims). Il Generale non è un soldato.
-            const g = { n: E().countPiece(path, 'soldato'), merc: E().merc(path), cav: E().cav(path) };
+            const g = { n: E().countPiece(path, 'soldato'), merc: E().merc(path), cav: E().cav(path), cann: E().cann(path) };
             const v = GR().plagueVictims(g, persi);
             E().addPiece(path, 'soldato', -persi);
             E().setMerc(path, g.merc - v.merc);
             E().setCav(path, g.cav - v.cav);
+            E().setCann(path, g.cann - v.cann);
             E().redrawProvince(path);
             colpiti.push({ prov: path.id, label: R().provinceLabel(path), persi,
                 capitale: tipo === 'capitale', tipo });
@@ -2469,14 +2495,16 @@
                 for (let i = 0; i < n; i++) elenco.push({ prov: p.id, tipo });
                 strutture[tipo] += n;
             });
-            const sold = E().countPiece(p, 'soldato'), cav = E().cav(p);
-            fanti += Math.max(0, sold - cav);
+            // I CANNONI (regola dell'utente 2026-12-11) sono macchine, non bocche
+            // da sfamare: non contano nel Grano dei fanti, niente manutenzione.
+            const sold = E().countPiece(p, 'soldato'), cav = E().cav(p), cann = E().cann(p);
+            fanti += Math.max(0, sold - cav - cann);
             cavalieri += cav;
         });
         // I corpi di spedizione su suolo alleato sono uomini di questo regno: mangiano anche loro.
         (player.corpiSpedizione || []).forEach(c => {
-            const cav = c.cav || 0;
-            fanti += Math.max(0, (c.soldati || 0) - cav);
+            const cav = c.cav || 0, cann = c.cann || 0;
+            fanti += Math.max(0, (c.soldati || 0) - cav - cann);
             cavalieri += cav;
         });
         const ord = GR().UPKEEP_ORDER;
@@ -2585,8 +2613,8 @@
     // minimo, mai un cavaliere (quelli rispondono al Bestiame). false se lì
     // non c'è nessuno che possa partire.
     function desertFanteFrom(player, path) {
-        const sold = E().countPiece(path, 'soldato'), cav = E().cav(path);
-        if (GR().spendableTroops(sold) <= 0 || sold - cav <= 0) return false;
+        const sold = E().countPiece(path, 'soldato'), cav = E().cav(path), cann = E().cann(path);
+        if (GR().spendableTroops(sold) <= 0 || sold - cav - cann <= 0) return false;
         const merc = E().merc(path);
         E().addPiece(path, 'soldato', -1);
         if (merc > 0) E().setMerc(path, merc - 1);
@@ -2630,7 +2658,7 @@
         const pool = E().ownedPaths(player.name).filter(p => {
             if (cap && p.id === cap.id) return false;
             const sold = E().countPiece(p, 'soldato');
-            return sold > GR().GRAIN_DESERT_MIN_MEN && sold - E().cav(p) > 0;
+            return sold > GR().GRAIN_DESERT_MIN_MEN && sold - E().cav(p) - E().cann(p) > 0;
         });
         for (let i = pool.length - 1; i > 0; i--) {          // mescola (Fisher-Yates)
             const j = Math.floor(Math.random() * (i + 1));
@@ -3103,6 +3131,8 @@
         if (type === 'mercenario') E().addMerc(path, n);
         // Il Cavaliere entra in `data-cav`: un soldato che all'attacco vale 1,4 (in difesa 1).
         if (type === 'cavaliere') E().addCav(path, n);
+        // Il Cannone entra in `data-cann`: devastante contro le mura (RisikoBattle).
+        if (type === 'cannone') E().addCann(path, n);
 
         E().redrawProvince(path);
         E().refresh();
@@ -3116,6 +3146,15 @@
             return done('+1 cavaliere' + (gratis ? ' gratuito' : '') + ' in ' + R().provinceLabel(path) + ' (' + cav +
                 ' in tutto): all\'attacco in campo aperto vale 1,4 fanti, in terreno chiuso 0,8, ' +
                 'contro le mura meno di un fante; in difesa vale 1. In attacco e negli spostamenti scegli quanti fanti e quanti cavalieri muovere.',
+                { prov: provId });
+        }
+        if (type === 'cannone') {
+            const cann = E().cann(path);
+            return done('+1 cannone in ' + R().provinceLabel(path) + ' (' + cann +
+                ' in tutto): vale 2 fanti in campo aperto, 1,5 in terreno chiuso, e contro le mura vale ancora ' +
+                'più di un fante (3 contro Città/Capitale, 3,5 contro una Fortezza) — l\'unica truppa che le mura ' +
+                'rafforzano invece di frenare. In difesa vale 1,5. Resta a guarnigione finché non scegli di mandarlo: ' +
+                'in attacco e negli spostamenti scegli quanti fanti e quanti cannoni muovere.',
                 { prov: provId });
         }
         // Il mercenario si paga due volte: una in monete, una in affidabilità. La
@@ -5075,7 +5114,7 @@
         const room = roomFor(to);
         if (n > room) return fail(R().provinceLabel(to) + ' regge solo altri ' + room + ' soldati.');
 
-        const g = groupLeaving(from, n, ordR.cav);
+        const g = groupLeaving(from, n, ordR.cav, ordR.cann);
         takeGroup(from, g);
         consumePlaced(player, fromId, n);
         putGroup(to, g);
@@ -5176,6 +5215,7 @@
             // stesso numero che userà la battaglia.
             merc: E().merc(p),
             cav: E().cav(p),   // cavalieri del difensore: valgono 1 in difesa
+            cann: E().cann(p), // cannoni del difensore: devastanti contro le mura
             fort: GR().defenceBonus(unitsOf([p])),
             // Il Generale del difensore: 2 uomini in più nel conto (GameRules.generalDefence).
             gen: GR().generalDefence(unitsOf([p])),
@@ -5437,7 +5477,7 @@
 
     function applyBattleOutcome(winner, to, res, defTroops, mercIn) {
         const fedeVincitore = imposedFaithOf(winner);
-        const inGroup = (mercIn && typeof mercIn === 'object') ? mercIn : { merc: mercIn || 0, cav: 0 };
+        const inGroup = (mercIn && typeof mercIn === 'object') ? mercIn : { merc: mercIn || 0, cav: 0, cann: 0 };
         // CONQUISTA DI UNA CAPITALE NEMICA (§Capitale): si legge PRIMA delle
         // mutazioni, quando `to` è ancora del difensore, se la provincia presa
         // ospita una Capitale e se il vincitore ne ha già una propria altrove.
@@ -5504,6 +5544,8 @@
             E().setMerc(to, Math.max(0, inGroup.merc || 0));
             // Idem per la cavalleria: restano solo i cavalieri arrivati vivi.
             E().setCav(to, Math.max(0, inGroup.cav || 0));
+            // ...e per i cannoni (regola dell'utente 2026-12-11): stessa idea.
+            E().setCann(to, Math.max(0, inGroup.cann || 0));
             // Il GENERALE del vinto cade con la sua provincia: ora che si muove
             // con le truppe è un comandante, non un edificio da ereditare.
             const genVinto = E().countPiece(to, 'generale');
@@ -5651,6 +5693,7 @@
         const corpSold = corpiQui.reduce((s, c) => s + (c.corpo.soldati || 0), 0);
         const corpMerc = corpiQui.reduce((s, c) => s + (c.corpo.merc || 0), 0);
         const corpCav  = corpiQui.reduce((s, c) => s + (c.corpo.cav || 0), 0);
+        const corpCann = corpiQui.reduce((s, c) => s + (c.corpo.cann || 0), 0);
         const hostTroops = E().countPiece(to, 'soldato');
         const defTroops = hostTroops + corpSold;
         const fort = GR().defenceBonus(unitsOf([to]));
@@ -5661,9 +5704,9 @@
         // VENTURA (§5.3): parte la quota proporzionale della provincia, e il
         // difensore mette in campo la sua. Si contano PRIMA di muovere i soldati.
         // CAVALIERI: partono per primi; quelli del difensore valgono 1 in casa.
-        const gruppo = groupLeaving(from, engaged, ordA.cav);
-        const mercImp = gruppo.merc, cavImp = gruppo.cav;
-        const mercDif = E().merc(to) + corpMerc, cavDif = E().cav(to) + corpCav;
+        const gruppo = groupLeaving(from, engaged, ordA.cav, ordA.cann);
+        const mercImp = gruppo.merc, cavImp = gruppo.cav, cannImp = gruppo.cann;
+        const mercDif = E().merc(to) + corpMerc, cavDif = E().cav(to) + corpCav, cannDif = E().cann(to) + corpCann;
         // I DUE ATTACCHI (§9): via terra, con più di 10 uomini per parte, il primo è
         // un esito intermedio. Uno sbarco non si può fermare a metà (§9.2), quindi
         // li fa tutti e due di seguito.
@@ -5671,7 +5714,8 @@
         const combatti = intermedio ? RisikoBattle.firstCharge
             : viaMare ? RisikoBattle.resolveFullBattle : RisikoBattle.resolveBattle;
         const res = combatti(engaged, defTroops, fort, rng, terrainExp(to),
-            mercImp, mercDif, cavImp, cavDif, terreno, GR().generalDefence(unitsOf([to])), genA);
+            mercImp, mercDif, cavImp, cavDif, terreno, GR().generalDefence(unitsOf([to])), genA,
+            cannImp, cannDif);
         if (!res) return fail('Nessuna battaglia possibile.');
 
         // IL PATTO si scioglie QUI, non prima: solo ora l'attacco è certo (tutto
@@ -5873,6 +5917,8 @@
             mercImpegnati: mercImp, mercDifensore: mercDif, mercArrivati,
             // Cavalleria in campo: quanti per parte e quanti sono arrivati.
             cavImpegnati: cavImp, cavDifensore: cavDif, cavArrivati: arrivati ? arrivati.cav : 0,
+            // Cannoni in campo: stesso conto (regola dell'utente 2026-12-11).
+            cannImpegnati: cannImp, cannDifensore: cannDif, cannArrivati: arrivati ? arrivati.cann : 0,
             viaMare, scafo: viaMare && scafo ? scafo.tipo : null,
             scafiUsati: viaMare && scafo ? scafo.num : 0,
             fromId, toId, fromLabel, toLabel,
@@ -5955,7 +6001,7 @@
 
         // Uomini e nave lasciano la provincia: da ora vivono nella spedizione, in
         // mare aperto. La ventura parte in quota proporzionale, come in un attacco.
-        const imb = groupLeaving(from, carico, ordE.cav);
+        const imb = groupLeaving(from, carico, ordE.cav, ordE.cann);
         const mercImb = imb.merc;
         takeGroup(from, imb);
         consumePlaced(player, fromId, carico);
@@ -5964,7 +6010,7 @@
         if (!Array.isArray(player.spedizioni)) player.spedizioni = [];
         const id = 'sp' + Date.now().toString(36) + Math.floor(Math.random() * 1000).toString(36);
         player.spedizioni.push({
-            id, dir, carico, merc: mercImb, cav: imb.cav,
+            id, dir, carico, merc: mercImb, cav: imb.cav, cann: imb.cann,
             x: ancora.x, y: ancora.y, turno: R().turn()
         });
 
@@ -5994,6 +6040,7 @@
                 troops: E().countPiece(p, 'soldato'),
                 merc: E().merc(p),
                 cav: E().cav(p),
+                cann: E().cann(p),
                 fort: GR().defenceBonus(unitsOf([p])),
                 gen: GR().generalDefence(unitsOf([p])),
                 terreno: terrainOf(p),
@@ -6034,7 +6081,8 @@
         const carico = exp.carico;
         const mercImp = Math.min(exp.merc || 0, carico);
         const cavImp = Math.min(exp.cav || 0, carico - mercImp);
-        const bordo = { n: carico, merc: mercImp, cav: cavImp };
+        const cannImp = Math.min(exp.cann || 0, carico - mercImp - cavImp);
+        const bordo = { n: carico, merc: mercImp, cav: cavImp, cann: cannImp };
         const dropExp = () => { player.spedizioni = (player.spedizioni || []).filter(s => s.id !== expId); };
 
         // APPRODO SU COSTA PROPRIA: nessuna battaglia, si sbarca e la nave ancora.
@@ -6057,8 +6105,9 @@
         const terreno = terrainOf(to);
         const mercDif = E().merc(to);
         const cavDif = E().cav(to);
+        const cannDif = E().cann(to);
         const res = RisikoBattle.resolveFullBattle(carico, defTroops, fort, rng, terrainExp(to), mercImp, mercDif,
-            cavImp, cavDif, terreno, GR().generalDefence(unitsOf([to])));
+            cavImp, cavDif, terreno, GR().generalDefence(unitsOf([to])), 0, cannImp, cannDif);
         if (!res) return fail('Nessuna battaglia possibile.');
         const arrivati = res.attackerWins ? survivorsOf(bordo, res.losses) : null;
         const mercArrivati = arrivati ? arrivati.merc : 0;
@@ -6099,6 +6148,7 @@
             battle: res, engaged: carico, defTroops, fort, terreno,
             mercImpegnati: mercImp, mercDifensore: mercDif, mercArrivati,
             cavImpegnati: cavImp, cavDifensore: cavDif, cavArrivati: arrivati ? arrivati.cav : 0,
+            cannImpegnati: cannImp, cannDifensore: cannDif, cannArrivati: arrivati ? arrivati.cann : 0,
             viaMare: true, scafo: 'vascello', spedizione: true,
             // Niente provincia di partenza: la spedizione veniva dal mare aperto.
             // toId è la costa presa (ora visibile), quindi la nebbia (§3) la mostra.
@@ -6196,11 +6246,19 @@
                 ': una provincia non si lascia mai sguarnita.');
         }
         if (occupanti > c.superstiti) return fail('Hai solo ' + c.superstiti + ' superstiti.');
-        if (ordC.cav !== undefined) {
+        if (ordC.cav !== undefined || ordC.cann !== undefined) {
             const presa = E().path(c.toId);
-            const cavQui = E().cav(presa), fantiQui = E().countPiece(presa, 'soldato') - cavQui;
-            if (ordC.cav > cavQui) return fail('Fra i superstiti ci sono solo ' + cavQui + ' cavalieri.');
-            if (occupanti - ordC.cav > fantiQui) return fail('Fra i superstiti ci sono solo ' + fantiQui + ' fanti.');
+            const cavQui = E().cav(presa), cannQui = E().cann(presa);
+            const fantiQui = E().countPiece(presa, 'soldato') - cavQui - cannQui;
+            if (ordC.cav !== undefined && ordC.cav > cavQui) {
+                return fail('Fra i superstiti ci sono solo ' + cavQui + ' cavalieri.');
+            }
+            if (ordC.cann !== undefined && ordC.cann > cannQui) {
+                return fail('Fra i superstiti ci sono solo ' + cannQui + ' cannoni.');
+            }
+            if (occupanti - (ordC.cav || 0) - (ordC.cann || 0) > fantiQui) {
+                return fail('Fra i superstiti ci sono solo ' + fantiQui + ' fanti.');
+            }
         }
 
         const indietro = c.superstiti - occupanti;
@@ -6210,19 +6268,24 @@
             const k = Math.min(indietro, room);
             if (k) {
                 // Chi torna indietro si porta la sua quota di ventura (§5.3). I
-                // CAVALIERI no: sono l'avanguardia e restano sulla terra presa,
-                // rientrano solo se non ci sono abbastanza fanti a rientrare.
-                const totTo = E().countPiece(to, 'soldato'), cavTo = E().cav(to);
+                // CAVALIERI e i CANNONI no: sono l'avanguardia e restano sulla
+                // terra presa, rientrano solo se non ci sono abbastanza fanti.
+                const totTo = E().countPiece(to, 'soldato'), cavTo = E().cav(to), cannTo = E().cann(to);
+                const fantiTo = totTo - cavTo - cannTo;
                 const cavTorna = ordC.cav !== undefined
                     ? Math.min(k, Math.max(0, cavTo - ordC.cav))
-                    : Math.max(0, k - (totTo - cavTo));
-                const torna = { n: k, cav: cavTorna,
-                    merc: GR().mercShare(E().merc(to), totTo - cavTo, k - cavTorna) };
+                    : Math.max(0, Math.min(k, k - fantiTo));
+                const cannTorna = ordC.cann !== undefined
+                    ? Math.min(k - cavTorna, Math.max(0, cannTo - ordC.cann))
+                    : Math.max(0, Math.min(k - cavTorna, k - cavTorna - fantiTo));
+                const torna = { n: k, cav: cavTorna, cann: cannTorna,
+                    merc: GR().mercShare(E().merc(to), totTo - cavTo - cannTo, k - cavTorna - cannTorna) };
                 takeGroup(to, torna);
                 putSoldiers(player, from, k);
                 E().addMerc(from, torna.merc);
                 E().addCav(from, torna.cav);
-                E().redrawProvince(from); // data-cav ora aggiornato: ridisegna i cavalieri
+                E().addCann(from, torna.cann);
+                E().redrawProvince(from); // data-cav/data-cann ora aggiornati: ridisegna le pedine
                 E().redrawProvince(to);
             }
             if (k < indietro) {
@@ -6541,8 +6604,9 @@
         if (n > room) return fail(R().provinceLabel(to) + ' regge solo altri ' + room + ' soldati.');
 
         // La ventura si sposta con la sua quota, come in un attacco (§5.3); i
-        // cavalieri sono quelli scelti (o, senza scelta, partono per primi).
-        const g = groupLeaving(from, n, ordM.cav);
+        // cavalieri sono quelli scelti (o, senza scelta, partono per primi). I
+        // cannoni invece restano a casa finché non li si sceglie (ordM.cann).
+        const g = groupLeaving(from, n, ordM.cav, ordM.cann);
         takeGroup(from, g);
         consumePlaced(player, fromId, n);
         if (allyTo) {
@@ -6820,14 +6884,14 @@
         if (n > mobili)
             return fail('Da ' + R().provinceLabel(from) + ' puoi inviarne al massimo ' + mobili + ': uno resta sempre a presidiare.');
 
-        const g = groupLeaving(from, n, ordM.cav);
+        const g = groupLeaving(from, n, ordM.cav, ordM.cann);
         takeGroup(from, g);
         consumePlaced(player, fromId, n);
 
         const id = 'cs' + Date.now().toString(36) + Math.floor(Math.random() * 1000).toString(36);
         player.corpiSpedizione.push({
             id, prov: toId, alleato: allyName,
-            soldati: g.n, cav: g.cav || 0, merc: g.merc || 0
+            soldati: g.n, cav: g.cav || 0, cann: g.cann || 0, merc: g.merc || 0
         });
 
         E().redrawProvince(from);
@@ -6849,7 +6913,7 @@
         const dest = nearestOwnProvince(player.name, corpo.prov);
         if (!dest) return fail('Non hai più province dove far rientrare il corpo: resta al fronte.');
         const to = E().path(dest);
-        putGroup(to, { n: corpo.soldati, cav: corpo.cav || 0, merc: corpo.merc || 0 });
+        putGroup(to, { n: corpo.soldati, cav: corpo.cav || 0, cann: corpo.cann || 0, merc: corpo.merc || 0 });
         E().setArmyColor(to, player.color);
         E().redrawProvince(to);
         lista.splice(idx, 1);
@@ -6899,7 +6963,7 @@
             const dest = nearestOwnProvince(owner.name, c.prov) || homeId(owner);
             const to = dest ? E().path(dest) : null;
             if (to) {
-                putGroup(to, { n: c.soldati || 0, cav: c.cav || 0, merc: c.merc || 0 });
+                putGroup(to, { n: c.soldati || 0, cav: c.cav || 0, cann: c.cann || 0, merc: c.merc || 0 });
                 E().setArmyColor(to, owner.color);
                 E().redrawProvince(to);
             }
@@ -6960,7 +7024,10 @@
         const mercLost = Math.min(corpo.merc || 0, loss);
         corpo.merc = (corpo.merc || 0) - mercLost;
         corpo.soldati = Math.max(0, (corpo.soldati || 0) - loss);
-        if ((corpo.cav || 0) > corpo.soldati) corpo.cav = corpo.soldati;
+        if ((corpo.cav || 0) + (corpo.cann || 0) > corpo.soldati) {
+            corpo.cann = Math.min(corpo.cann || 0, corpo.soldati);
+            corpo.cav = Math.max(0, Math.min(corpo.cav || 0, corpo.soldati - corpo.cann));
+        }
         if (corpo.soldati <= 0) removeCorps(owner, corpo.id);
     }
 
@@ -7026,23 +7093,25 @@
 
         const engaged = corpo.soldati || 0;
         if (!(engaged > 0)) return fail('Il corpo non ha truppe da impegnare.');
-        const mercImp = corpo.merc || 0, cavImp = corpo.cav || 0;
+        const mercImp = corpo.merc || 0, cavImp = corpo.cav || 0, cannImp = corpo.cann || 0;
 
         // Il bersaglio può a sua volta ospitare corpi nemici: difendono con lui.
         const corpiBersaglio = corpsOn(toId, player);
         const corpSoldB = corpiBersaglio.reduce((s, c) => s + (c.corpo.soldati || 0), 0);
         const corpMercB = corpiBersaglio.reduce((s, c) => s + (c.corpo.merc || 0), 0);
         const corpCavB = corpiBersaglio.reduce((s, c) => s + (c.corpo.cav || 0), 0);
+        const corpCannB = corpiBersaglio.reduce((s, c) => s + (c.corpo.cann || 0), 0);
         const hostTroopsB = E().countPiece(to, 'soldato');
         const defTroops = hostTroopsB + corpSoldB;
         const fort = GR().defenceBonus(unitsOf([to]));
         const terreno = terrainOf(to);
         const mercDif = E().merc(to) + corpMercB, cavDif = E().cav(to) + corpCavB;
+        const cannDif = E().cann(to) + corpCannB;
         const toLabel = R().provinceLabel(to);
         const difensore = E().owner(to) || 'Neutrale';
 
         const res = RisikoBattle.resolveFullBattle(engaged, defTroops, fort, rng, terrainExp(to),
-            mercImp, mercDif, cavImp, cavDif, terreno, GR().generalDefence(unitsOf([to])));
+            mercImp, mercDif, cavImp, cavDif, terreno, GR().generalDefence(unitsOf([to])), 0, cannImp, cannDif);
         if (!res) return fail('Nessuna battaglia possibile.');
 
         // Tradimento senza consenso: rompe il patto. Col consenso si consuma il
@@ -7058,7 +7127,7 @@
         }
         recordAggression(difRegno, to, player.name, res.attackerWins ? 'presa' : 'respinto');
 
-        const gruppo = { n: engaged, merc: mercImp, cav: cavImp };
+        const gruppo = { n: engaged, merc: mercImp, cav: cavImp, cann: cannImp };
         const arrivati = res.attackerWins ? survivorsOf(gruppo, res.losses) : null;
 
         let msg, conversione = null;
@@ -7084,7 +7153,7 @@
             const surv = res.attackerSurvivors;
             if (surv > 0) {
                 const rit = survivorsOf(gruppo, engaged - surv);
-                corpo.soldati = rit.n; corpo.merc = rit.merc; corpo.cav = rit.cav;
+                corpo.soldati = rit.n; corpo.merc = rit.merc; corpo.cav = rit.cav; corpo.cann = rit.cann;
                 msg = toLabel + ' ha retto: il corpo perde ' + (engaged - surv) +
                     (engaged - surv === 1 ? ' uomo, ' : ' uomini, ') + surv +
                     (surv === 1 ? ' ripiega' : ' ripiegano') + ' sulla base. Al difensore restano ' +
@@ -7222,6 +7291,7 @@
             let mossi = n;
             let mercMossi = 0;      // ventura prelevata insieme agli uomini (§5.3)
             let cavMossi = 0;       // e cavalieri (partono per primi)
+            let cannMossi = 0;      // i cannoni invece restano a casa di default
             if (from) {
                 // Anche un editto rispetta il presidio minimo (§5): una provincia
                 // non resta mai sguarnita, nemmeno per volere del Papa.
@@ -7230,7 +7300,7 @@
                 if (mossi <= 0) return fail('In ' + R().provinceLabel(from) + ' non ci sono uomini da prelevare (ne resta sempre 1 di presidio).');
                 // Nemmeno il Papa sceglie chi imbarcare: parte la quota che c'è.
                 const g = groupLeaving(from, mossi);
-                mercMossi = g.merc; cavMossi = g.cav;
+                mercMossi = g.merc; cavMossi = g.cav; cannMossi = g.cann;
                 takeGroup(from, g);
                 E().redrawProvince(from);
                 tocchi.push(from.id);
@@ -7248,11 +7318,13 @@
                 const difensore = E().owner(to) || 'Neutrale';
                 const mercDif = E().merc(to);
                 const cavDif = E().cav(to);
+                const cannDif = E().cann(to);
                 const res = RisikoBattle.resolveFullBattle(mossi, defTroops, fort, null, terrainExp(to),
-                    mercMossi, mercDif, cavMossi, cavDif, terrainOf(to), GR().generalDefence(unitsOf([to])));
+                    mercMossi, mercDif, cavMossi, cavDif, terrainOf(to), GR().generalDefence(unitsOf([to])), 0,
+                    cannMossi, cannDif);
                 if (!res) return fail('Nessuna battaglia possibile.');
                 const arrivati = res.attackerWins
-                    ? survivorsOf({ n: mossi, merc: mercMossi, cav: cavMossi }, res.losses) : null;
+                    ? survivorsOf({ n: mossi, merc: mercMossi, cav: cavMossi, cann: cannMossi }, res.losses) : null;
                 const mercArrivati = arrivati ? arrivati.merc : 0;
                 const conversione = applyBattleOutcome(target, to, res, defTroops, arrivati);
                 E().redrawProvince(to);
@@ -7265,6 +7337,7 @@
                     battle: res, engaged: mossi, defTroops, fort,
                     mercImpegnati: mercMossi, mercDifensore: mercDif, mercArrivati,
                     cavImpegnati: cavMossi, cavDifensore: cavDif, cavArrivati: arrivati ? arrivati.cav : 0,
+                    cannImpegnati: cannMossi, cannDifensore: cannDif, cannArrivati: arrivati ? arrivati.cann : 0,
                     terreno: terrainOf(to), viaMare: true, scafo: null,
                     fromId: from ? from.id : null, toId: to.id,
                     fromLabel: from ? R().provinceLabel(from) : null,
@@ -7302,6 +7375,7 @@
                 E().addPiece(to, 'soldato', mossi);
                 E().addMerc(to, mercMossi);   // la ventura arriva con gli uomini (§5.3)
                 E().addCav(to, cavMossi);     // e la cavalleria
+                E().addCann(to, cannMossi);   // e i cannoni
                 if (target && E().owner(to) === target.name) E().setArmyColor(to, target.color);
                 E().redrawProvince(to);
                 tocchi.push(to.id);
@@ -7540,8 +7614,12 @@
         mercEngaged: (provId, n) => { const p = E().path(provId); return p ? mercLeaving(p, n) : 0; },
         // CAVALIERI: quanti ne ha la provincia e quanti partirebbero con n uomini.
         cavOf: (provId) => { const p = E().path(provId); return p ? E().cav(p) : 0; },
-        cavEngaged: (provId, n, voluti) => { const p = E().path(provId); return p ? groupLeaving(p, n, voluti).cav : 0; },
-        mercEngagedWith: (provId, n, voluti) => { const p = E().path(provId); return p ? groupLeaving(p, n, voluti).merc : 0; }
+        cavEngaged: (provId, n, voluti, cannVoluti) => { const p = E().path(provId); return p ? groupLeaving(p, n, voluti, cannVoluti).cav : 0; },
+        mercEngagedWith: (provId, n, voluti, cannVoluti) => { const p = E().path(provId); return p ? groupLeaving(p, n, voluti, cannVoluti).merc : 0; },
+        // CANNONI: quanti ne ha la provincia e quanti partirebbero con n uomini
+        // (restano a casa di default: servono `cannVoluti` espliciti per muoversi).
+        cannOf: (provId) => { const p = E().path(provId); return p ? E().cann(p) : 0; },
+        cannEngaged: (provId, n, voluti, cannVoluti) => { const p = E().path(provId); return p ? groupLeaving(p, n, voluti, cannVoluti).cann : 0; }
     };
 
     // IL REGNO SI RILEGGE DAL VIVO a ogni chiamata (bug della Francia, turno 11:
@@ -7576,8 +7654,8 @@
         const b = r.battle || {};
         const v = {
             az, da: r.fromId, verso: r.toId, dif: r.difensore,
-            A: r.engaged, mercA: r.mercImpegnati, cavA: r.cavImpegnati,
-            D: r.defTroops, mercD: r.mercDifensore, cavD: r.cavDifensore,
+            A: r.engaged, mercA: r.mercImpegnati, cavA: r.cavImpegnati, cannA: r.cannImpegnati,
+            D: r.defTroops, mercD: r.mercDifensore, cavD: r.cavDifensore, cannD: r.cannDifensore,
             mura: r.fort, ter: r.terreno, mare: r.viaMare || null,
             persiA: r.perditeAttaccante, persiD: r.perditeDifensore, sup: r.superstiti
         };
@@ -7590,7 +7668,8 @@
             // Peff = la probabilità del tiro vero, dopo la tenuta della ventura.
             if (typeof RisikoBattle !== 'undefined' && RisikoBattle.winForecast && r.engaged) {
                 v.P = pct(RisikoBattle.winForecast(r.engaged, (r.defTroops || 0) + (r.fort || 0) + (b.genD || 0), b.esponente,
-                    r.mercImpegnati, r.mercDifensore, r.cavImpegnati, r.cavDifensore, r.fort, r.terreno).p);
+                    r.mercImpegnati, r.mercDifensore, r.cavImpegnati, r.cavDifensore, r.fort, r.terreno,
+                    r.cannImpegnati, r.cannDifensore).p);
             }
             v.Peff = pct(b.P_A);
             if (v.Peff === v.P) delete v.Peff;
@@ -7634,6 +7713,7 @@
                                            sup: pre.conquista && pre.conquista.superstiti, restano: numOf(a[1]) }),
         finalMove:     (a) => ({ az: 'sposta', da: a[1], verso: a[2], n: numOf(a[3]),
                                  cav: (a[3] && typeof a[3] === 'object') ? a[3].cav : null,
+                                 cann: (a[3] && typeof a[3] === 'object') ? a[3].cann : null,
                                  generale: !!a[5] }),
         launchExpedition: (a) => ({ az: 'salpa', da: a[1], dir: a[2], n: numOf(a[3]) }),
         sendCorps:     (a) => ({ az: 'corpo', da: a[1], verso: a[2], n: numOf(a[3]) }),

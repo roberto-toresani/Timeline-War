@@ -180,6 +180,41 @@
         return t > 0 ? t : KNIGHT_VALUE;
     }
 
+    // ====================== CANNONI (regola dell'utente 2026-12-11) ======================
+    // Il pezzo d'assedio: il contrario del cavaliere. Il cavaliere teme le mura
+    // (vale meno contro Città/Fortezza); il cannone è fatto apposta per
+    // sfondarle, quindi le mura lo rendono PIÙ forte, non meno. Stesso schema di
+    // KNIGHT_*, segno invertito sulla componente mura.
+    //   attacco in campo aperto 2,0 fanti · in terreno chiuso 1,5 (un pezzo
+    //   fisso soffre meno la marcia di un cavaliere, ma non è comunque agile)
+    //   assalto a Città/Capitale 3,0 · a Fortezza 3,5 — l'unica truppa che le
+    //   mura rafforzano invece di frenare.
+    //   in DIFESA vale 1,5: una batteria che para il colpo, non solo lo tira.
+    const CANNON_VALUE = 2.0;      // in attacco, in campo aperto
+    const CANNON_VS_CITY = 3.0;    // all'assalto di una Città o di una Capitale
+    const CANNON_VS_FORT = 3.5;    // all'assalto di una Fortezza
+    const CANNON_DEFENCE = 1.5;    // in difesa, ovunque
+
+    const CANNON_TERRAIN = { aperto: CANNON_VALUE, chiuso: 1.5 };
+    function cannonTerrain(terreno) {
+        const t = CANNON_TERRAIN[terreno];
+        return t > 0 ? t : CANNON_VALUE;
+    }
+
+    // Quanto vale un cannone che ATTACCA: il MIGLIORE fra il valore di campo (lo
+    // penalizza solo il terreno) e il valore d'assedio (se c'è un muro da
+    // sfondare) — mai il peggiore, come invece fa il cavaliere con knightAttackValue.
+    function cannonAttackValue(fort, terreno) {
+        fort = Math.max(0, Math.floor(fort || 0));
+        const campo = cannonTerrain(terreno);
+        const mura = fort >= fortThreshold() ? CANNON_VS_FORT : fort >= 1 ? CANNON_VS_CITY : 0;
+        return Math.round(Math.max(campo, mura) * 100) / 100;
+    }
+    // ...e uno che DIFENDE: vale una batteria fissa, mura o non mura, monti o pianura.
+    function cannonDefenceValue(terreno) {
+        return CANNON_DEFENCE;
+    }
+
     // Soglia del bonus mura che vuol dire Fortezza (GameRules.FORT_BONUS = 2;
     // Citta'/Capitale = 1). Letta dal motore se c'e', cosi' non divergono.
     function fortThreshold() {
@@ -251,12 +286,16 @@
     // di ventura, quindi non ne vengono toccate.
     // I CAVALIERI (cav, che valgono kv l'uno) si sommano allo stesso modo: sono
     // uomini fuori dalla ventura, quindi la loro quota si conta su n - merc.
-    function effective(n, merc, rho, cav, kv) {
+    // I CANNONI (cann, che valgono kvc l'uno — regola dell'utente 2026-12-11) si
+    // sommano nello stesso modo, sulla quota che resta dopo ventura e cavalieri.
+    function effective(n, merc, rho, cav, kv, cann, kvc) {
         n = Math.max(0, n);
         merc = clamp(merc || 0, 0, n);
         cav = clamp(cav || 0, 0, Math.max(0, n - merc));
+        cann = clamp(cann || 0, 0, Math.max(0, n - merc - cav));
         const k = (kv > 0) ? kv : KNIGHT_VALUE;
-        return Math.max(0, n - merc * (1 - rho) + cav * (k - 1));
+        const kc = (kvc > 0) ? kvc : CANNON_VALUE;
+        return Math.max(0, n - merc * (1 - rho) + cav * (k - 1) + cann * (kc - 1));
     }
 
     // Punti di quadratura sulla U(-1,1) (regola del punto medio, 5 celle): serve a
@@ -271,29 +310,37 @@
     // plancia e IA leggono un pronostico: se divergessero, il gioco mentirebbe.
     // CAVALIERI: `cavA`/`cavD` quanti per parte; `fort` (il bonus mura, gia'
     // sommato in Deff) serve solo a sapere quanto vale un cavaliere che attacca.
-    function winForecast(A, Deff, k, mercA, mercD, cavA, cavD, fort, terreno) {
+    // CANNONI: `cannA`/`cannD` quanti per parte, stessa idea (regola dell'utente
+    // 2026-12-11) ma il loro valore CRESCE con le mura invece di calare.
+    function winForecast(A, Deff, k, mercA, mercD, cavA, cavD, fort, terreno, cannA, cannD) {
         A = Math.max(0, A); Deff = Math.max(0, Deff);
         mercA = clamp(Math.floor(mercA || 0), 0, A);
         mercD = clamp(Math.floor(mercD || 0), 0, Deff);
         cavA = clamp(Math.floor(cavA || 0), 0, A - mercA);
         cavD = clamp(Math.floor(cavD || 0), 0, Deff - mercD);
+        cannA = clamp(Math.floor(cannA || 0), 0, Math.max(0, A - mercA - cavA));
+        cannD = clamp(Math.floor(cannD || 0), 0, Math.max(0, Deff - mercD - cavD));
         const kvA = knightAttackValue(fort, terreno), kvD = knightDefenceValue(terreno);
+        const kvcA = cannonAttackValue(fort, terreno), kvcD = cannonDefenceValue(terreno);
         fort = Math.max(0, fort || 0);
-        const extra = { cavA: cavA, cavD: cavD, kvA: kvA, kvD: kvD };
+        const extra = {
+            cavA: cavA, cavD: cavD, kvA: kvA, kvD: kvD,
+            cannA: cannA, cannD: cannD, kvcA: kvcA, kvcD: kvcD
+        };
         if (!mercA && !mercD) {
-            const p = conquestChance(effective(A, 0, 1, cavA, kvA), effective(Deff, 0, 1, cavD, kvD), fort, k);
+            const p = conquestChance(effective(A, 0, 1, cavA, kvA, cannA, kvcA), effective(Deff, 0, 1, cavD, kvD, cannD, kvcD), fort, k);
             return Object.assign({ p: p, min: p, max: p, banda: 0, mercA: 0, mercD: 0 }, extra);
         }
         let s = 0;
         for (let i = 0; i < QUAD.length; i++) {
-            const ea = effective(A, mercA, mercYield(QUAD[i]), cavA, kvA);
+            const ea = effective(A, mercA, mercYield(QUAD[i]), cavA, kvA, cannA, kvcA);
             for (let j = 0; j < QUAD.length; j++) {
-                s += conquestChance(ea, effective(Deff, mercD, mercYield(QUAD[j]), cavD, kvD), fort, k);
+                s += conquestChance(ea, effective(Deff, mercD, mercYield(QUAD[j]), cavD, kvD, cannD, kvcD), fort, k);
             }
         }
         // Il caso peggiore e' la mia ventura che si sfalda MENTRE regge la sua.
-        const min = conquestChance(effective(A, mercA, MERC_MIN, cavA, kvA), effective(Deff, mercD, MERC_MAX, cavD, kvD), fort, k);
-        const max = conquestChance(effective(A, mercA, MERC_MAX, cavA, kvA), effective(Deff, mercD, MERC_MIN, cavD, kvD), fort, k);
+        const min = conquestChance(effective(A, mercA, MERC_MIN, cavA, kvA, cannA, kvcA), effective(Deff, mercD, MERC_MAX, cavD, kvD, cannD, kvcD), fort, k);
+        const max = conquestChance(effective(A, mercA, MERC_MAX, cavA, kvA, cannA, kvcA), effective(Deff, mercD, MERC_MIN, cavD, kvD, cannD, kvcD), fort, k);
         return Object.assign({
             p: s / (QUAD.length * QUAD.length),
             min: min, max: max, banda: max - min,
@@ -317,7 +364,7 @@
     // dell'attaccante come uomini veri, ma non sono soldati: le perdite cadono
     // sulle truppe. Il Generale e' l'ULTIMO a cadere — muore solo se non resta
     // nessun superstite (lo decide game-actions su attackerSurvivors).
-    function resolveBattle(A, D, fort, rng, esponente, mercA, mercD, cavA, cavD, terreno, genD, genA) {
+    function resolveBattle(A, D, fort, rng, esponente, mercA, mercD, cavA, cavD, terreno, genD, genA, cannA, cannD) {
         // Retro-compat: se il 3o argomento e' una funzione, e' il rng (nessun bonus).
         if (typeof fort === 'function') { rng = fort; fort = 0; }
         rng = rng || Math.random;
@@ -344,9 +391,13 @@
         // le mura del difensore, in difesa vale sempre KNIGHT_VALUE.
         cavA = clamp(Math.floor(cavA || 0), 0, A - mercA);
         cavD = clamp(Math.floor(cavD || 0), 0, D - mercD);
+        // CANNONI: stesso principio, nessun tiro — ma le mura li rendono più forti.
+        cannA = clamp(Math.floor(cannA || 0), 0, Math.max(0, A - mercA - cavA));
+        cannD = clamp(Math.floor(cannD || 0), 0, Math.max(0, D - mercD - cavD));
         const kvA = knightAttackValue(fort, terreno), kvD = knightDefenceValue(terreno);
-        const Aeff = effective(A, mercA, rhoA, cavA, kvA) + genA;
-        const DeffM = effective(Deff, mercD, rhoD, cavD, kvD);
+        const kvcA = cannonAttackValue(fort, terreno), kvcD = cannonDefenceValue(terreno);
+        const Aeff = effective(A, mercA, rhoA, cavA, kvA, cannA, kvcA) + genA;
+        const DeffM = effective(Deff, mercD, rhoD, cavD, kvD, cannD, kvcD);
 
         // Chi fa i morti: la FORZA in uomini di ciascuna parte (ventura e
         // cavalieri compresi, le MURA no — spostano la probabilita', non uccidono).
@@ -421,6 +472,8 @@
             mercA: mercA, mercD: mercD, rhoA: rhoA, rhoD: rhoD,
             // Cavalieri in campo e quanto valeva ciascuno (in attacco dipende dalle mura).
             cavA: cavA, cavD: cavD, kvA: kvA, kvD: kvD,
+            // Cannoni in campo: stesso conto, ma le mura li fanno rendere di più.
+            cannA: cannA, cannD: cannD, kvcA: kvcA, kvcD: kvcD,
             Aeff: Aeff, DeffMerc: DeffM,
             P_A: P_A, P_D: P_D, I: I,
             u: u, z: z, zr: zr,
@@ -428,20 +481,37 @@
         };
     }
 
-    // Quanti della ventura e dei cavalieri restano dopo `perdite`: la ventura cade
-    // per prima, poi fanti e cavalieri in proporzione (come in game-actions).
-    function afterLosses(n, merc, cav, perdite) {
+    // Quanti della ventura, dei cavalieri e dei cannoni restano dopo `perdite`:
+    // la ventura cade per prima, poi fanti, cavalieri e cannoni in proporzione
+    // (come in game-actions — GameRules.casualtySplit fa lo stesso conto).
+    function afterLosses(n, merc, cav, perdite, cann) {
+        cann = cann || 0;
         const mercLeft = Math.max(0, merc - perdite);
         const resto = Math.max(0, perdite - merc);
         const regolari = Math.max(0, n - merc);
-        const cavLeft = regolari > 0 ? Math.max(0, cav - Math.round(resto * cav / regolari)) : 0;
-        return { n: Math.max(0, n - perdite), merc: mercLeft, cav: Math.min(cavLeft, Math.max(0, n - perdite - mercLeft)) };
+        const quotaPool = cav + cann;
+        let cavLeft = cav, cannLeft = cann;
+        if (quotaPool > 0) {
+            const perseQuote = Math.min(quotaPool, Math.round(resto * quotaPool / regolari));
+            const perseCav = Math.round(perseQuote * cav / quotaPool);
+            cavLeft = Math.max(0, cav - perseCav);
+            cannLeft = Math.max(0, cann - (perseQuote - perseCav));
+        }
+        const rimasti = Math.max(0, n - perdite);
+        const rimastiNonMerc = Math.max(0, rimasti - mercLeft);
+        if (cavLeft + cannLeft > rimastiNonMerc) {
+            // Clamp proporzionale: non più di quanti uomini restino davvero.
+            const scala = rimastiNonMerc / Math.max(1, cavLeft + cannLeft);
+            cavLeft = Math.floor(cavLeft * scala);
+            cannLeft = Math.max(0, rimastiNonMerc - cavLeft);
+        }
+        return { n: rimasti, merc: mercLeft, cav: cavLeft, cann: cannLeft };
     }
 
     // IL PRIMO ATTACCO: stessi argomenti di resolveBattle. Nessuno conquista e
     // nessuno resta a zero; `vittoria` e' chi ne esce meglio: piu' morti inflitti,
     // a pari morti la quota piu' piccola del proprio esercito, a pari quota no.
-    function firstCharge(A, D, fort, rng, esponente, mercA, mercD, cavA, cavD, terreno, genD, genA) {
+    function firstCharge(A, D, fort, rng, esponente, mercA, mercD, cavA, cavD, terreno, genD, genA, cannA, cannD) {
         rng = rng || Math.random;
         A = Math.max(0, Math.floor(A));
         D = Math.max(0, Math.floor(D));
@@ -453,19 +523,22 @@
         mercD = clamp(Math.floor(mercD || 0), 0, D);
         cavA = clamp(Math.floor(cavA || 0), 0, A - mercA);
         cavD = clamp(Math.floor(cavD || 0), 0, D - mercD);
+        cannA = clamp(Math.floor(cannA || 0), 0, Math.max(0, A - mercA - cavA));
+        cannD = clamp(Math.floor(cannD || 0), 0, Math.max(0, D - mercD - cavD));
         const rhoA = mercA ? mercYield(rng() * 2 - 1) : 1;
         const rhoD = mercD ? mercYield(rng() * 2 - 1) : 1;
         const kvA = knightAttackValue(fort, terreno), kvD = knightDefenceValue(terreno);
-        const forzaA = effective(A, mercA, rhoA, cavA, kvA) + genA;
-        const forzaD = effective(D, mercD, rhoD, cavD, kvD) + genD;
+        const kvcA = cannonAttackValue(fort, terreno), kvcD = cannonDefenceValue(terreno);
+        const forzaA = effective(A, mercA, rhoA, cavA, kvA, cannA, kvcA) + genA;
+        const forzaD = effective(D, mercD, rhoD, cavD, kvD, cannD, kvcD) + genD;
         const kt = killTerrain(terreno);
         const z = rng() * 2 - 1;     // >0: va male a chi attacca; <0: va male a chi difende
         const lossA = clamp(roundRand(Math.min(A, forzaD * kt) * FIRST_LOSS * (1 + FIRST_SWING * z), rng), 1, A - 1);
         const lossD = clamp(roundRand(Math.min(D, forzaA * kt) * FIRST_LOSS * (1 - FIRST_SWING * z), rng), 1, D - 1);
         const vittoria = lossD > lossA || (lossD === lossA && lossA * D < lossD * A);
-        const restaA = afterLosses(A, mercA, cavA, lossA), restaD = afterLosses(D, mercD, cavD, lossD);
+        const restaA = afterLosses(A, mercA, cavA, lossA, cannA), restaD = afterLosses(D, mercD, cavD, lossD, cannD);
         // La percentuale per il secondo attacco, se partono tutti i superstiti.
-        const next = winForecast(restaA.n + genA, restaD.n + fort + genD, k, restaA.merc, restaD.merc, restaA.cav, restaD.cav, fort, terreno);
+        const next = winForecast(restaA.n + genA, restaD.n + fort + genD, k, restaA.merc, restaD.merc, restaA.cav, restaD.cav, fort, terreno, restaA.cann, restaD.cann);
         const Deff = D + fort + genD;
         return {
             intermedio: true, vittoria: vittoria,
@@ -476,6 +549,7 @@
             fort: fort, genD: genD, genA: genA, Deff: Deff, esponente: k,
             mercA: mercA, mercD: mercD, rhoA: rhoA, rhoD: rhoD,
             cavA: cavA, cavD: cavD, kvA: kvA, kvD: kvD,
+            cannA: cannA, cannD: cannD, kvcA: kvcA, kvcD: kvcD,
             Aeff: forzaA, DeffMerc: forzaD + fort,
             P_A: next.p, P_D: 1 - next.p, I: 0, u: 0, z: z, zr: 0
         };
@@ -485,14 +559,15 @@
     // editti, crociate, razzie): stessi argomenti e stessi campi di resolveBattle,
     // con le perdite dei due attacchi sommate. Fino a 10 uomini per parte e' un
     // resolveBattle qualunque.
-    function resolveFullBattle(A, D, fort, rng, esponente, mercA, mercD, cavA, cavD, terreno, genD, genA) {
+    function resolveFullBattle(A, D, fort, rng, esponente, mercA, mercD, cavA, cavD, terreno, genD, genA, cannA, cannD) {
         if (typeof fort === 'function') { rng = fort; fort = 0; }
         if (!needsTwoCharges(Math.floor(A), Math.floor(D))) {
-            return resolveBattle(A, D, fort, rng, esponente, mercA, mercD, cavA, cavD, terreno, genD, genA);
+            return resolveBattle(A, D, fort, rng, esponente, mercA, mercD, cavA, cavD, terreno, genD, genA, cannA, cannD);
         }
-        const f = firstCharge(A, D, fort, rng, esponente, mercA, mercD, cavA, cavD, terreno, genD, genA);
+        const f = firstCharge(A, D, fort, rng, esponente, mercA, mercD, cavA, cavD, terreno, genD, genA, cannA, cannD);
         const fine = resolveBattle(f.restaA.n, f.restaD.n, fort, rng, esponente,
-            f.restaA.merc, f.restaD.merc, f.restaA.cav, f.restaD.cav, terreno, genD, genA);
+            f.restaA.merc, f.restaD.merc, f.restaA.cav, f.restaD.cav, terreno, genD, genA,
+            f.restaA.cann, f.restaD.cann);
         return Object.assign({}, fine, {
             primoAttacco: f,
             losses: (fine.attackerWins ? f.lossA : f.lossD) + fine.losses
@@ -509,6 +584,11 @@
         KNIGHT_TERRAIN: KNIGHT_TERRAIN,
         KNIGHT_VALUE: KNIGHT_VALUE, KNIGHT_VS_CITY: KNIGHT_VS_CITY, KNIGHT_VS_FORT: KNIGHT_VS_FORT,
         KNIGHT_DEFENCE: KNIGHT_DEFENCE,
+        cannonAttackValue: cannonAttackValue, cannonDefenceValue: cannonDefenceValue,
+        CANNON_TERRAIN: CANNON_TERRAIN,
+        CANNON_VALUE: CANNON_VALUE, CANNON_VS_CITY: CANNON_VS_CITY, CANNON_VS_FORT: CANNON_VS_FORT,
+        CANNON_DEFENCE: CANNON_DEFENCE,
+        afterLosses: afterLosses,
         DEFAULT_EXP: DEFAULT_EXP,
         MERC_VALUE: MERC_VALUE, MERC_SPREAD: MERC_SPREAD, MERC_MIN: MERC_MIN, MERC_MAX: MERC_MAX
     };

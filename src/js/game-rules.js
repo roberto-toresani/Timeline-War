@@ -36,7 +36,11 @@
         // Il cavallo è Bestiame (regola dell'utente: 1 Bestiame + 50 monete): il
         // prezzo vero del cavaliere è la bestia, non l'oro.
         cavaliere:   { monete: 50, bestiame: 1 },
-        spia:        { monete: 200 }
+        spia:        { monete: 200 },
+        // Dal ciclo V (regola dell'utente 2026-12-11): il pezzo d'assedio. Costoso
+        // apposta (quasi 3× il Vascello per uomo investito) perché il suo valore
+        // vero è contro le mura, non in campo — vedi RisikoBattle.CANNON_*.
+        cannone:     { monete: 400, pietra: 1, argilla: 2 }
     };
 
     // Descrizione dell'effetto, per la legenda (§6).
@@ -52,7 +56,8 @@
         mercenario:  '+1 soldato che resta per sempre, ma è di ventura: in battaglia vale meno di un suddito e quanto renda si sa solo sul campo (§9).',
         guarnigione: '+2 soldati di rinforzo: restano per sempre, sono truppe normali.',
         cavaliere:   'Dal ciclo II (turno 11, anno 1100). +1 cavaliere che resta per sempre: in attacco vale 1,4 fanti in campo aperto e 0,8 in terreno chiuso (monti, foreste, paludi); all\'assalto delle mura rende meno di un fante (0,75 contro Città e Capitale, 0,65 contro una Fortezza). In difesa vale 1, come un fante. È un reparto a sé: in attacco, conquista e spostamento scegli quanti fanti e quanti cavalieri muovere.',
-        spia:        'Perlustra un territorio lontano: per 3 turni vedi di chi sono quella provincia e le sue limitrofe — le bandiere, non le guarnigioni (§9.3).'
+        spia:        'Perlustra un territorio lontano: per 3 turni vedi di chi sono quella provincia e le sue limitrofe — le bandiere, non le guarnigioni (§9.3).',
+        cannone:     'Dal ciclo V (turno 41, anno 1400). +1 cannone che resta per sempre: devastante in attacco e in difesa, soprattutto contro le mura (vale 3 fanti contro Città/Capitale, 3,5 contro una Fortezza — l\'unica truppa che le mura rafforzano invece di frenare). In campo aperto vale 2 fanti, 1,5 in terreno chiuso. In difesa vale 1,5. È un reparto a sé: in attacco, conquista e spostamento scegli quanti fanti e quanti cannoni muovere. Resta a casa di default: parte solo se lo scegli.'
     };
 
     // MIGLIORIE CIVICHE (§6.1): Sanità e Felicità. Una tantum, si costruiscono
@@ -121,13 +126,13 @@
     // ventura (§9), la Guarnigione è rinforzo puro (soldati normali). TEMPORARY è
     // ormai vuoto — nessuna recluta scade più a fine turno — ma resta come elenco
     // perché `expireTemporaries` lo consulta ancora per ripulire i salvataggi vecchi.
-    const RECRUITABLE = ['mercenario', 'guarnigione', 'cavaliere'];
+    const RECRUITABLE = ['mercenario', 'guarnigione', 'cavaliere', 'cannone'];
 
     // DA QUANDO si può reclutare (regola dell'utente: i cavalieri dal ciclo II,
     // turno 11 = 1100). Una voce assente è disponibile dal primo turno. È l'unica
     // fonte: la usano il motore (recruit rifiuta prima), la plancia (tessera spenta
     // con "dal ciclo II") e i bot (non pianificano un acquisto che fallirebbe).
-    const UNLOCK_TURN = { cavaliere: 11 };
+    const UNLOCK_TURN = { cavaliere: 11, cannone: 41 };
     function unlockTurn(type) { return UNLOCK_TURN[type] || 1; }
     function isUnlocked(type, turn) { return (turn || 1) >= unlockTurn(type); }
     // "dal ciclo II": il ciclo è di 10 turni, come per gli obiettivi (§10).
@@ -139,39 +144,64 @@
     }
     const TEMPORARY = [];
 
-    // CAVALIERI: un gruppo di soldati si descrive con { n, merc, cav } (quanti in
-    // tutto, quanti di ventura, quanti a cavallo). Chi PARTE: i cavalieri per
-    // primi (sono l'avanguardia, e chi li compra li compra per mandarli), poi la
-    // ventura in quota proporzionale sui fanti restanti (mercShare, §5.3).
-    // `cavWanted` (regola dell'utente: fanti e cavalieri sono reparti distinti)
-    // è quanti cavalieri ha SCELTO il giocatore; omesso, partono per primi. Mai
-    // meno di quanti ne servono a fare il numero quando i fanti non bastano.
-    function troopsLeaving(troops, merc, cav, leaving, cavWanted) {
+    // CAVALIERI E CANNONI: un gruppo di soldati si descrive con { n, merc, cav,
+    // cann } (quanti in tutto, quanti di ventura, quanti a cavallo, quanti
+    // cannoni). Chi PARTE: i cavalieri per primi (sono l'avanguardia, e chi li
+    // compra li compra per mandarli), poi la ventura in quota proporzionale sui
+    // fanti restanti (mercShare, §5.3). `cavWanted` (regola dell'utente: fanti e
+    // cavalieri sono reparti distinti) è quanti cavalieri ha SCELTO il
+    // giocatore; omesso, partono per primi. Mai meno di quanti ne servono a fare
+    // il numero quando i fanti non bastano.
+    // I CANNONI (regola dell'utente 2026-12-11) sono il contrario: un pezzo
+    // d'assedio NON marcia mai di default — resta a guarnigione finché il
+    // giocatore non lo sceglie esplicitamente con `cannWanted`. Per questo si
+    // tolgono dal conto PRIMA dei cavalieri: la formula della cavalleria lavora
+    // sul resto esattamente come prima (quando cann = 0 è bit a bit la stessa).
+    function troopsLeaving(troops, merc, cav, leaving, cavWanted, cann, cannWanted) {
         troops = Math.max(0, Math.floor(troops || 0));
         cav = Math.max(0, Math.min(Math.floor(cav || 0), troops));
-        merc = Math.max(0, Math.min(Math.floor(merc || 0), troops - cav));
+        cann = Math.max(0, Math.min(Math.floor(cann || 0), troops - cav));
+        merc = Math.max(0, Math.min(Math.floor(merc || 0), troops - cav - cann));
         leaving = Math.max(0, Math.min(Math.floor(leaving || 0), troops));
+        const cn = Math.max(0, Math.min(Math.floor(cannWanted || 0), cann, leaving));
+        const restoDopoCannoni = leaving - cn;
         const voluti = (cavWanted === undefined || cavWanted === null)
-            ? leaving : Math.max(0, Math.floor(cavWanted));
-        const c = Math.min(cav, leaving, Math.max(voluti, leaving - (troops - cav)));
-        return { n: leaving, cav: c, merc: mercShare(merc, troops - cav, leaving - c) };
+            ? restoDopoCannoni : Math.max(0, Math.floor(cavWanted));
+        const c = Math.min(cav, restoDopoCannoni,
+            Math.max(voluti, restoDopoCannoni - (troops - cav - cann)));
+        return {
+            n: leaving, cav: c, cann: cn,
+            merc: mercShare(merc, troops - cav - cann, restoDopoCannoni - c)
+        };
     }
 
-    // Chi CADE, di `lost` caduti in un gruppo {n, merc, cav}: la ventura per
-    // prima (§5.3), poi fanti e cavalieri in proporzione. Restituisce quanti di
-    // ventura e quanti a cavallo sono caduti.
+    // Chi CADE, di `lost` caduti in un gruppo {n, merc, cav, cann}: la ventura
+    // per prima (§5.3), poi fanti, cavalieri e cannoni in proporzione.
+    // Restituisce quanti di ventura, quanti a cavallo e quanti cannoni sono
+    // caduti (cann = 0 dà esattamente il vecchio risultato: stessa formula,
+    // generalizzata a una quota in più).
     function casualtySplit(g, lost) {
         const n = Math.max(0, Math.floor((g && g.n) || 0));
         const merc = Math.max(0, Math.min(Math.floor((g && g.merc) || 0), n));
         const cav = Math.max(0, Math.min(Math.floor((g && g.cav) || 0), n - merc));
+        const cann = Math.max(0, Math.min(Math.floor((g && g.cann) || 0), n - merc - cav));
         lost = Math.max(0, Math.min(Math.floor(lost || 0), n));
         const lm = Math.min(merc, lost);
         const rest = lost - lm, regolari = n - merc;
+        // Base proporzionale su cavalieri e cannoni, come prima per i cavalieri
+        // da soli; poi si impone il minimo che la fanteria pura non può coprire.
         let lc = regolari > 0 ? Math.round(rest * cav / regolari) : 0;
-        // Non più cavalieri di quanti ce n'erano, e non meno di quanti ne restano
-        // da far cadere una volta finiti i fanti.
-        lc = Math.max(rest - (regolari - cav), Math.min(lc, cav, rest));
-        return { merc: lm, cav: lc };
+        let ln = regolari > 0 ? Math.round(rest * cann / regolari) : 0;
+        const forzato = Math.max(0, rest - (regolari - cav - cann));
+        const quotaPool = cav + cann;
+        if (quotaPool > 0 && lc + ln < forzato) {
+            const manca = forzato - (lc + ln);
+            const aggCav = Math.round(manca * cav / quotaPool);
+            lc += aggCav; ln += manca - aggCav;
+        }
+        lc = Math.max(0, Math.min(lc, cav, rest));
+        ln = Math.max(0, Math.min(rest - lc, ln, cann));
+        return { merc: lm, cav: lc, cann: ln };
     }
 
     // MERCENARI (§5.3): quanti dei `partenti` sono di ventura. PROPORZIONALE alla
@@ -891,16 +921,22 @@
     // 30% di probabilità di essere un cavaliere. Il Generale non è un soldato:
     // la peste non lo colpisce mai. Il triplo si giudica UNA volta, sulla
     // provincia com'è prima del contagio; poi si tira un morto alla volta.
-    // g = {n, merc, cav} della provincia → { merc, cav } caduti fra i `lost`.
+    // g = {n, merc, cav, cann} della provincia → { merc, cav, cann } caduti fra i
+    // `lost`. I CANNONI (regola dell'utente 2026-12-11) sono macchine, non
+    // uomini: la peste non li tocca MAI, come il Generale — si tolgono dal
+    // conto prima di tirare chi muore, e `lost` non può superare chi può
+    // davvero morire (fanti, ventura e cavalieri).
     const PLAGUE_KNIGHT_SAFE_RATIO = 3;
     const PLAGUE_KNIGHT_CHANCE = 0.3;
     function plagueVictims(g, lost, rng) {
         rng = rng || Math.random;
         let n = Math.max(0, Math.floor((g && g.n) || 0));
+        const cann = Math.max(0, Math.min(Math.floor((g && g.cann) || 0), n));
+        n -= cann;   // fuori dal tiro: non possono morire
         let cav = Math.max(0, Math.min(Math.floor((g && g.cav) || 0), n));
         let merc = Math.max(0, Math.min(Math.floor((g && g.merc) || 0), n - cav));
         lost = Math.max(0, Math.min(Math.floor(lost || 0), n));
-        const out = { merc: 0, cav: 0 };
+        const out = { merc: 0, cav: 0, cann: 0 };
         const salvi = cav > 0 && (n - cav) >= PLAGUE_KNIGHT_SAFE_RATIO * cav;
         for (let i = 0; i < lost; i++) {
             const fanti = n - cav;

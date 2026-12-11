@@ -1719,6 +1719,23 @@ document.addEventListener('DOMContentLoaded', () => {
         else path.removeAttribute('data-cav');
     }
 
+    // ====================== CANNONI (regola dell'utente 2026-12-11) ======================
+    // Stesso schema del cavaliere: una quota dei soldati, data-cann="2". Il
+    // pezzo d'assedio è un soldato dappertutto (presidio, spostamenti, costi in
+    // soldati) e si distingue solo nel tiro di battaglia (RisikoBattle: devastante
+    // contro le mura, vale meno in terreno chiuso). Vive sul PATH come il resto.
+    function cannOf(path) {
+        const n = parseInt(path.getAttribute('data-cann'), 10);
+        return n > 0 ? n : 0;
+    }
+
+    function setCann(path, n) {
+        const room = countPiece(path, 'soldato') - mercOf(path) - cavOf(path);
+        const v = Math.max(0, Math.min(Math.floor(n || 0), room));
+        if (v > 0) path.setAttribute('data-cann', String(v));
+        else path.removeAttribute('data-cann');
+    }
+
     // MIGLIORIE CIVICHE (§6.1): Sanità e Felicità vivono in data-welfare, una voce
     // per edificio nel formato `chiave:turnoCostruzione(:d se dormiente)`, es.
     // "acquedotto:4,teatro:6:d". Stanno sul PATH, non sul record del regno: sono
@@ -1817,6 +1834,7 @@ document.addEventListener('DOMContentLoaded', () => {
             path.removeAttribute('data-pc-color');
             path.removeAttribute('data-merc');
             path.removeAttribute('data-cav');
+            path.removeAttribute('data-cann');
             return;
         }
         if (typeof PIECES === 'undefined' || !PIECES[type]) return;
@@ -1834,14 +1852,16 @@ document.addEventListener('DOMContentLoaded', () => {
         // ventura non puo' restare piu' numerosa di loro. Chi vuole decidere QUALI
         // uomini se ne vanno (partenze proporzionali, perdite alla ventura per
         // prima) lo fa esplicitamente in game-actions.js: qui si tappa e basta.
-        // Stesso discorso per i cavalieri: in un calo generico restano finché ci
-        // sono fanti da togliere (prima cedono i fanti, poi la ventura, per
-        // ultimi i cavalieri).
+        // Stesso discorso per cavalieri e cannoni: in un calo generico restano
+        // finché ci sono fanti da togliere (prima cedono i fanti, poi la
+        // ventura; cavalieri e cannoni, i reparti scelti e pagati, per ultimi).
         if (type === 'soldato' && delta < 0) {
             const tot = countPiece(path, 'soldato');
             const cav = Math.min(cavOf(path), tot);
-            setMerc(path, Math.min(mercOf(path), tot - cav));
+            const cann = Math.min(cannOf(path), tot - cav);
+            setMerc(path, Math.min(mercOf(path), tot - cav - cann));
             setCav(path, cav);
+            setCann(path, cann);
         }
     }
 
@@ -1888,6 +1908,18 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (e.type !== 'soldato') { out.push(e); return; }
                 if (e.count - cav > 0) out.push({ type: 'soldato', count: e.count - cav });
                 out.push({ type: 'cavaliere', count: Math.min(cav, e.count) });
+            });
+            land = out;
+        }
+        // I CANNONI (regola dell'utente 2026-12-11): stessa idea, altra quota —
+        // si estraggono da quel che resta marcato "soldato" dopo i cavalieri.
+        const cann = cannOf(path);
+        if (cann > 0) {
+            const out = [];
+            land.forEach(e => {
+                if (e.type !== 'soldato') { out.push(e); return; }
+                if (e.count - cann > 0) out.push({ type: 'soldato', count: e.count - cann });
+                out.push({ type: 'cannone', count: Math.min(cann, e.count) });
             });
             land = out;
         }
@@ -2557,6 +2589,8 @@ document.addEventListener('DOMContentLoaded', () => {
             if (m) entry.m = m;
             const k = p.getAttribute('data-cav');    // cavalieri
             if (k) entry.k = k;
+            const q = p.getAttribute('data-cann');   // cannoni
+            if (q) entry.q = q;
             const c = p.getAttribute('data-pc-color');
             if (c) entry.c = c;
             out[p.id] = entry;
@@ -2571,11 +2605,12 @@ document.addEventListener('DOMContentLoaded', () => {
     // applyAdminDiff, che tocca solo le province cambiate senza spogliare le altre.
     // v null/undefined/vuoto = provincia sgombra.
     function applyPieceEntry(p, v) {
-        let str = '', ships = '', color = '', merc = 0, cav = 0, welfare = '';
+        let str = '', ships = '', color = '', merc = 0, cav = 0, cann = 0, welfare = '';
         if (v && typeof v === 'object' && !Array.isArray(v)) {
             str = v.t || ''; ships = v.s || ''; color = v.c || '';
             merc = parseInt(v.m, 10) || 0;
             cav = parseInt(v.k, 10) || 0;
+            cann = parseInt(v.q, 10) || 0;
             welfare = v.w || '';
         }
         else if (typeof v === 'string') str = v;
@@ -2606,6 +2641,7 @@ document.addEventListener('DOMContentLoaded', () => {
         setWelfare(p, welfare ? welfare.split(',') : []);   // migliorie civiche, §6.1
         setMerc(p, merc);   // si clampa da sé sui soldati appena applicati (§5.3)
         setCav(p, cav);     // ...e i cavalieri su quel che avanza dopo la ventura
+        setCann(p, cann);   // ...e i cannoni su quel che avanza dopo quelli
         // Con un proprietario la bandiera è la sua (pieceColorOf): si riallinea
         // anche il dato, così il prossimo salvataggio ripulisce lo stato.
         if (land || hulls.length) color = ownerColorHex(p) || color;
@@ -5957,6 +5993,8 @@ document.addEventListener('DOMContentLoaded', () => {
             politicaGrade: () => player.politica || 0,
             // Cavalieri in armi in tutto il regno (§Cavalieri): template `cavalieri`.
             knightCount: () => paths.reduce((n, p) => n + cavOf(p), 0),
+            // Cannoni in armi in tutto il regno (§Cannoni): template `cannoni`.
+            cannonCount: () => paths.reduce((n, p) => n + cannOf(p), 0),
             // Scambi conclusi in QUESTO ciclo (§7): template `rottaCommerciale`.
             tradesThisCycle: () => player.commerciCiclo || 0,
             // La famiglia di fede di una provincia QUALUNQUE, anche non mia
@@ -7849,6 +7887,10 @@ document.addEventListener('DOMContentLoaded', () => {
             cav: cavOf,
             setCav,
             addCav(path, n) { setCav(path, cavOf(path) + Math.floor(n || 0)); },
+            // CANNONI: quanti dei soldati sono pezzi d'assedio. Deposito, come la cavalleria.
+            cann: cannOf,
+            setCann,
+            addCann(path, n) { setCann(path, cannOf(path) + Math.floor(n || 0)); },
             // MIGLIORIE CIVICHE (§6.1): Sanità/Felicità della città-capitale.
             // Voci {key,turn,dormant} sul path; chi le muta è game-actions.
             welfare: welfareOf,

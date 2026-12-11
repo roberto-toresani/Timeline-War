@@ -41,6 +41,14 @@
 - Via nave: richiede scafo con capienza, provincia costiera di partenza e arrivo.
 - `reachCached` obbligatorio nei cicli di render per le portate.
 
+## Cannoni (dal ciclo V, turno 41)
+- Quota di `soldato` come i Cavalieri (`data-cann` su `app.js`, non un `PIECES` a sé): `cannOf`/`cannEngaged`/`addCann` nel motore.
+- Costo: 400 monete + 1 Pietra + 2 Argilla (`COSTS.cannone`). Nessun limite per provincia, nessun prerequisito.
+- Valore (`battle.js`, `cannonAttackValue`/`cannonDefenceValue`): 2 fanti in campo aperto, 1,5 in terreno chiuso; **3 contro Città/Capitale, 3,5 contro Fortezza** — l'unica truppa che le mura RAFFORZANO invece di frenare (`Math.max(campo, mura)`, al contrario del Cavaliere che usa `Math.min`). In difesa vale sempre 1,5.
+- **Resta a casa di default** (regola dell'utente): a differenza dei Cavalieri (che partono per primi se non scelti), un Cannone marcia solo se il giocatore lo sceglie esplicitamente nel cursore d'ordine (`cannWanted` in `GameRules.troopsLeaving`). Stesso principio su attacco, spostamento, corpi di spedizione, conquista (UI a 3 reparti in `player-board.js`: fanti/cavalieri/cannoni).
+- **Immune alla Peste** (`plagueVictims` lo esclude dal lotto dei morti) e **niente consumo di Grano/Bestiame** (`upkeepInventory` lo sottrae dal conto dei fanti): è una macchina, non un uomo.
+- Bot: non lo usano ancora (stesso scoping del Generale).
+
 ## Neutrali
 - `neutralGarrison`: presidio fisso delle province neutrali.
 - `isFarProvince`: province lontane dalle Capitali iniziali, presidio maggiore.

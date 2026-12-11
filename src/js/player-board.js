@@ -2826,15 +2826,18 @@ document.addEventListener('DOMContentLoaded', () => {
         const merc = fogged ? 0 : R.engine.merc(path);
         // I CAVALIERI, come la ventura, sono un pezzo di quel numero.
         const cav = fogged ? 0 : R.engine.cav(path);
+        // I CANNONI, come i cavalieri, sono un pezzo di quel numero.
+        const cann = fogged ? 0 : R.engine.cann(path);
         const troopsEl = $('bp-province-troops');
         troopsEl.textContent = fogged ? '?' : '⚔ ' + soldati + (cav ? ' · ' + cav + '🐎' : '') +
-            (merc ? ' · ' + merc + '⚑' : '');
+            (cann ? ' · ' + cann + '💣' : '') + (merc ? ' · ' + merc + '⚑' : '');
         troopsEl.title = fogged ? 'Territorio in nebbia'
             : (soldati + ' soldati' +
                (cav ? ', di cui ' + cav + (cav === 1 ? ' cavaliere' : ' cavalieri') + ' (all\'attacco 1,4 fanti in campo aperto, meno fra i monti e contro le mura; in difesa 1)' : '') +
-               (merc ? (cav ? ' e ' : ', di cui ') + merc + ' di ventura (valgono un soldato, ma l\'esito è incerto)' : '') +
+               (cann ? (cav ? ' e ' : ', di cui ') + cann + (cann === 1 ? ' cannone' : ' cannoni') + ' (devastanti contro le mura; resta a casa di default)' : '') +
+               (merc ? ((cav || cann) ? ' e ' : ', di cui ') + merc + ' di ventura (valgono un soldato, ma l\'esito è incerto)' : '') +
                (altro.length ? ' · ' + altro.join(', ') : ''));
-        troopsEl.classList.toggle('extra', !fogged && (altro.length > 0 || merc > 0 || cav > 0));
+        troopsEl.classList.toggle('extra', !fogged && (altro.length > 0 || merc > 0 || cav > 0 || cann > 0));
 
         if (fogged) {
             actions.innerHTML = '<div class="bp-empty-hint">Territorio sconosciuto.</div>';
@@ -3002,7 +3005,7 @@ document.addEventListener('DOMContentLoaded', () => {
         mercato: 'pc-mercato', barca: 'pc-barca', vascello: 'pc-vascello',
         generale: 'pc-generale', strada: 'pc-strada',
         mercenario: 'pc-soldato', guarnigione: 'pc-soldato',
-        cavaliere: 'pc-cavaliere'
+        cavaliere: 'pc-cavaliere', cannone: 'pc-cannone'
     };
     const BUILD_BADGE = { mercenario: '⚔', guarnigione: '⚑' };
 
@@ -3329,7 +3332,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const ospite = R.engine.path(corpo.prov);
         g.insertAdjacentHTML('beforeend', '<div class="bp-hint">⚔ <b>Corpo di spedizione</b>: ' +
             corpo.soldati + (corpo.soldati === 1 ? ' soldato' : ' soldati') +
-            (corpo.cav ? ' (' + corpo.cav + ' cav.)' : '') + ' a ' +
+            (corpo.cav ? ' (' + corpo.cav + ' cav.)' : '') + (corpo.cann ? ' (' + corpo.cann + ' cann.)' : '') + ' a ' +
             (ospite ? R.provinceLabel(ospite) : corpo.prov) + ', ospite di ' + corpo.alleato +
             '. Colpisci un nemico adiacente; per ritirarlo, vai in fase Spostamento.</div>');
         const targets = GA().corpsAttackTargets(player, corpo.id);
@@ -3355,7 +3358,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const dove = ospite ? R.provinceLabel(ospite) : corpo.prov;
         g.insertAdjacentHTML('beforeend', '<div class="bp-hint">↩ <b>Corpo di spedizione</b>: ' +
             corpo.soldati + (corpo.soldati === 1 ? ' soldato' : ' soldati') +
-            (corpo.cav ? ' (' + corpo.cav + ' cav.)' : '') + ' a ' + dove +
+            (corpo.cav ? ' (' + corpo.cav + ' cav.)' : '') + (corpo.cann ? ' (' + corpo.cann + ' cann.)' : '') + ' a ' + dove +
             ', ospite di ' + corpo.alleato + '. Puoi richiamarlo a casa.</div>');
         g.appendChild(actionButton('↩ Ritira il corpo',
             'rientra alla tua provincia più vicina', null, () => {
@@ -3473,6 +3476,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const pick = squadInputs(path, tetto, () => refreshOdds());
         const engagedFor = () => pick.n();
         const cavFor = () => pick.cav();
+        const cannFor = () => pick.cann();
 
         // ---- GLI ALLEATI A TIRO (§Diplomazia) ----
         // Sulla mappa il cursore d'ordine offre già "Marcia in aiuto" quando si
@@ -3496,7 +3500,7 @@ document.addEventListener('DOMContentLoaded', () => {
             alleate.forEach(t => {
                 ab.appendChild(actionButton('🛡 ' + t.label,
                     t.owner + ' · ' + t.troops + ' di presidio', null,
-                    () => askReinforce(player, path, t, engagedFor(), cavFor())));
+                    () => askReinforce(player, path, t, engagedFor(), cavFor(), cannFor())));
             });
             af.appendChild(ab);
             g.appendChild(af);
@@ -3545,7 +3549,8 @@ document.addEventListener('DOMContentLoaded', () => {
             const terr = terrainTag(t.terreno);
             // La ventura del difensore si vede come si vedono le sue truppe: è
             // parte di quel che si sa guardando il confine (§5.3).
-            const vent = (t.cav ? ' · ' + t.cav + '🐎' : '') + (t.merc ? ' · ' + t.merc + '⚑' : '');
+            const vent = (t.cav ? ' · ' + t.cav + '🐎' : '') + (t.cann ? ' · ' + t.cann + '💣' : '') +
+                (t.merc ? ' · ' + t.merc + '⚑' : '');
             // DIFESE IN NEBBIA (§9.2): un bersaglio in nebbia leggera (tipico degli
             // sbarchi fuori vista) mostra la bandiera ma NON la guarnigione, come
             // sulla mappa: niente numero di difensori né reparti (🐎/⚑), o farebbe
@@ -3557,12 +3562,12 @@ document.addEventListener('DOMContentLoaded', () => {
                     ? ' · difese ignote' + (terr ? ' · ' + terr : '')
                     : ' · ' + t.troops + bonus + vent + (terr ? ' · ' + terr : '')) +
                     (t.decisivo ? ' · attacco decisivo' : ''), null,
-                () => askAttack(player, path, t, engagedFor(), cavFor()));
+                () => askAttack(player, path, t, engagedFor(), cavFor(), cannFor()));
             const chip = document.createElement('span');
             chip.className = 'bp-odds';
             btn.appendChild(chip);
             odds.push(() => {
-                const f = forecast(path, engagedFor(), t, cavFor());
+                const f = forecast(path, engagedFor(), t, cavFor(), cannFor());
                 chip.textContent = oddsText(f);
                 chip.title = [chargeNote(t, engagedFor()), mercNote(f)].filter(Boolean).join(' ');
                 chip.className = 'bp-odds ' + (f.p >= 60 ? 'good' : f.p >= 40 ? 'even' : 'bad');
@@ -3632,17 +3637,17 @@ document.addEventListener('DOMContentLoaded', () => {
             expedDir ? '⛵ Salpa verso ' + GA().EXPED_DIR_LABEL[expedDir] : '⛵ Scegli prima una rotta',
             'spedizione', expedDir ? null : 'Scegli una direzione sulla bussola',
             () => {
-                const n = cargoFor(), cav = pick.cav();
+                const n = cargoFor(), cav = pick.cav(), cann = pick.cann();
                 const dir = expedDir;
                 if (!dir || !n) return;
                 R.confirm({
                     title: 'Salpare verso ' + GA().EXPED_DIR_LABEL[dir] + '?',
-                    text: squadText(n, cav, ' uomo', ' uomini') + (n === 1 ? ' salpa' : ' salpano') + ' da ' + R.provinceLabel(path) +
+                    text: squadText(n, cav, cann, ' uomo', ' uomini') + (n === 1 ? ' salpa' : ' salpano') + ' da ' + R.provinceLabel(path) +
                         ' con il Veliero. La spedizione navigherà per più turni: uomini e nave restano in ' +
                         'mare aperto finché non approdi su una costa avvistata. Non si può richiamare a metà, ' +
                         'e più a lungo resta in mare più rischia naufragi e morìa dell\'equipaggio.',
                     ok: '⛵ Salpa', tone: 'war'
-                }, () => { expedDir = null; run(GA().launchExpedition(player, path.id, dir, troopArg(n, cav))); });
+                }, () => { expedDir = null; run(GA().launchExpedition(player, path.id, dir, troopArg(n, cav, cann))); });
             });
         body.appendChild(go);
         return fold;
@@ -3693,7 +3698,8 @@ document.addEventListener('DOMContentLoaded', () => {
                         return;
                     }
                     const f = RisikoBattle.winForecast(exp.carico, (t.troops || 0) + (t.fort || 0) + (t.gen || 0),
-                        t.esponente, mercA, t.merc || 0, exp.cav || 0, t.cav || 0, t.fort || 0, t.terreno);
+                        t.esponente, mercA, t.merc || 0, exp.cav || 0, t.cav || 0, t.fort || 0, t.terreno,
+                        exp.cann || 0, t.cann || 0);
                     const p = Math.round(100 * f.p), banda = Math.round(100 * f.banda);
                     const bonus = t.fort ? ' +' + t.fort : '';
                     const vent = t.merc ? ' · ' + t.merc + '⚑' : '';
@@ -3747,17 +3753,27 @@ document.addEventListener('DOMContentLoaded', () => {
     // mappa, e il giocatore deve leggere le stesse parole comunque ci arrivi.
     // "6 truppe (2 cavalieri e 4 fanti)": quando i reparti sono scelti, la
     // conferma li dice per nome.
-    function squadText(n, cav, una, tante) {
+    function squadText(n, cav, cann, una, tante) {
         const base = n + (n === 1 ? una : tante);
-        if (!cav) return base;
-        const fanti = n - cav;
-        return base + ' (' + cav + (cav === 1 ? ' cavaliere' : ' cavalieri') +
-            (fanti ? ' e ' + fanti + (fanti === 1 ? ' fante' : ' fanti') : '') + ')';
+        const parti = [];
+        if (cav) parti.push(cav + (cav === 1 ? ' cavaliere' : ' cavalieri'));
+        if (cann) parti.push(cann + (cann === 1 ? ' cannone' : ' cannoni'));
+        if (!parti.length) return base;
+        const fanti = n - (cav || 0) - (cann || 0);
+        if (fanti) parti.push(fanti + (fanti === 1 ? ' fante' : ' fanti'));
+        if (parti.length === 1) return base + ' (' + parti[0] + ')';
+        return base + ' (' + parti.slice(0, -1).join(', ') + ' e ' + parti[parti.length - 1] + ')';
     }
-    function troopArg(n, cav) { return cav === undefined ? n : { n, cav }; }
+    function troopArg(n, cav, cann) {
+        if (cav === undefined && !cann) return n;
+        const out = { n };
+        if (cav !== undefined) out.cav = cav;
+        if (cann) out.cann = cann;
+        return out;
+    }
 
-    function askAttack(player, path, t, n, cav) {
-        const f = forecast(path, n, t, cav);
+    function askAttack(player, path, t, n, cav, cann) {
+        const f = forecast(path, n, t, cav, cann);
         // DIFESE IN NEBBIA (§9.2): se la provincia è in nebbia leggera non vedi la
         // sua guarnigione sulla mappa, e allora non devi vederla nemmeno qui: si
         // nasconde il NUMERO dei difensori (e la ventura, che conta gli uomini). La
@@ -3809,7 +3825,7 @@ document.addEventListener('DOMContentLoaded', () => {
             : (t.consenso ? ' ' + t.owner + ' ti ha concesso questa provincia: l\'attacco non rompe il patto.' : '');
         R.confirm({
             title: (tradisce ? 'Tradire ' + t.owner + ' a ' : t.viaMare ? 'Sbarcare a ' : 'Attaccare ') + t.label + '?',
-            text: squadText(n, f.cavA, ' truppa imbarcata', ' truppe') +
+            text: squadText(n, f.cavA, f.cannA, ' truppa imbarcata', ' truppe') +
                 (occulto
                     ? ' contro difese ignote'
                     : ' contro ' + t.troops + (t.fort ? ' difensori (+' + t.fort + ' dalle strutture)' : ' difensori') +
@@ -3821,7 +3837,7 @@ document.addEventListener('DOMContentLoaded', () => {
             tone: tradisce ? 'danger' : 'war'
         }, () => {
             closeOrder();
-            run(GA().attack(player, path.id, t.id, troopArg(n, cav), undefined, attackVessel, tradisce, attackGenOf(path) > 0));
+            run(GA().attack(player, path.id, t.id, troopArg(n, cav, cann), undefined, attackVessel, tradisce, attackGenOf(path) > 0));
         });
     }
 
@@ -3830,15 +3846,15 @@ document.addEventListener('DOMContentLoaded', () => {
     // sta qui perché ci si arriva da due strade (il cursore sulla mappa e
     // l'elenco degli alleati nel pannello) e devono dire le stesse parole, come
     // askAttack.
-    function askReinforce(player, path, t, n, cav) {
+    function askReinforce(player, path, t, n, cav, cann) {
         R.confirm({
             title: 'Mandare rinforzi a ' + t.label + '?',
-            text: squadText(n, cav, ' soldato', ' soldati') + (n === 1 ? ' lascia ' : ' lasciano ') + R.provinceLabel(path) +
+            text: squadText(n, cav, cann, ' soldato', ' soldati') + (n === 1 ? ' lascia ' : ' lasciano ') + R.provinceLabel(path) +
                 ' e passano sotto le insegne di ' + t.owner + ': da quel momento sono SUOI, ' +
                 'e non tornano indietro. La provincia resta sua — è un aiuto, non una conquista. ' +
                 'Non consuma lo spostamento di fine turno.',
             ok: '🛡 Marcia in aiuto'
-        }, () => { closeOrder(); run(GA().sendReinforcements(player, path.id, t.id, troopArg(n, cav))); });
+        }, () => { closeOrder(); run(GA().sendReinforcements(player, path.id, t.id, troopArg(n, cav, cann))); });
     }
 
     // La conferma dello SPOSTAMENTO, gemella di askAttack: la chiamano sia i
@@ -3846,7 +3862,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // leggere le stesse parole comunque ci arrivi. Le due cose che non può dedurre
     // stanno qui: che i soldati mandati a un ALLEATO diventano suoi, e che in un
     // porto alleato la nave non ci resta.
-    function askMove(player, path, t, n, prima, cav) {
+    function askMove(player, path, t, n, prima, cav, cann) {
         const navale = t.viaMare;
         // Quante navi salpano: quelle che servono a portare n uomini (stesso
         // conto del motore, hullsForLanding), mai una vuota.
@@ -3876,26 +3892,26 @@ document.addEventListener('DOMContentLoaded', () => {
         R.confirm({
             title: (t.alleato ? 'Mandare rinforzi a ' : navale ? 'Rinforzare via nave ' : 'Spostare a ') +
                 t.label + '?',
-            text: squadText(n, cav, ' soldato', ' soldati') + (n === 1 ? ' lascia ' : ' lasciano ') + R.provinceLabel(path) +
+            text: squadText(n, cav, cann, ' soldato', ' soldati') + (n === 1 ? ' lascia ' : ' lasciano ') + R.provinceLabel(path) +
                 (navale ? (n === 1 ? ' e s\'imbarca' : ' e s\'imbarcano') : '') +
                 ' per ' + t.label + '.' + testoGen + testoAlleato + testoNave + testoResto,
             ok: navale ? '⚓ Imbarca' : t.alleato ? '🛡 Invia' : '➜ Sposta'
-        }, () => { if (prima) prima(); run(GA().finalMove(player, path.id, t.id, troopArg(n, cav), navale ? t.scafo : undefined, conGen)); });
+        }, () => { if (prima) prima(); run(GA().finalMove(player, path.id, t.id, troopArg(n, cav, cann), navale ? t.scafo : undefined, conGen)); });
     }
 
     // INVIARE UN CORPO DI SPEDIZIONE (§Diplomazia): come un rinforzo, ma le truppe
     // RESTANO tue e le comandi tu. Solo su una provincia alleata al fronte.
-    function askSendCorps(player, path, t, n, cav) {
+    function askSendCorps(player, path, t, n, cav, cann) {
         R.confirm({
             title: 'Inviare un corpo di spedizione a ' + t.label + '?',
-            text: squadText(n, cav, ' soldato', ' soldati') + (n === 1 ? ' marcia ' : ' marciano ') +
+            text: squadText(n, cav, cann, ' soldato', ' soldati') + (n === 1 ? ' marcia ' : ' marciano ') +
                 'sul fronte di ' + (t.owner || 'un alleato') + ' a ' + t.label +
                 ', ma RESTANO sotto il tuo comando: al tuo turno puoi attaccare il nemico adiacente ' +
                 'o richiamarli, e difendono insieme alla guarnigione alleata. ' +
                 'È lo spostamento a catena del turno: dopo non se ne fanno altri.',
             tone: 'war',
             ok: '⚔ Invia il corpo'
-        }, () => { closeOrder(); run(GA().sendCorps(player, path.id, t.id, troopArg(n, cav))); });
+        }, () => { closeOrder(); run(GA().sendCorps(player, path.id, t.id, troopArg(n, cav, cann))); });
     }
 
     // COMANDARE UN CORPO ALL'ATTACCO (§Diplomazia): dal fronte ospite colpisce
@@ -3928,18 +3944,20 @@ document.addEventListener('DOMContentLoaded', () => {
     function attackGenOf(from) {
         return attackGeneral && from && R.countPiece(from, 'generale') > 0 ? generalValue() : 0;
     }
-    function forecast(from, n, target, cav) {
+    function forecast(from, n, target, cav, cann) {
         const a = Math.max(0, Math.floor(n || 0));
-        if (!a) return { p: 0, min: 0, max: 0, banda: 0, mercA: 0, mercD: 0, cavA: 0, cavD: 0 };
-        const mercA = from ? GA().mercEngagedWith(from.id, a, cav) : 0;
-        const cavA = from ? GA().cavEngaged(from.id, a, cav) : 0;
+        if (!a) return { p: 0, min: 0, max: 0, banda: 0, mercA: 0, mercD: 0, cavA: 0, cavD: 0, cannA: 0, cannD: 0 };
+        const mercA = from ? GA().mercEngagedWith(from.id, a, cav, cann) : 0;
+        const cavA = from ? GA().cavEngaged(from.id, a, cav, cann) : 0;
+        const cannA = from ? GA().cannEngaged(from.id, a, cav, cann) : 0;
         const f = RisikoBattle.winForecast(a + attackGenOf(from), (target.troops || 0) + (target.fort || 0) + (target.gen || 0),
             target.esponente, mercA, target.merc || 0, cavA, target.cav || 0, target.fort || 0,
-            target.terreno);
+            target.terreno, cannA, target.cann || 0);
         return {
             p: Math.round(100 * f.p), min: Math.round(100 * f.min), max: Math.round(100 * f.max),
             banda: Math.round(100 * f.banda), mercA, mercD: target.merc || 0,
-            cavA: f.cavA, cavD: f.cavD, kvA: f.kvA, kvD: f.kvD, terreno: target.terreno
+            cavA: f.cavA, cavD: f.cavD, kvA: f.kvA, kvD: f.kvD,
+            cannA: f.cannA, cannD: f.cannD, kvcA: f.kvcA, kvcD: f.kvcD, terreno: target.terreno
         };
     }
 
@@ -3962,6 +3980,8 @@ document.addEventListener('DOMContentLoaded', () => {
         const out = [];
         const cav = cavNote(f);
         if (cav) out.push(cav);
+        const cann = cannNote(f);
+        if (cann) out.push(cann);
         if (f.banda) {
             const chi = [];
             if (f.mercA) chi.push(f.mercA + ' dei tuoi');
@@ -3992,6 +4012,22 @@ document.addEventListener('DOMContentLoaded', () => {
         if (f.cavD) parti.push(f.cavD + (f.cavD === 1 ? ' cavaliere' : ' cavalieri') + ' a difesa (' +
             v(f.kvD || RisikoBattle.KNIGHT_DEFENCE || 1) + ' l\'uno, come un fante)');
         return '🐎 ' + parti.join(' · ') + '.';
+    }
+
+    // CANNONI in campo (dal ciclo V): devastanti contro le mura — la cosa che il
+    // giocatore deve sapere PRIMA di caricare una Città o una Fortezza.
+    function cannNote(f) {
+        if (!f || (!f.cannA && !f.cannD)) return '';
+        const v = (x) => String(x).replace('.', ',');
+        const parti = [];
+        if (f.cannA) {
+            const kv = f.kvcA || RisikoBattle.CANNON_VALUE;
+            parti.push(f.cannA + (f.cannA === 1 ? ' tuo cannone vale ' : ' tuoi cannoni valgono ') + v(kv) +
+                (kv > 2 ? ' fanti l\'uno: contro le mura spianano tutto' : ' fanti l\'uno'));
+        }
+        if (f.cannD) parti.push(f.cannD + (f.cannD === 1 ? ' cannone' : ' cannoni') + ' a difesa (' +
+            v(f.kvcD || RisikoBattle.CANNON_DEFENCE || 1.5) + ' l\'uno)');
+        return '💣 ' + parti.join(' · ') + '.';
     }
 
     // Etichetta del terreno di un bersaglio: '⛰ chiuso' / '≈ aperto'.
@@ -4054,49 +4090,64 @@ document.addEventListener('DOMContentLoaded', () => {
             () => run(GA().resolveConquest(player, leggi())));
     }
 
-    // FANTI E CAVALIERI NELLA PRESA (regola dell'utente): sono reparti distinti,
-    // quindi si sceglie PER REPARTO quanti occupano la provincia presa; chi non
-    // occupa rientra in quella di partenza. Senza cavalieri resta il cursore
-    // unico di sempre. Lo usano il pannello e la modale centrale.
+    // FANTI, CAVALIERI E CANNONI NELLA PRESA (regola dell'utente): sono reparti
+    // distinti, quindi si sceglie PER REPARTO quanti occupano la provincia presa;
+    // chi non occupa rientra in quella di partenza. Senza reparti speciali resta
+    // il cursore unico di sempre. Lo usano il pannello e la modale centrale.
     function conquestSquads(c) {
         const presa = R.engine.path(c.toId);
         const C = presa ? Math.min(R.engine.cav(presa), c.superstiti) : 0;
-        return { F: c.superstiti - C, C };
+        const K = presa ? Math.min(R.engine.cann(presa), c.superstiti - C) : 0;
+        return { F: c.superstiti - C - K, C, K };
     }
     function conquestControlsHtml(c, sq) {
-        if (!sq.C) {
+        if (!sq.C && !sq.K) {
             return '<input type="range" class="cq-r" data-r="f" min="1" max="' + c.superstiti +
                 '" value="' + c.superstiti + '">';
         }
         const riga = (r, lbl, max) => '<div class="cq-row"><span class="cq-lbl">' + lbl + '</span>' +
             '<input type="range" class="cq-r" data-r="' + r + '" min="0" max="' + max + '" value="' + max + '">' +
             '<span class="cq-v" data-v="' + r + '"></span></div>';
-        return (sq.F ? riga('f', '🗡 Fanti', sq.F) : '') + riga('c', '🐎 Cavalieri', sq.C);
+        return (sq.F ? riga('f', '🗡 Fanti', sq.F) : '') +
+            (sq.C ? riga('c', '🐎 Cavalieri', sq.C) : '') +
+            (sq.K ? riga('k', '💣 Cannoni', sq.K) : '');
     }
     // Collega i cursori; `onSync(occupano, rientrano)` riceve i due testi. Restituisce
-    // la funzione che legge l'ordine per resolveConquest (numero, o {n, cav}).
+    // la funzione che legge l'ordine per resolveConquest (numero, o {n, cav, cann}).
     function wireConquestControls(root, c, sq, onSync) {
-        const rf = root.querySelector('.cq-r[data-r="f"]'), rc = root.querySelector('.cq-r[data-r="c"]');
+        const rf = root.querySelector('.cq-r[data-r="f"]'), rc = root.querySelector('.cq-r[data-r="c"]'),
+            rk = root.querySelector('.cq-r[data-r="k"]');
         const val = (r) => r ? (parseInt(r.value, 10) || 0) : 0;
+        const multi = !!(sq.C || sq.K);
         const sync = (src) => {
-            let f = val(rf), k = val(rc);
-            // Almeno uno resta: si rialza il cursore appena toccato (o l'altro).
-            if (f + k < 1) {
-                if (src === rc || !rf) { k = 1; rc.value = '1'; } else { f = 1; rf.value = '1'; }
+            let f = val(rf), k = val(rc), q = val(rk);
+            // Almeno uno resta: si rialza il cursore appena toccato (o il primo disponibile).
+            if (f + k + q < 1) {
+                if (src === rk && rk) { q = 1; rk.value = '1'; }
+                else if ((src === rc || !rf) && rc) { k = 1; rc.value = '1'; }
+                else if (rf) { f = 1; rf.value = '1'; }
+                else { q = 1; rk.value = '1'; }
             }
-            if (!sq.C) { onSync(String(f), String(c.superstiti - f)); return; }
+            if (!multi) { onSync(String(f), String(c.superstiti - f)); return; }
             root.querySelectorAll('.cq-v').forEach(el => {
-                el.textContent = el.dataset.v === 'f' ? f + '/' + sq.F : k + '/' + sq.C;
+                const r = el.dataset.v;
+                el.textContent = r === 'f' ? f + '/' + sq.F : r === 'c' ? k + '/' + sq.C : q + '/' + sq.K;
             });
-            const desc = (fa, ca) => (fa + ca) + (ca ? ' (' + ca + '🐎)' : '');
-            onSync(desc(f, k), desc(sq.F - f, sq.C - k));
+            const desc = (fa, ca, qa) => (fa + ca + qa) +
+                ((ca || qa) ? ' (' + [ca ? ca + '🐎' : '', qa ? qa + '💣' : ''].filter(Boolean).join(' ') + ')' : '');
+            onSync(desc(f, k, q), desc(sq.F - f, sq.C - k, sq.K - q));
         };
         if (rf) rf.addEventListener('input', () => sync(rf));
         if (rc) rc.addEventListener('input', () => sync(rc));
+        if (rk) rk.addEventListener('input', () => sync(rk));
         sync();
         return () => {
-            const f = val(rf), k = val(rc);
-            return sq.C ? { n: Math.max(1, f + k), cav: k } : Math.max(1, f);
+            const f = val(rf), k = val(rc), q = val(rk);
+            if (!multi) return Math.max(1, f);
+            const out = { n: Math.max(1, f + k + q) };
+            if (sq.C) out.cav = k;
+            if (sq.K) out.cann = q;
+            return out;
         };
     }
 
@@ -4427,7 +4478,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!t.soloCorpo) {
                 body.appendChild(actionButton(ico + t.label, nota, null, () => {
                     const s = pick.fit(tetto);
-                    askMove(player, path, t, s.n, null, s.cav);
+                    askMove(player, path, t, s.n, null, s.cav, s.cann);
                 }));
             }
             // CORPO DI SPEDIZIONE (§Diplomazia): se la meta è una provincia alleata
@@ -4437,7 +4488,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 body.appendChild(actionButton('⚔ Corpo di spedizione a ' + t.label,
                     'resta tuo, lo comandi tu al fronte', null, () => {
                         const s = pick.fit(tetto);
-                        askSendCorps(player, path, t, s.n, s.cav);
+                        askSendCorps(player, path, t, s.n, s.cav, s.cann);
                     }));
             }
         });
@@ -5392,10 +5443,11 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
         // FANTI E CAVALIERI (regola dell'utente): due reparti, due cursori. Si
-        // parte proponendo tutto quel che può partire, cavalieri compresi.
-        const C = R.engine.cav(path), F = R.countPiece(path, 'soldato') - C;
+        // parte proponendo tutto quel che può partire, cavalieri compresi. I
+        // CANNONI (dal ciclo V) restano a casa di default: terzo cursore a 0.
+        const C = R.engine.cav(path), K = R.engine.cann(path), F = R.countPiece(path, 'soldato') - C - K;
         const cav = Math.min(C, max);
-        order = { kind, fromId: path.id, target, max, F, C, cav, fanti: max - cav, n: max };
+        order = { kind, fromId: path.id, target, max, F, C, K, cav, cann: 0, fanti: Math.max(0, max - cav), n: max };
         render();
     }
 
@@ -5447,16 +5499,20 @@ document.addEventListener('DOMContentLoaded', () => {
         order.target = orderTargets.get(order.target.id);      // dati freschi
         order.max = orderMax(order.kind, path, order.target);
         order.C = R.engine.cav(path);
-        order.F = R.countPiece(path, 'soldato') - order.C;
-        order.cav = Math.max(0, Math.min(order.cav || 0, order.C, order.max));
-        order.fanti = Math.max(0, Math.min(order.fanti || 0, order.F, order.max - order.cav));
-        if (order.fanti + order.cav < 1) {
-            if (order.F > 0) order.fanti = 1; else order.cav = Math.min(1, order.C);
+        order.K = R.engine.cann(path);
+        order.F = R.countPiece(path, 'soldato') - order.C - order.K;
+        order.cann = Math.max(0, Math.min(order.cann || 0, order.K, order.max));
+        order.cav = Math.max(0, Math.min(order.cav || 0, order.C, order.max - order.cann));
+        order.fanti = Math.max(0, Math.min(order.fanti || 0, order.F, order.max - order.cav - order.cann));
+        if (order.fanti + order.cav + order.cann < 1) {
+            if (order.F > 0) order.fanti = 1;
+            else if (order.C > 0) order.cav = Math.min(1, order.C);
+            else order.cann = Math.min(1, order.K);
         }
-        order.n = order.fanti + order.cav;
+        order.n = order.fanti + order.cav + order.cann;
 
         const t = order.target;
-        const chiave = [order.kind, order.fromId, t.id, order.max, order.F, order.C,
+        const chiave = [order.kind, order.fromId, t.id, order.max, order.F, order.C, order.K,
             attackVessel, moveVessel, attackGeneral].join('|');
         if (chiave !== orderKey) { buildOrderHud(player, path); orderKey = chiave; }
         syncOrderHud();
@@ -5519,6 +5575,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 : t.owner + ' · ' + t.troops + (aiuto ? ' di presidio' : ' a difesa') +
                   (t.fort ? ' +' + t.fort + ' mura' : '') +
                   (t.cav ? ' · ' + t.cav + '🐎' : '') +
+                  (t.cann ? ' · ' + t.cann + '💣' : '') +
                   (t.merc ? ' · ' + t.merc + '⚑' : '') + (terr ? ' · ' + terr : '') +
                   (aiuto ? ' · alleato' : t.consenso ? ' · consenso concesso' : tradisce ? ' · patto in essere' : ''))
             : t.troops + ' già lì · da ' + R.provinceLabel(path) + (navale ? ' · via nave' : '') +
@@ -5526,7 +5583,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         orderHud.querySelectorAll('.moh-squad').forEach(row => {
             const r = row.dataset.r;
-            const cur = () => r === 'c' ? order.cav : order.fanti;
+            const cur = () => r === 'c' ? order.cav : r === 'k' ? order.cann : order.fanti;
             row.querySelector('.moh-range').addEventListener('input', (e) => {
                 setSquad(r, parseInt(e.target.value, 10) || 0);
                 syncOrderHud();
@@ -5541,16 +5598,16 @@ document.addEventListener('DOMContentLoaded', () => {
         orderHud.querySelector('.moh-no').addEventListener('click', () => { closeOrder(); render(); });
         orderHud.querySelector('.moh-go').addEventListener('click', () => confirmOrder(player, path));
         const help = orderHud.querySelector('.moh-help');
-        if (help) help.addEventListener('click', () => askReinforce(player, path, order.target, order.n, squadCav()));
+        if (help) help.addEventListener('click', () => askReinforce(player, path, order.target, order.n, squadCav(), squadCann()));
     }
 
-    // I cursori dei reparti. Senza cavalieri alla partenza resta il cursore
-    // unico di sempre (fanti, minimo 1); con i cavalieri due righe, una per
-    // reparto, che insieme non superano il tetto dell'ordine (presidio, carico).
+    // I cursori dei reparti. Senza cavalieri né cannoni alla partenza resta il
+    // cursore unico di sempre (fanti, minimo 1); con reparti speciali una riga
+    // per reparto, che insieme non superano il tetto dell'ordine (presidio, carico).
     function squadRowsHtml() {
-        const due = order.C > 0;
+        const multi = order.C > 0 || order.K > 0;
         const riga = (r, lbl, max, min) => '<div class="moh-squad" data-r="' + r + '">' +
-            (due ? '<span class="moh-lbl">' + lbl + '</span>' : '') +
+            (multi ? '<span class="moh-lbl">' + lbl + '</span>' : '') +
             '<div class="moh-ctl">' +
                 '<button type="button" class="moh-btn" data-d="-1">−</button>' +
                 '<span class="moh-n"></span>' +
@@ -5558,9 +5615,10 @@ document.addEventListener('DOMContentLoaded', () => {
             '</div>' +
             '<input type="range" class="moh-range" min="' + min + '" max="' + max + '" value="0">' +
             '</div>';
-        if (!due) return riga('f', '', order.max, 1);
+        if (!multi) return riga('f', '', order.max, 1);
         return (order.F > 0 ? riga('f', '🗡 Fanti', Math.min(order.F, order.max), 0) : '') +
-            riga('c', '🐎 Cavalieri', Math.min(order.C, order.max), 0) +
+            (order.C > 0 ? riga('c', '🐎 Cavalieri', Math.min(order.C, order.max), 0) : '') +
+            (order.K > 0 ? riga('k', '💣 Cannoni', Math.min(order.K, order.max), 0) : '') +
             '<div class="moh-tot"></div>';
     }
     function setSquad(r, v) { squadSet(order, r, v); }
@@ -5574,34 +5632,53 @@ document.addEventListener('DOMContentLoaded', () => {
     // piena ridà i posti liberati ai fanti. Abbassare i fanti cala il totale.
     // In partenza può restare un solo cavaliere e nessun fante: il cavaliere è
     // un'unità come un'altra (il motore conta solo il presidio di 1 uomo).
+    // I CANNONI (dal ciclo V) sono un terzo reparto, ma restano a casa di default
+    // (regola dell'utente): alzare il loro cursore prende posto a fanti e poi a
+    // cavalieri, come i cavalieri lo prendono ai fanti; a cannoni=0 il comportamento
+    // è identico a prima (budget dei due reparti = s.max intero).
     function squadSet(s, r, v) {
         v = Math.max(0, Math.floor(v || 0));
-        const pieno = s.fanti + s.cav >= s.max;
-        if (r === 'c') {
+        const cann = s.cann || 0;
+        const budget = Math.max(0, s.max - cann);
+        if (r === 'k') {
+            const K = s.K || 0;
+            s.cann = Math.min(v, K, s.max);
+            const nuovoBudget = Math.max(0, s.max - s.cann);
+            if (s.fanti + s.cav > nuovoBudget) {
+                let over = s.fanti + s.cav - nuovoBudget;
+                const f = Math.min(s.fanti, over); s.fanti -= f; over -= f;
+                if (over > 0) s.cav = Math.max(0, s.cav - over);
+            }
+        } else if (r === 'c') {
             const prima = s.cav;
-            s.cav = Math.min(v, s.C, s.max);
-            if (s.fanti + s.cav > s.max) s.fanti = s.max - s.cav;
-            else if (pieno && s.cav < prima) s.fanti = Math.min(s.F, s.max - s.cav);
+            const pieno = s.fanti + s.cav >= budget;
+            s.cav = Math.min(v, s.C, budget);
+            if (s.fanti + s.cav > budget) s.fanti = budget - s.cav;
+            else if (pieno && s.cav < prima) s.fanti = Math.min(s.F, budget - s.cav);
         } else {
-            s.fanti = Math.min(v, s.F, s.max);
-            if (s.fanti + s.cav > s.max) s.cav = s.max - s.fanti;
+            s.fanti = Math.min(v, s.F, budget);
+            if (s.fanti + s.cav > budget) s.cav = budget - s.fanti;
         }
-        if (s.fanti + s.cav < 1) {
+        if (s.fanti + s.cav + (s.cann || 0) < 1) {
             if (r === 'c' && s.C > 0) s.cav = 1;
+            else if (r === 'k' && (s.K || 0) > 0) s.cann = 1;
             else if (s.F > 0) s.fanti = 1;
-            else s.cav = Math.min(1, s.C);
+            else if (s.C > 0) s.cav = Math.min(1, s.C);
+            else s.cann = Math.min(1, s.K || 0);
         }
-        s.n = s.fanti + s.cav;
+        s.n = s.fanti + s.cav + (s.cann || 0);
         return s;
     }
     // Lo stesso gruppo stretto in un tetto più basso (una nave che porta meno
-    // di quanti se ne sono scelti): si tolgono prima i fanti, poi i cavalieri.
+    // di quanti se ne sono scelti): si tolgono prima i fanti, poi i cavalieri,
+    // i cannoni per ultimi (sono la scelta esplicita, la più protetta).
     function squadFit(s, tetto) {
-        const out = { fanti: s.fanti, cav: s.cav };
-        let over = out.fanti + out.cav - tetto;
+        const out = { fanti: s.fanti, cav: s.cav, cann: s.cann || 0 };
+        let over = out.fanti + out.cav + out.cann - tetto;
         if (over > 0) { const f = Math.min(out.fanti, over); out.fanti -= f; over -= f; }
-        if (over > 0) out.cav = Math.max(0, out.cav - over);
-        out.n = out.fanti + out.cav;
+        if (over > 0) { const c = Math.min(out.cav, over); out.cav -= c; over -= c; }
+        if (over > 0) out.cann = Math.max(0, out.cann - over);
+        out.n = out.fanti + out.cav + out.cann;
         return out;
     }
 
@@ -5611,20 +5688,20 @@ document.addEventListener('DOMContentLoaded', () => {
     // Restituisce { el, n(), cav(), fit(tetto) }: `cav()` è undefined senza
     // cavalieri (nessuna scelta da passare al motore).
     function squadInputs(path, tetto, onChange) {
-        const C = R.engine.cav(path), F = R.countPiece(path, 'soldato') - C;
+        const C = R.engine.cav(path), K = R.engine.cann(path), F = R.countPiece(path, 'soldato') - C - K;
         const el = document.createElement('div');
         el.className = 'bp-act-row bp-squad-row';
-        if (!C) {
+        if (!C && !K) {
             const input = document.createElement('input');
             input.type = 'number'; input.min = '1'; input.max = String(tetto); input.value = String(tetto);
             el.appendChild(input);
             input.addEventListener('input', () => { if (onChange) onChange(); });
             const n = () => Math.max(0, Math.min(parseInt(input.value, 10) || 0, tetto));
-            return { el, n, cav: () => undefined, input,
-                fit: (t) => ({ n: Math.min(n(), t), cav: undefined }) };
+            return { el, n, cav: () => undefined, cann: () => undefined, input,
+                fit: (t) => ({ n: Math.min(n(), t), cav: undefined, cann: undefined }) };
         }
-        const s = { F, C, max: tetto, cav: Math.min(C, tetto) };
-        s.fanti = Math.min(F, tetto - s.cav); s.n = s.fanti + s.cav;
+        const s = { F, C, K, max: tetto, cav: Math.min(C, tetto), cann: 0 };
+        s.fanti = Math.min(F, tetto - s.cav); s.n = s.fanti + s.cav + s.cann;
         const mk = (r, lbl, max) => {
             const w = document.createElement('label');
             w.className = 'bp-squad';
@@ -5641,31 +5718,37 @@ document.addEventListener('DOMContentLoaded', () => {
             return i;
         };
         const iF = mk('f', '🗡 Fanti', Math.min(F, tetto));
-        const iC = mk('c', '🐎 Cavalieri', Math.min(C, tetto));
+        const iC = C ? mk('c', '🐎 Cavalieri', Math.min(C, tetto)) : null;
+        const iK = K ? mk('k', '💣 Cannoni', Math.min(K, tetto)) : null;
         const sync = () => {
             if (iF.value !== String(s.fanti)) iF.value = String(s.fanti);
-            if (iC.value !== String(s.cav)) iC.value = String(s.cav);
+            if (iC && iC.value !== String(s.cav)) iC.value = String(s.cav);
+            if (iK && iK.value !== String(s.cann)) iK.value = String(s.cann);
         };
         sync();
-        return { el, n: () => s.n, cav: () => s.cav, fit: (t) => squadFit(s, t) };
+        return { el, n: () => s.n, cav: () => (C ? s.cav : undefined), cann: () => (K ? s.cann : undefined),
+            fit: (t) => squadFit(s, t) };
     }
-    // Quanti cavalieri sono stati scelti: undefined se non c'era niente da scegliere.
+    // Quanti cavalieri/cannoni sono stati scelti: undefined se non c'era niente
+    // da scegliere.
     function squadCav() { return order && order.C > 0 ? order.cav : undefined; }
+    function squadCann() { return order && order.K > 0 ? order.cann : undefined; }
 
     // Solo i numeri: si chiama a ogni tacca del cursore, non deve ricostruire nulla.
     function syncOrderHud() {
         const t = order.target;
         orderHud.querySelectorAll('.moh-squad').forEach(row => {
-            const v = row.dataset.r === 'c' ? order.cav : order.fanti;
+            const r = row.dataset.r;
+            const v = r === 'c' ? order.cav : r === 'k' ? order.cann : order.fanti;
             row.querySelector('.moh-n').textContent = v;
             const range = row.querySelector('.moh-range');
             // La fine della carreggiata è il massimo VERO di quel reparto (regola
             // dell'utente): quanti ce ne sono, entro il tetto dell'ordine. Ci si
             // arriva sempre, perché alzando un reparto i posti si prendono
             // all'altro (squadSet) — una leva ferma a metà mentirebbe.
-            if (order.C > 0) {
-                const top = row.dataset.r === 'c'
-                    ? Math.min(order.C, order.max)
+            if (order.C > 0 || order.K > 0) {
+                const top = r === 'c' ? Math.min(order.C, order.max)
+                    : r === 'k' ? Math.min(order.K, order.max)
                     : Math.min(order.F, order.max);
                 if (range.max !== String(top)) range.max = String(top);
             }
@@ -5683,7 +5766,7 @@ document.addEventListener('DOMContentLoaded', () => {
             odds.className = 'moh-odds even';
             return;
         }
-        const f = forecast(R.engine.path(order.fromId), order.n, t, squadCav());
+        const f = forecast(R.engine.path(order.fromId), order.n, t, squadCav(), squadCann());
         // Con la ventura in campo il cursore mostra la banda: è lì che il
         // giocatore decide quanti uomini mandare, ed è lì che deve vedere che
         // quel numero è meno saldo del solito (§5.3).
@@ -5701,17 +5784,17 @@ document.addEventListener('DOMContentLoaded', () => {
     // strada per arrivarci sono due.
     function confirmOrder(player, path) {
         const t = order.target;
-        const n = order.n, cav = squadCav();
+        const n = order.n, cav = squadCav(), cann = squadCann();
         if (order.kind === 'sposta') {
             // Meta-fronte alleata lontana: è un corpo di spedizione (resta tuo),
             // non un rinforzo-che-fonde. Il clic sulla mappa deve instradare qui,
             // come il bottone in lista — altrimenti finalMove la rifiuta perché
             // non confinante.
-            if (t.soloCorpo) { askSendCorps(player, path, t, n, cav); return; }
-            askMove(player, path, t, n, closeOrder, cav);
+            if (t.soloCorpo) { askSendCorps(player, path, t, n, cav, cann); return; }
+            askMove(player, path, t, n, closeOrder, cav, cann);
             return;
         }
-        askAttack(player, path, t, n, cav);
+        askAttack(player, path, t, n, cav, cann);
     }
 
     // Bersagli della fase in corso: accende le province sulla mappa, disegna le
@@ -5827,6 +5910,19 @@ document.addEventListener('DOMContentLoaded', () => {
         return '<div class="bb-merc">🐎 Cavalleria: ' + voci.join(' · ') + '.</div>';
     }
 
+    // CANNONI IN CAMPO (dal ciclo V): quanti per parte e quanto valeva ciascuno.
+    // Contro le mura il valore SALE (l'unico reparto che le mura rafforzano).
+    function cannLine(L) {
+        const b = L.battle;
+        if (!b || (!b.cannA && !b.cannD)) return '';
+        const v = (x) => String(x).replace('.', ',');
+        const voci = [];
+        if (b.cannA) voci.push(b.cannA + ' all\'attacco (' + v(b.kvcA) + ' fanti l\'uno' +
+            (b.kvcA > 2 ? ', spianano le mura' : '') + ')');
+        if (b.cannD) voci.push(b.cannD + ' in difesa (' + v(b.kvcD) + ' l\'uno)');
+        return '<div class="bb-merc">💣 Artiglieria: ' + voci.join(' · ') + '.</div>';
+    }
+
     // Rapporto di battaglia: i due schieramenti a confronto, con quanti sono
     // partiti, quanti sono caduti e quanti sono rimasti in piedi. È il posto dove
     // il giocatore torna a leggere con calma quello che sulla mappa è durato 3".
@@ -5895,6 +5991,7 @@ document.addEventListener('DOMContentLoaded', () => {
             </div>
             ${mercLine(L)}
             ${cavLine(L)}
+            ${cannLine(L)}
             ${L.bottino ? '<div class="bb-loot">🪙 Bottino di conquista: +' + L.bottino + ' monete</div>' : ''}
             ${L.battle && L.battle.tesoro ? '<div class="bb-loot">👑 Tesoro della Capitale: +' + tesoroTxt(L.battle.tesoro) + '</div>' : ''}
             ${L.battle && L.battle.eliminato ? '<div class="bb-loot">☠ ' + esc(L.battle.eliminato) + ' non ha più province: esce dal gioco</div>' : ''}
