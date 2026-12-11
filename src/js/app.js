@@ -6006,7 +6006,12 @@ document.addEventListener('DOMContentLoaded', () => {
     // qui in poi la fotografia VERA la scatta closeCycle a fine ciclo.
     function backfillCycles(player, cyc) {
         const O = window.Objectives;
-        for (let c = 1; c < cyc; c++) {
+        // Un regno nato per evento non ha vissuto i cicli prima della sua
+        // nascita: ricostruirli valuterebbe il SUO capitolo sullo stato di
+        // oggi e gli regalerebbe prestigio (l'Impero Cinese, nato al turno 37,
+        // si trovava 9 punti per i cicli I-III).
+        const primo = player.nato ? O.cycleOfTurn(player.nato) : 1;
+        for (let c = primo; c < cyc; c++) {
             if (player.obiettiviStorico.some(h => h.ciclo === c)) continue;
             const snap = O.evaluate(player.name, objectiveContext(player), c);
             // Marcato BACKFILL: è una ricostruzione a posteriori, non la

@@ -168,7 +168,7 @@
     // orientale e meridionale fuori dalla rotta del contagio verso l'Europa, e
     // i regni scandinavi.
     const PESTE_ESENTI = new Set(['Mongoli', 'Sultanato di Delhi', 'Impero Giapponese', 'Regno di Ayutthaya',
-        'Regno di Danimarca', 'Regno di Svezia']);
+        'Impero Cinese', 'Regno di Danimarca', 'Regno di Svezia']);
     const PESTE_RISPARMIATI = {
         tipo: 'peste',
         titolo: 'La Morte Nera',
