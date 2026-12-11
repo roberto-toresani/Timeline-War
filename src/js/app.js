@@ -2189,38 +2189,109 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
+    // DOVE SI POSA LA FILA DEI CORPI. Vincolo che viene PRIMA di tutto (regola
+    // dell'utente, casi Kastamonu→Ankara e West Slovakia): il corpo sta TUTTO
+    // dentro la sua provincia, pallino del numero compreso — una pedina che
+    // sborda sembra della provincia accanto. Poi, in ordine:
+    //   1. non coprire la guarnigione né la risorsa dell'ospite, il più vicino
+    //      possibile a "sotto la guarnigione";
+    //   2. se non c'è spazio libero, rimpicciolire la fila (fino al 55%);
+    //   3. se ancora niente, dentro i confini anche coprendo le altre pedine;
+    //   4. ultima spiaggia (province filiformi): dove sborda di meno.
+    // Memoizzato sul path: si ricalcola solo se cambiano pedine o corpi.
+    // Gira solo sulle province con corpi (poche): le query mirate per data-prov
+    // non toccano il ciclo di refreshMapDisplay.
+    function corpsSpot(svg, path, bb, a, base, n, gapR) {
+        const esc = CSS.escape(path.id);
+        const busy = [...svg.querySelectorAll(
+            `.piece-marker[data-prov="${esc}"], .resource-marker[data-prov="${esc}"]`)]
+            .filter(el => el.tagName !== 'g')
+            .map(el => { const b = el.getBBox(); return [b.x, b.y, b.x + b.width, b.y + b.height]; });
+        const key = n + '|' + base + '|' + busy.map(r => r.map(v => v.toFixed(2)).join(',')).join(';');
+        if (path.__corpsSpot && path.__corpsSpot.key === key) return path.__corpsSpot.out;
+
+        // Riquadro della fila centrata su (cx,cy) a misura s: il pallino sporge
+        // in alto a destra di ogni pedina (vedi drawCorps).
+        const box = (cx, cy, s) => {
+            const w = n * s + (n - 1) * s * gapR;
+            return [cx - w / 2, cy - s * 0.68, cx + w / 2 + s * 0.18, cy + s / 2];
+        };
+        const pts = (r) => {
+            const out = [];
+            for (let i = 0; i <= 4; i++) {
+                const x = r[0] + (r[2] - r[0]) * i / 4;
+                out.push([x, r[1]], [x, r[3]], [x, (r[1] + r[3]) / 2]);
+            }
+            return out;
+        };
+        const inside = (r) => pts(r).every(([x, y]) => pointInPath(path, x, y));
+        const insideCount = (r) => pts(r).filter(([x, y]) => pointInPath(path, x, y)).length;
+        const overlap = (r) => busy.reduce((s, b) => {
+            const ox = Math.min(r[2], b[2]) - Math.max(r[0], b[0]);
+            const oy = Math.min(r[3], b[3]) - Math.max(r[1], b[1]);
+            return s + ((ox > 0 && oy > 0) ? ox * oy : 0);
+        }, 0);
+        const candidates = (s) => {
+            const N = 16, out = [];
+            const tx = a.x, ty = a.y + s * 1.35;      // il posto di sempre
+            for (let i = 0; i <= N; i++) {
+                for (let j = 0; j <= N; j++) {
+                    const cx = bb.x + bb.w * i / N, cy = bb.y + bb.h * j / N;
+                    const r = box(cx, cy, s);
+                    out.push({ cx, cy, s, r, o: overlap(r), d: Math.hypot(cx - tx, cy - ty) });
+                }
+            }
+            out.push({ cx: tx, cy: ty, s, r: box(tx, ty, s), o: overlap(box(tx, ty, s)), d: 0 });
+            return out;
+        };
+        const SIZES = [1, 0.85, 0.7, 0.55];
+        const lists = SIZES.map(f => candidates(base * f));
+        let pick = null;
+        // 1–2. Tutta dentro e senza coprire niente, alla misura più grande.
+        for (const list of lists) {
+            const free = list.filter(c => c.o <= 0).sort((p, q) => p.d - q.d);
+            pick = free.find(c => inside(c.r));
+            if (pick) break;
+        }
+        // 3. Tutta dentro, coprendo il meno possibile.
+        if (!pick) {
+            for (const list of lists) {
+                const all = list.slice().sort((p, q) => (p.o - q.o) || (p.d - q.d));
+                pick = all.find(c => inside(c.r));
+                if (pick) break;
+            }
+        }
+        // 4. Dove sborda di meno, alla misura più piccola.
+        if (!pick) {
+            let best = -1;
+            lists[lists.length - 1].forEach(c => {
+                const k = insideCount(c.r) * 1000 - c.d;
+                if (k > best) { best = k; pick = c; }
+            });
+        }
+        const out = { x: pick.cx, y: pick.cy, size: pick.s };
+        path.__corpsSpot = { key, out };
+        return out;
+    }
+
     // CORPI DI SPEDIZIONE (§Diplomazia): le armate di un regno parcheggiate su
     // suolo ALLEATO. Non vivono in data-pieces (sono del mittente, non dell'ospite):
     // si disegnano a ogni refresh come le spedizioni, col COLORE del mittente.
-    // Stanno in una fila sotto la guarnigione dell'ospite — "una guarnigione in
-    // più" — distinte solo dal colore (niente coccarda, richiesta dell'utente).
+    // Stanno in una fila accanto alla guarnigione dell'ospite — "una guarnigione
+    // in più" — distinte solo dal colore (niente coccarda, richiesta dell'utente).
     function drawCorps(svg, path, corpi) {
         const bb = mainBodyBBox(path);
         if (!bb) return;
         const a = MapAnchors.landAnchor(path) || { x: bb.x + bb.w / 2, y: bb.y + bb.h / 2, r: bb.w / 2 };
-        const size = Math.max(PIECE_SIZE_MIN, Math.min(Math.min(bb.w, bb.h) * PIECE_FIT, PIECE_SIZE));
+        const base = Math.max(PIECE_SIZE_MIN, Math.min(Math.min(bb.w, bb.h) * PIECE_FIT, PIECE_SIZE));
         const colorOf = new Map(PLAYERS.map(p => [p.name, p.color]));
         const gapR = 0.25, n = corpi.length;
+        const spot = corpsSpot(svg, path, bb, a, base, n, gapR);
+        const size = spot.size;
         const totalW = n * size + (n - 1) * size * gapR;
         const step = size * (1 + gapR);
-        // Di norma sotto la fila della guarnigione. In una provincia sottile
-        // (es. Kastamonu) quella fila uscirebbe e cadrebbe nella vicina, e il
-        // corpo sembrerebbe stare lì: si prova sopra, poi di fianco, e in
-        // ultima istanza sull'ancora stessa — purché la fila resti dentro.
-        const rowInside = (cx, cy) => {
-            const x0 = cx - totalW / 2 + size / 2;
-            for (let i = 0; i < n; i++) {
-                if (!pointInPath(path, x0 + i * step, cy)) return false;
-            }
-            return true;
-        };
-        const off = size * 1.35, side = totalW / 2 + size;
-        const spot = [
-            [a.x, a.y + off], [a.x, a.y - off],
-            [a.x + side, a.y], [a.x - side, a.y]
-        ].find(([cx, cy]) => rowInside(cx, cy)) || [a.x, a.y];
-        const cy = spot[1];
-        const startX = spot[0] - totalW / 2;
+        const cy = spot.y;
+        const startX = spot.x - totalW / 2;
         corpi.forEach((entry, i) => {
             const color = colorOf.get(entry.owner.name) || PIECE_INK;
             const x = startX + i * step, y = cy - size / 2;
