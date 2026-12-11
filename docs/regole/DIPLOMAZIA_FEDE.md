@@ -51,7 +51,7 @@ Una guerra ufficiale fra due regni, con un **bottino** che cresce ogni turno e c
 ### Dichiarazione
 - Si dichiara dal foglio **Diplomazia**, solo a un regno **in contatto** (vedi *Con chi si può trattare*). Niente guerre a regni lontani che non si conoscono.
 - Dichiarare guerra a un regno con cui si ha un patto attivo **rompe il patto**, con la penalità di standing (e di prestigio, se è un'alleanza) già prevista.
-- La dichiarazione arriva come avviso (`pattiAvvisi`) a **tutti i regni in contatto con l'aggressore o con l'aggredito**.
+- La dichiarazione arriva come avviso (`pattiAvvisi`) solo ai regni **confinanti via terra** con l'aggressore o con l'aggredito, o **legati a uno dei due da un patto in vigore** (regola dell'utente 2026-12-11). Averli solo conosciuti per nave non basta. Solo loro vedono la guerra nella sezione *Guerre in corso* (oltre a chi ne fa parte) — `warAudience`.
 
 ### Schierarsi
 - Ogni schieramento ha un **nome di alleanza** fatto dagli aggettivi dei regni: prima il capo, poi gli alleati nell'ordine di entrata ("Alleanza polacco-svedese", "franco-spagnola", "unghero-germanica"; oltre tre regni "(+N)"). Senza alleati è il nome del capo. Tabella in `Wars.allianceName` (`js/wars.js`).

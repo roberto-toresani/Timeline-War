@@ -4551,11 +4551,19 @@
     function warsOf(player) { return openWars().filter(w => W().memberOf(w, player.id)); }
     function warName(w) { return nameOf(w.aggr) + ' contro ' + nameOf(w.dif); }
     // Chi sente la dichiarazione: i regni in contatto con l'uno o l'altro capo.
+    // Chi viene avvisato (e può schierarsi): solo i regni CONFINANTI via terra
+    // con uno dei due capi, o legati a uno dei due da un patto in vigore.
+    // Non basta averlo conosciuto per nave (regniConosciuti), che col tempo
+    // diventa quasi tutta la mappa.
+    function warNear(p, capo) {
+        if (!capo) return false;
+        if (D() && (D().pactsWith(p, capo.id).length || D().pactsWith(capo, p.id).length)) return true;
+        return landAdjacentKingdoms(p.name, capo.name);
+    }
     function warAudience(w) {
         const a = playerOf(w.aggr), b = playerOf(w.dif);
         return R().players().filter(p => !sameId(p.id, w.aggr) && !sameId(p.id, w.dif) &&
-            E().ownedPaths(p.name).length &&
-            ((a && alreadyInContact(p, a)) || (b && alreadyInContact(p, b))));
+            E().ownedPaths(p.name).length && (warNear(p, a) || warNear(p, b)));
     }
     function warNotifyMembers(w, entry, exceptId) {
         (w.membri || []).forEach(m => {

@@ -7671,8 +7671,11 @@ document.addEventListener('DOMContentLoaded', () => {
         const ga = GA();
         const Wr = window.Wars;
         if (!ga || !ga.openWars || !Wr) return null;
-        const wars = ga.openWars();
+        // Solo le guerre in cui si è dentro o di cui si è stati avvisati
+        // (confinanti o legati da patto a uno dei capi): le altre non si sanno.
         const mine = w => !!Wr.memberOf(w, player.id);
+        const wars = ga.openWars().filter(w => mine(w) ||
+            ga.warAudience(w).some(p => String(p.id) === String(player.id)));
         wars.sort((x, y) => (mine(y) ? 1 : 0) - (mine(x) ? 1 : 0));
         const card = document.createElement('div');
         card.className = 'bp-trade-card bp-war-card';
