@@ -195,38 +195,57 @@
     // larga 5-6 celle) una provincia tocca il mare dell'altro lato per un solo
     // spigolo in diagonale: la Toscana "bagnava" l'Adriatico e una sua Nave
     // vedeva la Croazia, che per mare sta dall'altra parte dello Stivale.
-    // Quindi una provincia è sul mare solo dove una sua cella ha l'acqua di
-    // LATO. Lo spigolo resta valido per le sole province che di lato non hanno
-    // acqua (Slovenia, Aragona...): così nessuna perde lo sbocco che aveva.
-    // `g.diagOnly[p] = 1` per quelle. Si calcola a griglia pronta (prepare).
+    // Quindi lo spigolo conta solo se la provincia ha una costa di LATO a due
+    // celle al massimo da lì: è la stessa costa che fa un angolo (il Galles
+    // sul Canale di Bristol, regola dell'utente 2026-12-11), non un mare
+    // dall'altra parte della penisola (la costa vera della Toscana è sul
+    // Tirreno, 5 celle più in là). Le province che di lato non hanno acqua
+    // (Slovenia, Aragona...) tengono ogni spigolo: nessuna perde lo sbocco.
+    // `g.diagOnly[p] = 1` per quelle; `g.orthCoast[p]` = celle d'acqua che
+    // toccano p di lato. Si calcolano a griglia pronta (prepare).
+    const SPIGOLO_VICINO = 2;
     function buildDiagOnly(g) {
-        const lato = new Uint8Array(g.ids.length), spigolo = new Uint8Array(g.ids.length);
+        const n = g.ids.length;
+        const spigolo = new Uint8Array(n);
+        const orth = new Array(n);
         for (let j = 0; j < GH; j++) {
             for (let i = 0; i < GW; i++) {
                 const k = j * GW + i;
                 const p = g.prov[k];
-                if (g.kind[k] !== LAND || p === NO_PROV || lato[p]) continue;
+                if (g.kind[k] !== LAND || p === NO_PROV) continue;
                 for (let dj = -1; dj <= 1; dj++) {
                     for (let di = -1; di <= 1; di++) {
                         if (!di && !dj) continue;
                         const ni = i + di, nj = j + dj;
-                        const acqua = (ni < 0 || nj < 0 || ni >= GW || nj >= GH) ||
-                            g.kind[nj * GW + ni] === WATER;
-                        if (!acqua) continue;
-                        if (di && dj) spigolo[p] = 1; else lato[p] = 1;
+                        if (ni < 0 || nj < 0 || ni >= GW || nj >= GH) continue;
+                        const nk = nj * GW + ni;
+                        if (g.kind[nk] !== WATER) continue;
+                        if (di && dj) spigolo[p] = 1;
+                        else (orth[p] || (orth[p] = new Set())).add(nk);
                     }
                 }
             }
         }
-        const out = new Uint8Array(g.ids.length);
-        for (let p = 0; p < out.length; p++) out[p] = (!lato[p] && spigolo[p]) ? 1 : 0;
+        const out = new Uint8Array(n);
+        for (let p = 0; p < n; p++) out[p] = (!orth[p] && spigolo[p]) ? 1 : 0;
+        g.orthCoast = orth;
         return out;
     }
 
-    // La cella di terra (i,j) della provincia p tocca l'acqua a (i+di, j+dj)?
-    // Di lato sempre; in diagonale solo se p non ha costa di lato (vedi sopra).
-    function bagna(g, p, di, dj) {
-        return !(di && dj) || !g.diagOnly || !!g.diagOnly[p];
+    // La provincia p tocca la cella d'acqua (wi,wj), che le sta a (di,dj)?
+    // Di lato sempre; di spigolo solo vicino a una sua costa di lato (sopra).
+    function bagna(g, p, di, dj, wi, wj) {
+        if (!(di && dj) || !g.diagOnly || g.diagOnly[p]) return true;
+        const orth = g.orthCoast && g.orthCoast[p];
+        if (!orth) return false;
+        for (let b = -SPIGOLO_VICINO; b <= SPIGOLO_VICINO; b++) {
+            for (let a = -SPIGOLO_VICINO; a <= SPIGOLO_VICINO; a++) {
+                const x = wi + a, y = wj + b;
+                if (x < 0 || y < 0 || x >= GW || y >= GH) continue;
+                if (orth.has(y * GW + x)) return true;
+            }
+        }
+        return false;
     }
 
     function kindAt(svg, g, i, j) {
@@ -406,7 +425,7 @@
                         if (!di && !dj) continue;
                         const ni = i + di, nj = j + dj;
                         if (ni < 0 || nj < 0 || ni >= GW || nj >= GH) continue;
-                        if (!bagna(g, n, di, dj)) continue;
+                        if (!bagna(g, n, di, dj, ni, nj)) continue;
                         if (kindAt(svg, g, ni, nj) === WATER) out.push(nj * GW + ni);
                     }
                 }
@@ -508,7 +527,7 @@
                             // Terra bagnata da questa cella d'acqua: la provincia è
                             // raggiungibile a questa distanza.
                             const p = g.prov[k];
-                            if (p !== NO_PROV && p !== selfIdx && bagna(g, p, di, dj)) {
+                            if (p !== NO_PROV && p !== selfIdx && bagna(g, p, di, dj, i, j)) {
                                 const prev = out.get(g.ids[p]);
                                 if (prev === undefined || d < prev) out.set(g.ids[p], d);
                             }
