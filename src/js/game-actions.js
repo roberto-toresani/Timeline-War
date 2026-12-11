@@ -3646,6 +3646,20 @@
         const bIds = E().ownedPaths(bName).map(p => p.id);
         return E().ownedPaths(aName).some(pa => bIds.some(id => E().areLandAdjacent(pa.id, id)));
     }
+
+    // Con chi si può commerciare (regola dell'utente, §3 ciclo 3 — stessa soglia
+    // della plancia, qui per valerle anche ai bot): si confina via terra ADESSO,
+    // si è confinato negli ultimi TRADE_CONFINE_TTL turni, o c'è un patto attivo.
+    // Senza questo in game-actions.js, solo l'umano la rispettava — bot.js
+    // chiamava proposeTrade senza passare dalla plancia e la saltava.
+    const TRADE_CONFINE_TTL = 5;
+    function canTradeWith(player, altro) {
+        if (!player || !altro || player.id === altro.id) return false;
+        if (landAdjacentKingdoms(player.name, altro.name)) return true;
+        const ultimoT = player.ultimoConfine && player.ultimoConfine[altro.id];
+        if (ultimoT && (R().turn() - ultimoT) <= TRADE_CONFINE_TTL) return true;
+        return !!(D() && D().pactsWith(player, altro.id).length);
+    }
     function shipReachesMarketOf(player, altro) {
         const markets = E().ownedPaths(altro.name)
             .filter(p => E().countPiece(p, 'citta') > 0 || E().countPiece(p, 'capitale') > 0)
@@ -3674,6 +3688,9 @@
         if (altro.id === player.id) return fail('Non si commercia con se stessi.');
         if (!E().ownedPaths(altro.name).length) {
             return fail(altro.name + ' non ha più province: non c\'è nessuno con cui trattare.');
+        }
+        if (!canTradeWith(player, altro)) {
+            return fail('Non hai modo di trattare con ' + altro.name + ': devi confinare di terra (anche di recente) oppure avere un patto diplomatico.');
         }
 
         const off = goods(offro), chi = goods(chiedo);
@@ -7580,6 +7597,7 @@
         EXPED_DIRS, EXPED_DIR_LABEL,
         sendSpy, spyTargets, spiesOf,
         hasMarket, marketPath, tradeWithBank, setTax, issueDecree, councilIssued,
+        canTradeWith,
         proposeTrade, acceptTrade, refuseTrade, cancelTrade,
         tradeInbox, tradeOutbox, expireTrades, tradeHistory,
         // ROTTE COMMERCIALI inter-regno (§7): proposta per araldo, corridoio

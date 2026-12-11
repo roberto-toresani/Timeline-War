@@ -6369,31 +6369,11 @@ document.addEventListener('DOMContentLoaded', () => {
     //   1. Confinano via terra ADESSO
     //   2. Hanno confinato negli ultimi CONFINE_TTL turni
     //   3. C'è almeno un patto diplomatico attivo
-    const CONFINE_TTL = 5;
+    // La regola vera (confina ora / di recente / patto) vive in game-actions.js
+    // (`canTradeWith`), unica fonte di verità: la usano anche i bot, in bot.js.
     function tradeKingdomsDisponibili(player) {
-        const turnoCorrente = R.turn ? R.turn() : 0;
-        const myPaths = R.ownedPaths(player.name);
-        const D = window.Diplomacy;
-        return R.players().filter(p => {
-            if (p.id === player.id) return false;
-            if (!R.ownedPaths(p.name).length) return false;
-            // 1. Confinano ADESSO?
-            const theirPaths = R.ownedPaths(p.name);
-            const confinanoOra = myPaths.some(pa =>
-                theirPaths.some(pb =>
-                    R.engine.areLandAdjacent ? R.engine.areLandAdjacent(pa.id, pb.id)
-                        : (window.NEIGHBORS_LAND && window.NEIGHBORS_LAND[pa.id] &&
-                           (window.NEIGHBORS_LAND[pa.id].has
-                               ? window.NEIGHBORS_LAND[pa.id].has(pb.id)
-                               : window.NEIGHBORS_LAND[pa.id].includes(pb.id)))));
-            if (confinanoOra) return true;
-            // 2. Han confinato di recente?
-            const ultimoT = player.ultimoConfine && player.ultimoConfine[p.id];
-            if (ultimoT && (turnoCorrente - ultimoT) <= CONFINE_TTL) return true;
-            // 3. Patto diplomatico attivo?
-            if (D && D.pactsWith(player, p.id).length) return true;
-            return false;
-        });
+        return R.players().filter(p => p.id !== player.id && R.ownedPaths(p.name).length &&
+            GA().canTradeWith(player, p));
     }
 
     // I regni che un tuo CORPO DI SPEDIZIONE fronteggia (§Diplomazia): le province

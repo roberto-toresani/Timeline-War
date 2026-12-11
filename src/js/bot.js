@@ -1878,8 +1878,12 @@
         // per scaricare le eccedenze sullo stesso regno più ricco, che le teneva
         // in casella mentre la merce restava impegnata come pegno.
         const inAttesa = new Set(GA().tradeOutbox(player).map(o => o.a));
+        // Stessa regola dell'umano (plancia): si propone solo a chi si confina
+        // (anche di recente) o con cui c'è un patto — un bot non deve bussare
+        // a porte che un giocatore non potrebbe nemmeno scegliere dal menu.
         const altri = R().players().filter(p =>
-            p.id !== player.id && !inAttesa.has(p.id) && E().ownedPaths(p.name).length);
+            p.id !== player.id && !inAttesa.has(p.id) && E().ownedPaths(p.name).length &&
+            GA().canTradeWith(player, p));
         if (!altri.length) return [];
 
         const need = resourceNeed(player, s, st, og);
