@@ -36,6 +36,11 @@ Province: Tabriz, Urmia, Erzurum, Diyarbakir (6 uomini). Marcia → Terra Santa 
 - Obiettivi: un capitolo fisso ciascuno (`objectives.js`, ciclo IV).
 - **Bonus** (2026-12-04): quarta voce da 5 punti fuori dai tre gradini (`bonus: true` nel binario). Delhi: 10 province in tutto. Giappone: Busan, Yangho e Seoul.
 
+## Impero Cinese (turno 37)
+- Shanxi, Beijing, Zhili (5 uomini ciascuna), 1500 monete, giallo imperiale `#e3a400`, fede dharmica; mete Henan, Shandong, Xian, Nanjing.
+- Nato a partita in corso al turno 37 (fatto nascere sul vivo e messo in coda al giro).
+- Obiettivi ciclo IV (facili): 2 province fra Henan/Shandong/Xian/Nanjing (5) · 1000 monete (3) · Sicurezza 3 (2) · Bonus: 6 province in tutto (5). Fuori dal tabellone del prestigio.
+
 ## Regno di Ayutthaya (turno 35)
 - Kachin, Yunnan, Shan (5 uomini ciascuna), 1500 monete, arancione scuro `#c2570c`, fede dharmica; mete Chiang_Mai, Laos, Burma, Pegu, Bangkok.
 - Evento con `recupero: true`: aggiunto a partita in corso, scatta anche al primo turno dopo il 35 se nessun client l'ha applicato.

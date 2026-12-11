@@ -374,6 +374,23 @@
                 }
             }
         },
+        // 1368 — i Ming (turno 37): riunire la pianura del nord e scendere
+        // verso lo Yangtze.
+        'Impero Cinese': {
+            bot: 'espansione',
+            fede: 'dharmiche',
+            mete: ['Henan', 'Shandong', 'Xian', 'Nanjing'],
+            pesoMete: 3,
+            chat: {
+                meta: ['Tutto ciò che sta sotto il Cielo tornerà all\'imperatore.'],
+                risposte: {
+                    minaccia: ['La Grande Muraglia ha visto passare eserciti più grandi del tuo, {mittente}.'],
+                    pace: ['Il Figlio del Cielo accoglie chi porta tributo, {mittente}.'],
+                    saluto: ['L\'Impero di Mezzo ti saluta, {mittente}.'],
+                    default: ['Ti ascolto, {mittente}.']
+                }
+            }
+        },
         'Regno di Svezia': {
             bot: 'espansione',
             fede: 'cristiani',

@@ -262,6 +262,10 @@
             return field(T.gules) + '<circle cx="12" cy="14" r="5.5" fill="none" stroke="' + T.orCh + '" stroke-width="1.6"/>' +
                 '<circle cx="12" cy="14" r="1.8" fill="' + T.orCh + '"/>';
         },
+        'Impero Cinese': function () {           // d'oro imperiale, sigillo rosso
+            return field(T.or) + '<rect x="7.5" y="9.5" width="9" height="9" rx="1" fill="' + T.gules + '"/>' +
+                '<rect x="10" y="12" width="4" height="4" fill="none" stroke="' + T.orCh + '" stroke-width="1.2"/>';
+        },
         'Regno di Danimarca': function () {      // Dannebrog: di rosso, croce scandinava d'argento
             const RED = '#c60c30', WHITE = '#ffffff';
             // croce bianca decentrata verso l'asta (sx), come la bandiera norvegese.

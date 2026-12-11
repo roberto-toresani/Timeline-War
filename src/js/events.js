@@ -415,6 +415,29 @@
         }
     };
 
+    // 1368 — L'IMPERO CINESE (regola dell'utente, 2026-12-11): i Ming cacciano
+    // i Yuan e prendono Pechino. Nasce al turno 37, a ciclo IV quasi chiuso,
+    // con 5 uomini su Shanxi, Beijing e Zhili e 1500 monete come gli altri
+    // regni d'Asia. Giallo imperiale: il colore riservato all'imperatore.
+    const CINA = {
+        name: 'Impero Cinese',
+        color: '#e3a400',            // giallo imperiale
+        bot: 'espansione',
+        soloLibere: true, ripiego: true, minProvince: 1,
+        monete: 1500,
+        province: [
+            { id: 'Shanxi', soldati: 5 },
+            { id: 'Beijing', soldati: 5 },
+            { id: 'Zhili', soldati: 5 }
+        ],
+        annuncio: {
+            tipo: 'regno',
+            titolo: 'L\'Impero Cinese',
+            testo: 'I Ming cacciano i Yuan oltre la Grande Muraglia: da Pechino il Figlio del Cielo torna a governare la Cina.',
+            nota: 'Un regno nuovo confina con te.'
+        }
+    };
+
     // Il calendario. Ogni voce è un descrittore come sopra.
     const EVENTS = [
         {
@@ -471,6 +494,13 @@
             testo: 'Dalle alture dello Yunnan e dei principati Shan nasce il regno del Siam.',
             nota: '',
             onStart(ctx) { ctx.spawnKingdom(AYUTTHAYA); }
+        },
+        {
+            id: 'impero-cinese', turn: 37, fino: null, tipo: 'regno', recupero: true,
+            titolo: 'L\'Impero Cinese',
+            testo: 'I Ming prendono Pechino: la Cina torna ai cinesi.',
+            nota: '',
+            onStart(ctx) { ctx.spawnKingdom(CINA); }
         },
         {
             id: 'invasione-mongola', turn: INVASIONE_MONGOLA.turno, fino: INVASIONE_MONGOLA.fino,

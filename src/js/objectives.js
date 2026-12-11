@@ -242,6 +242,7 @@
     const INDIA_KHALJI = new Set(['Gujarat', 'Central_India', 'Sindh', 'Awadh']);
     const GIAPPONE_ISOLE = new Set(['Kyushu', 'Chubu', 'Kanto', 'Tohoku']);
     const COREA_SUD = new Set(['Busan', 'Yangho', 'Seoul']);
+    const CINA_NORD = new Set(['Henan', 'Shandong', 'Xian', 'Nanjing']);
     // Regioni dei mazzi del single player (js/objectives-solo.js).
     const FIANDRE = new Set(['Flanders', 'French_Low_Countries', 'Wallonia', 'Lowlands', 'Holland', 'Gelre']);
     const ITALIA_SUD_SICILIA = new Set(['Abruzzo', 'Campania', 'Apulia', 'Calabria', 'Sicily']);
@@ -253,7 +254,7 @@
 
     const SETS = {
         STRETTO, STEPPA_NERA, DALMAZIA_HU, ARABIA_INTERA, REGNO_INGLESE, FINLANDIA, INDIA_KHALJI, GIAPPONE_ISOLE,
-        COREA_SUD, FIANDRE, ITALIA_SUD_SICILIA, SAHEL, NORDAFRICA, CARAIBI, ISOLE_MED, POLONIA_EST_RUTENIA,
+        COREA_SUD, CINA_NORD, FIANDRE, ITALIA_SUD_SICILIA, SAHEL, NORDAFRICA, CARAIBI, ISOLE_MED, POLONIA_EST_RUTENIA,
         ITALIA_FED, EGYPT_SINAI, NORVEGIA,
         ANDALUS, IBERIA, BRITISH, MED_FR, ADRIATIC, LEVANT, NORMANDY_FR, GREECE, EGYPT,
         ISLANDS, HOLY_LAND, IRELAND, FRANCIA, AMERICA, INDIE,
@@ -2593,6 +2594,34 @@
 
         // Nato al turno 35 (1350), a metà del ciclo IV: obiettivi semplici, il
         // primo ciclo è di insediamento. Più il bonus dei regni del 1300.
+        // Nato al turno 37 (1368), a tre turni dalla fine del ciclo IV:
+        // obiettivi facili (regola dell'utente, 2026-12-11), più il bonus dei
+        // regni nati tardi.
+        'Impero Cinese': [
+            { ciclo: 4, epoca: '1300-1399', tema: 'La cacciata dei Yuan', voci: [
+                { id: 'ci4-1', tipo: 'espansione', titolo: 'Il mandato del Cielo', fisso: true,
+                  tmpl: 'regione', arg: { set: 'CINA_NORD' },
+                  n: { avanzare: 2 },
+                  testo: () => 'Riunisci la pianura del nord: conquista 2 province fra Henan, Shandong, Xian e Nanjing.',
+                  check: n => `province fra Henan, Shandong, Xian e Nanjing possedute ≥ ${n}` },
+                { id: 'ci4-2', tipo: 'economia', titolo: 'Il tesoro dei Ming', fisso: true,
+                  tmpl: 'oro', arg: {},
+                  n: { avanzare: 1000 },
+                  testo: n => `Conserva ${n} monete nel tesoro.`,
+                  check: n => `monete ≥ ${n}` },
+                { id: 'ci4-3', tipo: 'crescita', titolo: 'La pace di Hongwu', fisso: true,
+                  tmpl: 'sicurezza', arg: {},
+                  n: { avanzare: 3 },
+                  testo: n => `Porta la Sicurezza del regno al livello ${n}.`,
+                  check: n => `Sicurezza ≥ ${n}` },
+                { id: 'ci4-b', tipo: 'espansione', titolo: 'L’Impero di Mezzo', fisso: true, bonus: true, punti: 5,
+                  tmpl: 'provCount', arg: {},
+                  n: { avanzare: 6 },
+                  testo: n => `Raggiungi ${n} province in tutto.`,
+                  check: n => `province possedute ≥ ${n}` }
+            ] }
+        ],
+
         'Regno di Ayutthaya': [
             { ciclo: 4, epoca: '1300-1399', tema: 'U Thong e la nascita del Siam', voci: [
                 { id: 'ay4-1', tipo: 'espansione', titolo: 'La discesa dagli altipiani', fisso: true,
@@ -2688,7 +2717,7 @@
     // nome; a pari punti stesso posto (1, 1, 3…).
     // Fuori classifica (regola dell'utente, 2026-11-26): i regni d'Asia nati
     // per evento non gareggiano per il prestigio coi regni d'Europa.
-    const TABELLONE_ESCLUSI = new Set(['Mongoli', 'Sultanato di Delhi', 'Impero Giapponese', 'Regno di Ayutthaya']);
+    const TABELLONE_ESCLUSI = new Set(['Mongoli', 'Sultanato di Delhi', 'Impero Giapponese', 'Regno di Ayutthaya', 'Impero Cinese']);
     function leaderboard(players) {
         const rows = (players || []).filter(p => !TABELLONE_ESCLUSI.has(p.name))
             .map(p => ({ player: p, punti: p.puntiPrestigio || 0 }))
