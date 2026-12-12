@@ -74,7 +74,7 @@
             1: { tema: 'Le vele degli Almoravidi',
                 primari: [
                     B.possiedi('Sagrajas', ['Andalusia', 'Granada'], 0),
-                    B.possiedi('Marrakech', ['Inner_Morocco', 'Fez', 'Marrakech'], 0),
+                    B.possiedi('Marrakech', ['Inner_Morocco', 'Fez', 'Marrakech'], 4),
                     B.fede('La guerra al Ghana', { famiglia: 'animisti' }, 2, 'SAHEL', 'nel Sahel'),
                     B.coste('Mahdia', 3, 4)
                 ],
@@ -165,7 +165,7 @@
                     // raduno è OBBLIGATORIO nel ciclo che la precede (regola dell'utente).
                     B.una('Cuor di Leone', 'Home_Counties', 12, { tipo: 'difesa', obbligatoria: SE.primaDi('crociata-inglese') }),
                     B.regione('Lo sbarco angioino', 'FRANCIA', 2, 'del regno di Francia, raggiunte per mare'),
-                    B.possiedi('La Scozia', ['Lowlands', 'Highlands'], 0),
+                    B.possiedi('La Scozia', ['Lowlands', 'Highlands'], 4),
                     B.guarnigioni("L'Anarchia", 6, 4)
                 ],
                 secondari: [B.sicurezza('La common law di Enrico II', 3), B.strade('Le strade del regno', 6), B.guarnigioni('I castelli normanni', 4, 5)],
@@ -308,8 +308,8 @@
             1: { tema: 'I ducati',
                 primari: [
                     B.regione('Il regno di Germania', 'GERMANIA', 7, 'del cuore tedesco'),
-                    B.possiedi('Il valico del Brennero', ['Bavaria', 'Tyrol', 'Austria'], 0),
-                    B.possiedi("La marca dell'Est", ['Bohemia', 'Silesia', 'Moravia'], 0),
+                    B.possiedi('Il valico del Brennero', ['Bavaria', 'Tyrol', 'Austria'], 4),
+                    B.possiedi("La marca dell'Est", ['Bohemia', 'Silesia', 'Moravia'], 4),
                     B.confine('Il confine magiaro', 4)
                 ],
                 secondari: [B.tipi('Le vie del Reno', 3), B.strade('Le strade imperiali', 5), B.sicurezza('La pace del Re', 3)],
@@ -318,7 +318,7 @@
                 primari: [
                     B.regione('Barbarossa in Italia', 'ITALIA_FED', 2, "fra Lombardia, Veneto, Romagna ed Emilia"),
                     B.fede('La crociata dei Venedi', PAGANI, 1, 'BALTICO', 'sul Baltico'),
-                    B.possiedi('Enrico il Leone', ['Schleswig_Holstein', 'Mecklenburg', 'Pomerania'], 0),
+                    B.possiedi('Enrico il Leone', ['Schleswig_Holstein', 'Mecklenburg', 'Pomerania'], 4),
                     B.possiedi('Legnano', ['Bavaria', 'Tyrol'], 6)
                 ],
                 secondari: [B.popolarita('Le città imperiali', 3), B.collegate("Le vie dell'Impero", 6), B.guarnigioni('I ministeriali', 5, 5)],
@@ -386,7 +386,7 @@
         'Ducato di Polonia': {
             1: { tema: 'I Piast',
                 primari: [
-                    B.possiedi('Sbocco al mare', ['West_Prussia', 'Pomerania'], 0),
+                    B.possiedi('Sbocco al mare', ['West_Prussia', 'Pomerania'], 4),
                     B.fede("Sant'Adalberto", PAGANI, 2, ['East_Prussia', 'Vilnius', 'Courland'], 'fra Prussia e Lituania'),
                     B.possiedi('Boleslao a Kiev', ['Volhynia', 'Brest', 'Kiev'], 0),
                     B.confine("Le guerre con l'Impero", 4)
@@ -396,8 +396,8 @@
             2: { tema: 'Boccatorta e la frammentazione',
                 primari: [
                     B.fede('La Lituania pagana', PAGANI, 2, ['Vilnius', 'Courland', 'Riga'], 'fra Lituania e Livonia'),
-                    B.possiedi('Boleslao Boccatorta', ['Silesia', 'Posen', 'Pomerania'], 0),
-                    B.possiedi('La Galizia contesa', ['West_Galicia', 'East_Galicia'], 0),
+                    B.possiedi('Boleslao Boccatorta', ['Silesia', 'Posen', 'Pomerania'], 4),
+                    B.possiedi('La Galizia contesa', ['West_Galicia', 'East_Galicia'], 4),
                     B.guarnigioni('Il testamento di Boccatorta', 6, 4)
                 ],
                 secondari: [B.benessere('Il regno che prospera', 3), B.collegate('Le strade dei duchi', 6), B.guarnigioni('I castellani', 4, 5)],
@@ -457,7 +457,7 @@
             1: { tema: "Le terre della Rus'",
                 primari: [
                     B.regione('Jaroslav il Saggio', 'RUS_NORD', 6, 'del Nord russo'),
-                    B.possiedi('Kiev, madre delle città', ['Kiev', 'Chernihiv'], 0),
+                    B.possiedi('Kiev, madre delle città', ['Kiev', 'Chernihiv'], 4),
                     B.fede('I Bulgari del Volga', ISLAM, 1, ['Kazan'], 'sul Volga'),
                     B.confine('I Cumani', 4)
                 ],
@@ -534,9 +534,9 @@
         'Ducato di Ungheria': {
             1: { tema: 'Santo Stefano',
                 primari: [
-                    B.possiedi('Le terre della corona', ['West_Slovakia', 'East_Slovakia', 'Bekes', 'Banat'], 0),
-                    B.possiedi('La Croazia', ['Croatia', 'Slavonia'], 0),
-                    B.possiedi('La Transilvania', ['Northern_Transylvania', 'Wallachia'], 0),
+                    B.possiedi('Le terre della corona', ['West_Slovakia', 'East_Slovakia', 'Bekes', 'Banat'], 4),
+                    B.possiedi('La Croazia', ['Croatia', 'Slavonia'], 4),
+                    B.possiedi('La Transilvania', ['Northern_Transylvania', 'Wallachia'], 4),
                     B.confine("L'Impero alle porte", 4)
                 ],
                 secondari: [B.tipi('Le ricchezze di Pannonia', 3), B.sicurezza('Le leggi di Stefano', 3), B.guarnigioni('I comitati', 5, 4)],
@@ -544,8 +544,8 @@
             2: { tema: 'Verso il mare',
                 primari: [
                     B.regione('La Dalmazia', 'ADRIATIC', 3, "dell'Adriatico (Croazia, Dalmazia, Istria)"),
-                    B.possiedi('Il banato di Bosnia', ['Bosnia', 'Northern_Serbia'], 0),
-                    B.possiedi('Halych', ['East_Galicia', 'West_Galicia'], 0),
+                    B.possiedi('Il banato di Bosnia', ['Bosnia', 'Northern_Serbia'], 4),
+                    B.possiedi('Halych', ['East_Galicia', 'West_Galicia'], 4),
                     B.possiedi('Sirmio', ['Northern_Serbia', 'Slavonia'], 5)
                 ],
                 secondari: [B.benessere('I coloni sassoni', 3), B.collegate('Le strade del Danubio', 6), B.guarnigioni('I castellani', 4, 5)],
@@ -604,7 +604,7 @@
         'Impero Bizantino': {
             1: { tema: 'Basilio II',
                 primari: [
-                    B.possiedi('Il Bulgaroctono', ['Bulgaria', 'Macedonia', 'Skopia'], 0),
+                    B.possiedi('Il Bulgaroctono', ['Bulgaria', 'Macedonia', 'Skopia'], 4),
                     B.tutti('La frontiera di Manzikert', 'difesa', { tmpl: 'regione', arg: { set: 'ANATOLIA' } },
                         [{ tmpl: 'guarnigioniConfine', arg: {}, soglia: 5 }], 5,
                         k => `Possiedi ${k} province d'Anatolia e tieni ogni provincia di confine con almeno 5 uomini.`,
@@ -617,8 +617,8 @@
             2: { tema: 'I Comneni',
                 primari: [
                     B.fede("La riconquista d'Anatolia", ISLAM, 2, 'ANATOLIA', "in Anatolia"),
-                    B.possiedi('Antiochia vassalla', ['Adana', 'Aleppo'], 0),
-                    B.possiedi('La Grecia', ['Thessalia', 'Attica', 'Peloponnese'], 0),
+                    B.possiedi('Antiochia vassalla', ['Adana', 'Aleppo'], 4),
+                    B.possiedi('La Grecia', ['Thessalia', 'Attica', 'Peloponnese'], 4),
                     B.possiedi('Asen e Pietro', ['Bulgaria', 'Northern_Thrace'], 5)
                 ],
                 secondari: [B.popolarita('Anna Comnena', 3), B.collegate('La via Egnatia', 6), B.guarnigioni('Le guarnigioni dei temi', 4, 5)],
@@ -677,9 +677,9 @@
         'Califfato Abbaside': {
             1: { tema: 'Il Califfo e i Buyidi',
                 primari: [
-                    B.possiedi('Sbocco sul Mediterraneo', ['Syria', 'Aleppo'], 0),
+                    B.possiedi('Sbocco sul Mediterraneo', ['Syria', 'Aleppo'], 4),
                     B.fede('Le Città Sante', SCIITI, 2, ['Hedjaz', 'Transjordan'], "fra l'Hegiaz e la Transgiordania"),
-                    B.possiedi('La Persia dei Buyidi', ['Isfahan', 'Fars', 'Irakajemi'], 0),
+                    B.possiedi('La Persia dei Buyidi', ['Isfahan', 'Fars', 'Irakajemi'], 4),
                     B.confine("L'arrivo dei Turchi", 4)
                 ],
                 secondari: [B.tipi('Le vie del Califfo', 3), B.popolarita('La Casa della Saggezza', 3), B.guarnigioni('I ghulam', 5, 4)],
@@ -762,7 +762,7 @@
                         k => `Possiedi Konya, Ankara e Kastamonu, Konya con almeno ${k} uomini.`,
                         k => `Ankara e Kastamonu tue, Konya con ≥ ${k} soldati`),
                     B.confine('Köse Dağ', 7, { quando: MONGOLI, obbligatoria: MONGOLI }),
-                    B.possiedi('I porti del Sultano', ['Aydin', 'Adana', 'Trabzon'], 0),
+                    B.possiedi('I porti del Sultano', ['Aydin', 'Adana', 'Trabzon'], 4),
                     B.fede('Contro i Fatimidi', SCIITI, 2, ['Lebanon', 'Transjordan', 'Syria', 'Palestine'], 'fra Libano e Siria')
                 ],
                 secondari: [B.collegate('I caravanserragli', 6), B.popolarita('Rumi a Konya', 3), B.guarnigioni('I beylik di frontiera', 5, 5)],
@@ -878,13 +878,13 @@
         'Regno di Bulgaria': {
             2: { tema: 'Asen e Pietro',
                 primari: [
-                    B.possiedi('Tărnovo', ['Bulgaria', 'Northern_Thrace'], 0),
+                    B.possiedi('Tărnovo', ['Bulgaria', 'Northern_Thrace'], 4),
                     B.fede('Tryavna', CRISTIANI, 2, null, 'a Bisanzio', {
                         bersagli: 'Impero Bizantino',
                         quando: SE.confinaCon('Impero Bizantino'),
                         testo: k => `Strappa a Bisanzio ${k} province.`,
                         check: k => `province prese a Bisanzio ≥ ${k}` }),
-                    B.possiedi('Il Danubio', ['Banat', 'Northern_Serbia'], 0),
+                    B.possiedi('Il Danubio', ['Banat', 'Northern_Serbia'], 4),
                     B.confine('Il regno appena nato', 5)
                 ],
                 secondari: [B.tipi('Le vie del Danubio', 4), B.sicurezza('Lo zar dei Bulgari', 3), B.guarnigioni('I boiari', 4, 5)],
@@ -892,7 +892,7 @@
             3: { tema: 'Ivan Asen II',
                 primari: [
                     B.fede('Adrianopoli', CATTOLICI, 1, null, ''),
-                    B.possiedi('I tre mari', ['Macedonia', 'Albania', 'Thessalia'], 0),
+                    B.possiedi('I tre mari', ['Macedonia', 'Albania', 'Thessalia'], 4),
                     B.possiedi('Vidin', ['Banat', 'Northern_Serbia'], 6),
                     B.possiedi('Kiev', ['Kiev', 'Cherson'], 0)
                 ],

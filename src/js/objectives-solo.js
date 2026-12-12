@@ -245,7 +245,7 @@
                 tema: 'Le taifas',
                 primari: [
                     B.fede('Toledo', { famiglia: 'musulmani' }, 3, 'ANDALUS', "fra Toledo e l'Andalus"),
-                    B.possiedi('León e Castiglia', ['Galicia', 'Aragon', 'Catalonia'], 0),
+                    B.possiedi('León e Castiglia', ['Galicia', 'Aragon', 'Catalonia'], 4),
                     B.una('Il Cid a Valencia', 'Valencia', 5),
                     B.confine('Sagrajas', 4)
                 ],
@@ -264,7 +264,7 @@
                 primari: [
                     B.fede('La crociata di Almería', { famiglia: 'musulmani' }, 3, 'IBERIA', 'in Iberia'),
                     B.regione("L'imperatore di Spagna", 'IBERIA', 8, 'in Iberia'),
-                    B.possiedi('Il Portucale', ['Estremadura', 'Alentejo'], 0),
+                    B.possiedi('Il Portucale', ['Estremadura', 'Alentejo'], 4),
                     B.confine('Gli Ordini di Calatrava', 5)
                 ],
                 secondari: [
