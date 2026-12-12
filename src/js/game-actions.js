@@ -958,7 +958,7 @@
         // suolo altrui per sempre. Stessa pergamena di rientro del richiamo.
         noticeCorpsReturn(reconcileOrphanCorps(player), null, null);
 
-        // MODELLO CITTÀ (solo single player): Fedeltà e rivolte PRIMA di tutto il
+        // MODELLO CITTÀ (dal ciclo V): Fedeltà e rivolte PRIMA di tutto il
         // resto, così produzione e Popolarità vedono il regno già senza le città
         // ribelli. `cityInfo` è null fuori dal modello.
         const cityInfo = cityTurnStart(player);
@@ -3319,18 +3319,23 @@
     // ---------- CITTÀ (docs/regole/CITTA.md, js/cities.js) ----------
     // Popolarità per città, Fedeltà, rivolta, demolizione, specializzazione. Le
     // REGOLE stanno in cities.js (puro); qui si misura e si muta lo stato.
-    // Il modello è attivo solo nel single player (`solo`): la partita online
-    // viva resta col conto unico sulla Capitale (fase A).
+    // Il modello vale in ogni partita (online e single player) dal ciclo V.
     // Stato per città, sul giocatore: player.citta[idProvincia] =
     //   { tassa, fondata, conquistata, donativi:[{dal,fino}], spec, basso }
     // La Capitale non ha voce: la sua tassa è player.tassazione, la Fedeltà è 5.
     function CT() { return (typeof Cities !== 'undefined') ? Cities : null; }
-    function cityModelOn() { return !!(CT() && R().solo && R().solo()); }
+    // Attivo in OGNI partita (online e single player) dal ciclo V (turno 41,
+    // Cities.FROM_TURN). Prima di allora vale il conto unico sulla Capitale.
+    function cityModelOn() {
+        return !!(CT() && R().turn() >= CT().FROM_TURN);
+    }
 
     function cityState(player, id) {
         if (!player.citta || typeof player.citta !== 'object') player.citta = {};
         if (!player.citta[id]) {
-            player.citta[id] = { tassa: 'normale', fondata: null, conquistata: null, donativi: [], spec: null, basso: 0 };
+            // Una città che c'era già quando il modello parte (turno 41) eredita la
+            // tassa che il regno pagava finora; le nuove fondazioni partono Normale.
+            player.citta[id] = { tassa: player.tassazione || 'normale', fondata: null, conquistata: null, donativi: [], spec: null, basso: 0 };
         }
         return player.citta[id];
     }
@@ -7916,7 +7921,7 @@
         EXPED_DIRS, EXPED_DIR_LABEL,
         sendSpy, spyTargets, spiesOf,
         hasMarket, marketPath, tradeWithBank, setTax, issueDecree, councilIssued,
-        // CITTÀ (docs/regole/CITTA.md): lettura + mutatori del modello single player.
+        // CITTÀ (docs/regole/CITTA.md): lettura + mutatori del modello città.
         cityReport, cityModelOn, setCityTax, demolishCity, specializeCity, donateCity,
         canTradeWith, alreadyInContact, queueChatRequest, takeChatRequests,
         proposeTrade, acceptTrade, refuseTrade, cancelTrade,

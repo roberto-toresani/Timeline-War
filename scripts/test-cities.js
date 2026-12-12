@@ -93,4 +93,8 @@ assert.strictEqual(C.specializationYield({ risorsa: 'grano' }, 1, opt), null);
 assert.strictEqual(C.specializationYield({ risorsa: 'sale' }, 3, opt), null);
 assert.strictEqual(C.specializationYield(null, 3, opt), null);
 
+// Il modello parte dal ciclo V (turno 41)
+assert.strictEqual(C.FROM_TURN, 41);
+assert.strictEqual(C.cycleOf(C.FROM_TURN), 5, 'turno 41 = ciclo V');
+
 console.log('cities.js: tutti i test passati');

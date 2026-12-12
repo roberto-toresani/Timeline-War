@@ -2934,8 +2934,8 @@ document.addEventListener('DOMContentLoaded', () => {
     // ---------- SCHEDA DELLA CITTÀ (docs/regole/CITTA.md) ----------
     // Cliccando l'ICONA della città sulla mappa (o la sua riga nella Corona) si
     // apre al centro la sua scheda, con la mappa sullo sfondo: Popolarità e Fedeltà
-    // con le loro ragioni, tassa, specializzazione, donativi, demolizione. Solo nel
-    // single player (modello città); altrove `cityCard` torna null e non si apre.
+    // con le loro ragioni, tassa, specializzazione, donativi, demolizione. Dal ciclo V
+    // (modello città); prima `cityCard` torna null e non si apre.
     // Si vede anche fuori turno e in qualunque fase — i comandi si spengono da soli.
     // La Popolarità GENERALE sta sempre nella Corona (👑), qui c'è quella della città.
     let cityModalId = null;      // provincia della scheda aperta
@@ -9539,7 +9539,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         selectedProvId = path.id;
         // Un clic sull'ICONA della propria città apre la sua scheda al centro
-        // (modello città, single player); altrove cityCard non esiste e non si apre.
+        // (modello città, dal ciclo V); prima cityCard non esiste e non si apre.
         if (pl && R.engine.owner(path) === pl.name && cityIconHit(e, path.id)) cityModalId = path.id;
         render();
     }, true);

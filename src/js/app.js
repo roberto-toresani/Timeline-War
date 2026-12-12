@@ -5872,8 +5872,8 @@ document.addEventListener('DOMContentLoaded', () => {
         };
     }
 
-    // MODELLO CITTÀ (docs/regole/CITTA.md): solo single player (`solo`), cioè solo
-    // partite nuove — la live online resta col conto unico sulla Capitale.
+    // MODELLO CITTÀ (docs/regole/CITTA.md): vale in ogni partita (online e single
+    // player) dal ciclo V, turno 41 (Cities.FROM_TURN); prima, conto unico sulla Capitale.
     // Popolarità di OGNI città (Capitale compresa): stessa formula §8, ma con i
     // fattori della città (confini, guardia, generale, migliorie lì) e la sua tassa.
     // La città fondata di recente porta la sua grazia (`fondata`).
@@ -5888,7 +5888,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!isCap && countPiece(p, 'citta') === 0) return;
             const cs = (!isCap && player.citta && player.citta[p.id]) || {};
             const m = popularityFactors(player, p, conn, isCap ? null
-                : { tax: cs.tassa || 'normale', nato: cs.fondata || player.nato || 1 });
+                : { tax: cs.tassa || player.tassazione || 'normale', nato: cs.fondata || player.nato || 1 });
             out.push(Object.assign({ id: p.id, capitale: isCap }, Popularity.score(m)));
         });
         return out;
@@ -5899,7 +5899,8 @@ document.addEventListener('DOMContentLoaded', () => {
     // componenti restano quelli della Capitale, e `citta` porta il dettaglio.
     function computePopularity(player, capitalPath, connectedSet) {
         const base = Popularity.score(popularityFactors(player, capitalPath, connectedSet));
-        if (!solo || typeof Cities === 'undefined') return base;
+        // Dal ciclo V (turno 41), online e single player; prima, conto unico.
+        if (typeof Cities === 'undefined' || currentTurn < Cities.FROM_TURN) return base;
         const list = computeCityPopularities(player, capitalPath, connectedSet);
         const tot = Cities.kingdomPopularity(list);
         return Object.assign({}, base, {
@@ -6335,11 +6336,11 @@ document.addEventListener('DOMContentLoaded', () => {
             `<div class="pop-tax-opt${(d.tax === k) ? ' active' : ''}" data-tax="${k}">${TAX_LEVELS[k].label}</div>`
         ).join('');
 
-        // MODELLO CITTÀ (single player): il livello è la MEDIA delle città, Capitale
+        // MODELLO CITTÀ (dal ciclo V): il livello è la MEDIA delle città, Capitale
         // ×2 (docs/regole/CITTA.md). Sotto il totale, una riga per città con la sua
         // Popolarità e la sua Fedeltà; i tre rami qui sotto restano quelli della
         // Capitale. La scheda di ogni città si apre cliccandola sulla mappa.
-        const modello = !!(solo && pop.citta && pop.citta.length);
+        const modello = !!(pop.citta && pop.citta.length);
         let cittaHtml = '';
         if (modello) {
             let rep = null;

@@ -3,8 +3,8 @@
 // demolizione, specializzazione. PURO: niente DOM, niente stato.
 //
 // Chi chiama misura (distanze, fattori) e passa i numeri; qui si decide.
-// Il modello vale solo per le partite col flag attivo (fase A: la live resta
-// intatta) — questo file non lo sa, lo sa chi lo collega.
+// Vale in ogni partita (online e single player) dal ciclo V (FROM_TURN): è chi
+// lo collega a deciderlo, questo file non sa nulla di partite.
 //
 // Distanze in "passi" sulla rete strade+rotte: strada = 1, arco di mare con una
 // Nave = 2, arco oceanico con un Veliero = 4. La nave è già un arco della rete
@@ -33,6 +33,9 @@
     const SPEC_RADIUS = 3;               // passi dalla città alla risorsa
     const SPEC_YIELD = 1;                // +1 a turno
     const CYCLE_TURNS = 10;              // un ciclo = 10 turni (1 turno = 1 decennio)
+    // Il modello città parte dal CICLO V (turno 41, anno 1400): prima di allora la
+    // Popolarità resta quella unica sulla Capitale e la tassa è una sola.
+    const FROM_TURN = 41;
 
     function clamp(n, lo, hi) { return Math.max(lo, Math.min(hi, n)); }
     function cycleOf(turn) { return Math.floor((Math.max(1, turn || 1) - 1) / CYCLE_TURNS) + 1; }
@@ -208,7 +211,7 @@
     const api = {
         CAPITAL_WEIGHT, STEP_ROAD, STEP_SEA, STEP_OCEAN, LOYALTY_TABLE, LOYALTY_MIN, LOYALTY_MAX,
         LOYALTY_SETTLE_TURNS, REVOLT_MAX_LOYALTY, REVOLT_TURNS, DONATIVO_TURNS, DONATIVO_BONUS,
-        DONATIVO_CAP, DEMOLISH_REFUND, SPEC_RADIUS, SPEC_YIELD, CYCLE_TURNS,
+        DONATIVO_CAP, DEMOLISH_REFUND, SPEC_RADIUS, SPEC_YIELD, CYCLE_TURNS, FROM_TURN,
         cycleOf, distances, kingdomPopularity, loyaltyBase, donativoBonus, loyalty, taxFactor,
         donativoCost, giveDonativo, revoltStep, demolish,
         specializationOptions, specializationChange, specializationYield
