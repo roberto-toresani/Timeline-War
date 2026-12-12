@@ -4421,6 +4421,9 @@
         const altro = R().players().find(p => String(p.id) === String(toId));
         if (!altro) return fail('Regno sconosciuto.');
         if (!E().ownedPaths(altro.name).length) return fail(altro.name + ' non ha più province.');
+        if (!alreadyInContact(player, altro)) {
+            return fail('Non sei in contatto con ' + altro.name + ': ti serve un confine di terra (anche di recente) o una nave in ambasceria.');
+        }
         const chk = D().canPropose(player, altro, tipo);
         if (!chk.ok) return fail(chk.msg);
         const dup = o => o.tipo === tipo &&
@@ -4432,6 +4435,29 @@
         pactInbox(altro).push({ id: newTradeId(), da: player.id, a: altro.id, tipo, turno: R().turn() });
         E().refresh(); E().save();
         return done('Proposta di ' + D().LABEL[tipo].toLowerCase() + ' inviata a ' + altro.name + '.', { prov: homeId(player) });
+    }
+
+    // ---------- RICHIESTE VIA CHAT (regola dell'utente, 2026-12-12) ----------
+    // Un umano chiede a un bot, in chat, mercato/alleanza/non belligeranza/
+    // rinforzi: la risposta a voce la compone la plancia (col vero stato), ma
+    // l'AZIONE vera (proposeTrade/proposePact) può partire solo al turno del
+    // bot — niente scorciatoie che saltino requireTurn o la fase. Qui si
+    // accoda solo la richiesta; la consuma bot.js al suo prossimo giro.
+    function queueChatRequest(player, fromId, tipo) {
+        if (!player || fromId == null) return;
+        if (!Array.isArray(player.chatRichieste)) player.chatRichieste = [];
+        player.chatRichieste = player.chatRichieste
+            .filter(r => !(String(r.fromId) === String(fromId) && r.tipo === tipo));
+        player.chatRichieste.push({ fromId, tipo, turno: R().turn() });
+        if (player.chatRichieste.length > 8) player.chatRichieste.shift();
+        E().save();
+    }
+    // Svuota la coda e la restituisce: ogni richiesta si valuta una volta sola,
+    // al primo turno del bot dopo che è stata chiesta.
+    function takeChatRequests(player) {
+        const out = (player && player.chatRichieste) || [];
+        if (out.length) { player.chatRichieste = []; E().save(); }
+        return out;
     }
 
     // ---------- CONTATTO VIA MARE (§Diplomazia, regola dell'utente) ----------
@@ -7597,7 +7623,7 @@
         EXPED_DIRS, EXPED_DIR_LABEL,
         sendSpy, spyTargets, spiesOf,
         hasMarket, marketPath, tradeWithBank, setTax, issueDecree, councilIssued,
-        canTradeWith,
+        canTradeWith, alreadyInContact, queueChatRequest, takeChatRequests,
         proposeTrade, acceptTrade, refuseTrade, cancelTrade,
         tradeInbox, tradeOutbox, expireTrades, tradeHistory,
         // ROTTE COMMERCIALI inter-regno (§7): proposta per araldo, corridoio

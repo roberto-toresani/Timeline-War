@@ -7304,13 +7304,67 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     // Che cosa vuole chi scrive, dedotto a parole chiave (niente NLP): basta a
-    // scegliere il tono della risposta.
+    // scegliere il tono della risposta. I quattro intenti "di gioco" (mercato,
+    // alleanza, non belligeranza, rinforzi — regola dell'utente, 2026-12-12)
+    // vanno controllati PRIMA dei generici pace/minaccia, che userebbero le
+    // stesse parole (commerci, allean..., patto): la risposta a questi non è
+    // più una battuta a caso, ma lo stato vero (groundedReplyLine) + un'azione
+    // reale al turno del bot.
     function classifyMessage(text) {
         const t = ' ' + (text || '').toLowerCase() + ' ';
-        if (/allean|tregua|amic|pace|patto|insieme|commerci|scambi/.test(t)) return 'pace';
+        if (/allean/.test(t)) return 'alleanza';
+        if (/non.?belligeran|non.?aggression|\btregua\b/.test(t)) return 'nonbelligeranza';
+        if (/rinforz/.test(t)) return 'rinforzi';
+        if (/mercat|commerci|scambi|baratt/.test(t)) return 'mercato';
         if (/distrugg|conquist|mort|cadr|batter|sconfigg|annient|schiacc|attacc|guerra|vendetta|invad|brucer|distruggerò|maledett|vi prend|ti prend|nemic|codard|verme|pezzente/.test(t)) return 'minaccia';
+        if (/patto|insieme|amic|\bpace\b/.test(t)) return 'pace';
         if (/\bciao\b|\bsalve\b|salute|buongiorno|buonasera|come va|come state/.test(t)) return 'saluto';
         return 'default';
+    }
+
+    // GLI INTENTI "DI GIOCO" (regola dell'utente, 2026-12-12): "se chiedo ad un
+    // bot 'hai il mercato' lui deve rispondere in base a se ha mercato o no, e
+    // nel caso aggiungere se vorrebbe commerciare"; lo stesso per alleanza/non
+    // belligeranza/rinforzi. La risposta legge lo stato VERO (GA(), Diplomacy),
+    // non una tabella di battute, e se il bot è disposto la RICHIESTA diventa
+    // un'azione vera al suo prossimo turno (GA().queueChatRequest, consumata
+    // da bot.js: "ai bot si applicano le stesse regole degli umani" — niente
+    // scorciatoie, stesso canTradeWith/alreadyInContact di chiunque altro).
+    const GROUNDED_INTENTS = new Set(['mercato', 'alleanza', 'nonbelligeranza', 'rinforzi']);
+    const PATTO_DI_INTENT = { alleanza: 'alleanza', nonbelligeranza: 'nonBelligeranza', rinforzi: 'rinforzi' };
+    function groundedReplyLine(player, m, intent) {
+        const mitt = R.players().find(p => p.name === m.regno);
+        if (!mitt || !player) return null;
+        const nome = m.regno || 'straniero';
+        const D = window.Diplomacy;
+        if (intent === 'mercato') {
+            if (!GA().hasMarket(player)) {
+                return 'Non abbiamo ancora un Mercato, ' + nome + ': senza, non si commercia.';
+            }
+            if (!GA().canTradeWith(player, mitt)) {
+                return 'Il nostro Mercato è aperto, ' + nome + ', ma non trattiamo con chi non confina con noi né ha un patto con noi.';
+            }
+            GA().queueChatRequest(player, mitt.id, 'scambio');
+            return 'Sì, abbiamo un Mercato attivo, ' + nome +
+                '. Se avremo qualcosa da scambiare con voi ve lo faremo sapere al nostro turno.';
+        }
+        const tipo = PATTO_DI_INTENT[intent];
+        if (!tipo || !D) return null;
+        if (D.hasPactType(player, mitt.id, tipo)) {
+            return 'Lo abbiamo già, ' + nome + ': controlla i patti attivi.';
+        }
+        if (D.pactsWith(player, mitt.id).some(p => D.costsPrestige(p.tipo))) {
+            return 'Siamo già alleati, ' + nome + ': l\'alleanza vale più di quello che chiedi.';
+        }
+        if (!GA().alreadyInContact(player, mitt)) {
+            return 'Non siamo nemmeno in contatto, ' + nome + ': ci serve un confine di terra (anche di recente) o una nave in ambasceria.';
+        }
+        GA().queueChatRequest(player, mitt.id, tipo);
+        const s = window.Bot && window.Bot.strategyOf(player);
+        const incline = s && window.Bot.wouldAcceptPact(player, s, mitt, tipo);
+        return incline
+            ? 'Ne parliamo volentieri, ' + nome + '. Al nostro turno vi manderemo l\'araldo.'
+            : 'Lo valuteremo con calma, ' + nome + ': non prometto nulla.';
     }
 
     // Il regno-bot nominato in un messaggio (o null). L'Orda è esclusa: tace.
@@ -7327,10 +7381,16 @@ document.addEventListener('DOMContentLoaded', () => {
         return null;
     }
 
-    // La frase con cui il bot ribatte: la sua tabella `risposte` per intento
-    // (veleno speciale se a parlare è il nemico dichiarato), o il ripiego generico.
-    function botReplyLine(doctrine, m) {
+    // La frase con cui il bot ribatte: per mercato/alleanza/non belligeranza/
+    // rinforzi lo stato VERO (groundedReplyLine); altrimenti la sua tabella
+    // `risposte` per intento (veleno speciale se a parlare è il nemico
+    // dichiarato), o il ripiego generico.
+    function botReplyLine(doctrine, m, player) {
         const intent = classifyMessage(m.testo);
+        if (GROUNDED_INTENTS.has(intent)) {
+            const grounded = groundedReplyLine(player, m, intent);
+            if (grounded) return grounded;
+        }
         const risposte = doctrine && doctrine.chat && doctrine.chat.risposte;
         let pool = null;
         if (risposte && risposte.nemico && Doctrines.isEnemy(doctrine, m.regno)) pool = risposte.nemico;
@@ -7339,6 +7399,17 @@ document.addEventListener('DOMContentLoaded', () => {
         else pool = REPLY_FALLBACK[intent] || REPLY_FALLBACK.default;
         if (!pool || !pool.length) return null;
         let line = pick(pool).split('{mittente}').join(m.regno || 'straniero');
+        // Un patto vero già in essere non lo inventa la battuta — la completa
+        // (regola dell'utente: coerenza anche nella minaccia).
+        if (intent === 'minaccia' && player && window.Diplomacy) {
+            const D = window.Diplomacy;
+            const mitt = R.players().find(p => p.name === m.regno);
+            if (mitt && D.hasPactType(player, mitt.id, 'nonBelligeranza')) {
+                line += ' E un patto di non belligeranza ci lega ancora, ' + (m.regno || 'straniero') + ': romperlo ha un prezzo.';
+            } else if (mitt && D.pactsWith(player, mitt.id).some(p => D.costsPrestige(p.tipo))) {
+                line += ' Tradiresti la nostra alleanza, ' + (m.regno || 'straniero') + '?';
+            }
+        }
         if (line.indexOf('{nemico}') >= 0) {
             const enemy = doctrineEnemyInPlay(doctrine) || 'i nostri nemici';
             line = line.split('{nemico}').join(enemy);
@@ -7375,7 +7446,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const now = Date.now();
         if (now - lastBotReplyAt < 4000) return;   // freno anti-spam
         lastBotReplyAt = now;
-        const line = botReplyLine(target.doctrine, m);
+        const line = botReplyLine(target.doctrine, m, target.player);
         if (!line) return;
         // Un attimo di ritardo perché sembri una risposta, non un'eco.
         setTimeout(() => botEmit(target.player, line, null, null, 'bot-re-' + m.id), 700 + Math.random() * 1500);
@@ -7393,7 +7464,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const now = Date.now();
         if (now - lastBotReplyAt < 4000) return;
         lastBotReplyAt = now;
-        const line = botReplyLine(d, m);
+        const line = botReplyLine(d, m, target);
         if (!line) return;
         setTimeout(() => botEmit(target, line, m.regno, m.aid, 'bot-re-' + m.id), 700 + Math.random() * 1500);
     }

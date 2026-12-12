@@ -1949,6 +1949,71 @@
         return proposte.slice(0, spazio);
     }
 
+    // Un'offerta di commercio mirata A UN SOLO PARTNER — stessa logica di
+    // tradePlan (compra il bisogno, se no vende l'eccedenza), usata quando un
+    // umano ha chiesto in chat se il bot ha un Mercato/vuole commerciare
+    // (chatRequestMoves). Null = il Mercato c'è ed è raggiungibile, ma al
+    // momento non c'è niente da comprare né da vendere.
+    function chatTradeOffer(player, altro, s, st, og) {
+        if (!GA().hasMarket(player) || !GA().canTradeWith(player, altro)) return null;
+        const tetto = Math.min(GR().TRADE_MAX_PENDING, (s && s.commerci) || GR().TRADE_MAX_PENDING);
+        if (GA().tradeOutbox(player).length >= tetto) return null;
+        if (GA().tradeOutbox(player).some(o => String(o.a) === String(altro.id))) return null;
+        const sogliaBisogno = (s && s.commerciSoglia !== undefined) ? s.commerciSoglia : 0.3;
+        const need = resourceNeed(player, s, st, og);
+        const cassa = { monete: player.monete || 0 };
+        GR().RES.forEach(k => { cassa[k] = (player.scorte || {})[k] || 0; });
+        const riserva = coinReserve(player, s, og);
+        const avanza = () => GR().RES.filter(k => cassa[k] >= 5 && need[k] < 0.3)
+            .sort((a, b) => cassa[b] - cassa[a])[0] || null;
+
+        const bisogno = GR().RES
+            .filter(k => need[k] > sogliaBisogno && cassa[k] < 3 && ((altro.scorte || {})[k] || 0) >= 2)
+            .sort((a, b) => need[b] - need[a])[0];
+        if (bisogno) {
+            const chiedo = { tipo: bisogno, n: 2 };
+            const merce = avanza();
+            if (merce) return { offro: { tipo: merce, n: 3 }, chiedo };
+            const prezzo = Math.ceil(chiedo.n * COIN_PER_RES * 1.4 / GR().GOLD_UNIT) * GR().GOLD_UNIT;
+            if (cassa.monete - riserva >= prezzo) return { offro: { tipo: 'monete', n: prezzo }, chiedo };
+        }
+
+        const vende = (s && s.vende) || 'bisogno';
+        if (vende !== 'mai' && (vende === 'sempre' || (player.monete || 0) < 600)) {
+            const merce = avanza();
+            if (merce && cassa[merce] >= 6 && (altro.monete || 0) >= 400) {
+                return { offro: { tipo: merce, n: 4 }, chiedo: { tipo: 'monete', n: 300 } };
+            }
+        }
+        return null;
+    }
+
+    // LE RICHIESTE FATTE A VOCE IN CHAT (regola dell'utente, 2026-12-12): un
+    // umano ha chiesto esplicitamente mercato/alleanza/non belligeranza/
+    // rinforzi (player-board.js, GA().queueChatRequest); qui, al primo turno
+    // utile del bot, l'intenzione diventa un'azione vera — con le STESSE
+    // regole di chiunque altro (wouldAcceptPact, canTradeWith/alreadyInContact):
+    // chiedere in chat non è una scorciatoia per ottenere di più.
+    const CHAT_PATTO_TIPI = new Set(['alleanza', 'alleanzaTempo', 'nonBelligeranza', 'rinforzi']);
+    function* chatRequestMoves(player, s, st, og) {
+        const richieste = GA().takeChatRequests ? GA().takeChatRequests(player) : [];
+        if (!richieste.length) return;
+        const partnerCount = D() ? D().partnersOf(player, R().players()).length : 0;
+        for (const r of richieste) {
+            const altro = R().players().find(p => String(p.id) === String(r.fromId));
+            if (!altro || !E().ownedPaths(altro.name).length) continue;
+            if (r.tipo === 'scambio') {
+                const offerta = chatTradeOffer(player, altro, s, st, og);
+                if (offerta) yield GA().proposeTrade(player, altro.id, offerta.offro, offerta.chiedo);
+            } else if (CHAT_PATTO_TIPI.has(r.tipo) && D()) {
+                if (!wouldAcceptPact(player, s, altro, r.tipo, partnerCount)) continue;
+                if (!D().canPropose(player, altro, r.tipo).ok) continue;
+                if (!GA().alreadyInContact || !GA().alreadyInContact(player, altro)) continue;
+                yield GA().proposePact(player, altro.id, r.tipo);
+            }
+        }
+    }
+
     // ---------- FASE 3 · attacchi ----------
 
     // Il miglior attacco possibile in questo momento, o null se nessuno supera
@@ -2640,41 +2705,44 @@
         return da(player.aggressioni, other.name) || da(other.aggressioni, player.name);
     }
 
+    // Accetterebbe `player` un patto `tipo` offerto da `mitt`? Stessa domanda
+    // sia che l'araldo sia già arrivato (diploAnswers) sia che sia solo la
+    // RICHIESTA fatta a voce in chat (chatRequestMoves, regola dell'utente
+    // 2026-12-12: "ai bot si applicano le stesse regole degli umani" — un bot
+    // non deve dire sì in chat e no all'araldo, o viceversa).
+    function wouldAcceptPact(player, s, mitt, tipo, partnerCount) {
+        if (!D() || !mitt || !E().ownedPaths(mitt.name).length) return false;
+        if (!canDealWith(player, mitt)) return false;
+        const partner = partnerCount != null ? partnerCount : D().partnersOf(player, R().players()).length;
+        const amico = isDoctrineFriend(player, mitt);
+        if (!amico && partner >= (s.pattiMax || PACT_MAX)) return false;
+        // Il rancore chiude la porta, salvo che chi propone ci schiacci: allora
+        // la pace è necessità, non perdono.
+        if (!amico && holdsGrudge(player, mitt) &&
+            kingdomStrength(mitt) < kingdomStrength(player) * 1.3) return false;
+        if (amico) return true;
+        const preda = isJuicyPrey(player, s, mitt);
+        const forte = kingdomStrength(mitt) >= kingdomStrength(player) * 0.6;
+        const alleanza = D().costsPrestige(tipo);
+        // IL CARATTERE: il Guerrafondaio non concede alleanze e firma la non
+        // belligeranza solo con chi è più forte di lui; il Chiuso le alleanze
+        // le stringe solo con gli amici di dottrina; il Chiuso e il Mercante
+        // la pace leggera la accettano sempre.
+        if (alleanza) return s.alleanze === 'forti' ? (!preda && forte) : false;
+        if (s.diplomazia === 'nessuna') return kingdomStrength(mitt) >= kingdomStrength(player) * 1.2;
+        if (s.diplomazia === 'pace') return true;
+        return !preda;
+    }
+
     // Risposte agli araldi arrivati: si accettano i patti che convengono, e solo
-    // da chi si può trattare. Un patto leggero si prende salvo che il proponente
-    // sia una preda; un'alleanza solo se il proponente non è preda ed è forte
-    // abbastanza da valere l'impegno. L'amico di dottrina si accetta e basta.
+    // da chi si può trattare — la logica vera è in wouldAcceptPact, qui solo il
+    // giro sulla casella.
     function diploAnswers(player, s) {
         if (!D()) return [];
         const partner = D().partnersOf(player, R().players()).length;
         return (player.pattiProposte || []).slice().map(off => {
             const mitt = R().players().find(p => p.id === off.da);
-            if (!mitt || !E().ownedPaths(mitt.name).length) return { id: off.id, kind: 'decline' };
-            if (!canDealWith(player, mitt)) return { id: off.id, kind: 'decline' };
-            const amico = isDoctrineFriend(player, mitt);
-            if (!amico && partner >= (s.pattiMax || PACT_MAX)) return { id: off.id, kind: 'decline' };
-            // Il rancore chiude la porta, salvo che chi propone ci schiacci: allora
-            // la pace è necessità, non perdono.
-            if (!amico && holdsGrudge(player, mitt) &&
-                kingdomStrength(mitt) < kingdomStrength(player) * 1.3) return { id: off.id, kind: 'decline' };
-            if (amico) return { id: off.id, kind: 'accept' };
-            const preda = isJuicyPrey(player, s, mitt);
-            const forte = kingdomStrength(mitt) >= kingdomStrength(player) * 0.6;
-            const alleanza = D().costsPrestige(off.tipo);
-            // IL CARATTERE: il Guerrafondaio non concede alleanze e firma la non
-            // belligeranza solo con chi è più forte di lui; il Chiuso le alleanze
-            // le stringe solo con gli amici di dottrina; il Chiuso e il Mercante
-            // la pace leggera la accettano sempre.
-            let accetta;
-            if (alleanza) {
-                accetta = s.alleanze === 'forti' ? (!preda && forte) : false;
-            } else if (s.diplomazia === 'nessuna') {
-                accetta = kingdomStrength(mitt) >= kingdomStrength(player) * 1.2;
-            } else if (s.diplomazia === 'pace') {
-                accetta = true;
-            } else {
-                accetta = !preda;
-            }
+            const accetta = wouldAcceptPact(player, s, mitt, off.tipo, partner);
             return { id: off.id, kind: accetta ? 'accept' : 'decline' };
         });
     }
@@ -3282,6 +3350,11 @@
         // manca si compra, quel che avanza si vende. Tutto dentro la fase
         // costruzioni, come per l'umano.
         if (GA().phaseOf(player) === 'costruisci') {
+            // Richieste fatte A VOCE in chat (regola dell'utente, 2026-12-12): un
+            // umano ha chiesto mercato/alleanza/non belligeranza/rinforzi e il bot
+            // ha risposto sul momento (player-board.js) — qui, al primo turno utile,
+            // l'intenzione diventa un'azione vera, PRIMA della normale iniziativa.
+            for (const m of chatRequestMoves(player, s, st, og)) yield m;
             for (const m of tradeAnswers(player, s, st, og)) {
                 yield m.kind === 'accept' ? GA().acceptTrade(player, m.id) : GA().refuseTrade(player, m.id);
             }
@@ -3606,7 +3679,7 @@
     const api = {
         STRATEGIES, KEYS,
         advice,
-        isBot, strategyOf, labelOf, assignStrategies,
+        isBot, strategyOf, labelOf, assignStrategies, wouldAcceptPact,
         run, stop, playTurn,
         // Diagnostica/banco di prova (NON usato dal gioco): il cervello del turno
         // e il regno di turno, per un driver headless che li faccia girare in
