@@ -280,8 +280,12 @@
             if (altro && D().grantsNonAggression(player, altro)) return acc;
             acc.regni++;
             acc.max = Math.max(acc.max, GR().spendableTroops(E().countPiece(np, 'soldato')));
+            // Un NEMICO DI GUERRA dichiarata non si presidia col tetto ordinario
+            // (regola dell'utente, 2026-12-12): è un confine che l'uno o l'altro
+            // ha scelto di aprire sul serio, non una scaramuccia di frontiera.
+            if (altro && warsOn() && atWarWith(player, altro)) acc.guerra = true;
             return acc;
-        }, { max: 0, regni: 0 });
+        }, { max: 0, regni: 0, guerra: false });
     }
     function enemyThreat(player, id, salvo) { return enemyThreatInfo(player, id, salvo).max; }
 
@@ -299,10 +303,12 @@
     function defenseFloor(player, id, salvo) {
         const info = enemyThreatInfo(player, id, salvo);
         if (info.regni && isCrucial(id)) {
-            return Math.max(CRUCIAL_MIN, Math.min(CRUCIAL_CAP, info.max));
+            const base = Math.max(CRUCIAL_MIN, info.max);
+            return info.guerra ? base : Math.min(CRUCIAL_CAP, base);
         }
         if (info.max < 2) return 0;                        // un uomo solo non è un'invasione
-        return Math.min(DEFENSE_CAP, Math.ceil(info.max * DEFEND_RATIO));
+        const base = Math.ceil(info.max * DEFEND_RATIO);
+        return info.guerra ? base : Math.min(DEFENSE_CAP, base);
     }
     // Il pavimento COMPLESSIVO di una provincia: né una razzia né un vicino in
     // armi devono trovarla sguarnita. È l'unico numero che survey, gli attacchi e
@@ -908,6 +914,20 @@
                     const n = Math.min(Math.max(0, manca), pool, roomAt(id));
                     if (n > 0) { piano.push({ id, n }); pool -= n; }
                 });
+        }
+        if (!pool) return piano;
+
+        // IL FRONTE DI GUERRA (regola dell'utente, 2026-12-12): una guerra
+        // dichiarata non deve spegnersi da sola solo perché il primo pronostico
+        // non passa. Prima della punta di lancia generica, chi ha un nemico di
+        // guerra al confine rinforza quella provincia finché l'attacco diventa
+        // possibile — invece di restare fermo per il resto della partita.
+        if (pool) {
+            const fronte = warFrontBoost(player, s, og, pool);
+            if (fronte) {
+                const n = Math.min(fronte.serve, pool, roomAt(fronte.id));
+                if (n > 0) { piano.push({ id: fronte.id, n }); pool -= n; }
+            }
         }
         if (!pool) return piano;
 
@@ -2495,6 +2515,38 @@
         return null;
     }
 
+    // IL RINFORZO A STAFFETTA (regola dell'utente, 2026-12-12): un esercito
+    // fermo in un angolo del regno — tipicamente la Capitale, dove si accumula
+    // la guardia in eccesso — non si muoveva MAI se non toccava già il fronte:
+    // `retro` sceglie una sola provincia interna (la più piena) e la sposta solo
+    // se è adiacente al fronte o alla punta di lancia, quindi un esercito a due
+    // o più passi dal bersaglio restava fermo per sempre, anche con una vendetta
+    // già riconosciuta (spearhead) come bersaglio preferito. Come la colonna
+    // della dottrina (marchMove: BFS sulle distanze), ma per QUALUNQUE regno:
+    // ogni turno, la provincia con più uomini in esubero fa un passo verso il
+    // vicino proprio che avvicina di più alla punta di lancia — non serve più
+    // che la singola provincia più piena sia già al confine.
+    function relayMove(player, s, st, og, prov, partenti) {
+        const lancia = spearhead(player, s, st, og, prov.filter(p => p.fronte));
+        if (!lancia) return null;
+        const dist = landDistancesFrom(lancia.id);
+        let best = null;
+        prov.forEach(p => {
+            const via = partenti(p);
+            if (via < 1) return;
+            const dFrom = dist.has(p.id) ? dist.get(p.id) : Infinity;
+            if (dFrom === 0) return;             // è già la provincia di lancio
+            GA().ownAdjacent(player, p.id).forEach(n => {
+                const dTo = dist.has(n) ? dist.get(n) : Infinity;
+                if (!(dTo < dFrom)) return;       // si marcia solo in avanti
+                const quanti = Math.min(via, roomAt(n));
+                if (quanti < 1) return;
+                if (!best || via > best.via) best = { fromId: p.id, toId: n, n: quanti, via };
+            });
+        });
+        return best;
+    }
+
     function movePlan(player, s, st, og) {
         const prov = survey(player);
         const cap = st ? st.cap : R().getCapitalPathFor(player);
@@ -2581,10 +2633,16 @@
 
         const fronte = prov.filter(p => p.fronte)
             .sort((a, b) => (b.minaccia - b.truppe) - (a.minaccia - a.truppe))[0];
-        if (!fronte || fronte.id === retro.id) return null;
-        if (!GA().ownAdjacent(player, retro.id).has(fronte.id)) return null;
-        const n = quanti(Math.min(partenti(retro), roomAt(fronte.id)));
-        return n > 0 ? { fromId: retro.id, toId: fronte.id, n } : null;
+        if (fronte && fronte.id !== retro.id && GA().ownAdjacent(player, retro.id).has(fronte.id)) {
+            const n = quanti(Math.min(partenti(retro), roomAt(fronte.id)));
+            if (n > 0) return { fromId: retro.id, toId: fronte.id, n };
+        }
+
+        // NESSUNA delle mosse dirette sopra ha funzionato perché la provincia
+        // più piena non confina col fronte: la staffetta la avvicina comunque
+        // un passo, invece di lasciarla ferma per il resto della partita.
+        const staffetta = relayMove(player, s, st, og, prov, partenti);
+        return staffetta ? { fromId: staffetta.fromId, toId: staffetta.toId, n: quanti(staffetta.n) } : null;
     }
 
     // ---------- DIPLOMAZIA (§Diplomazia) ----------
@@ -2972,6 +3030,44 @@
         return !!(D() && (D().pactsWith(player, other.id).length || D().pactsWith(other, player.id).length));
     }
     function playerById(id) { return R().players().find(p => String(p.id) === String(id)) || null; }
+
+    // QUANTO RINFORZARE IL FRONTE DI GUERRA (regola dell'utente, 2026-12-12): se
+    // il primo pronostico contro un nemico di guerra dichiarata non passa la
+    // soglia del carattere, il regno non resta fermo — cerca quanti uomini IN
+    // PIÙ, nella provincia di confine, basterebbero a farla passare, e li chiede
+    // come reclute prima della punta di lancia generica. Un tetto ragionevole
+    // (il doppio dei difensori, comunque mai più del pool o dello spazio) evita
+    // di buttarci dentro tutto il regno se il bersaglio è semplicemente troppo
+    // forte: lì il bot rinuncia, non si impoverisce per niente.
+    function warFrontBoost(player, s, og, pool) {
+        if (!pool || !warsOn()) return null;
+        const nemici = new Set(R().players()
+            .filter(o => o.name !== player.name && atWarWith(player, o))
+            .map(o => o.name));
+        if (!nemici.size) return null;
+        const cap = R().getCapitalPathFor(player);
+        let best = null;
+        survey(player).forEach(p => {
+            if (cap && p.id === cap.id) return;   // la guardia della Capitale ha già la sua regola
+            GA().attackTargets(player, p.id).forEach(t => {
+                if (t.viaMare || !t.owner || !nemici.has(t.owner)) return;
+                const suolo = holdFloor(player, p.id, t.id);
+                const attuali = Math.max(0, troopsAt(p.id) - suolo);
+                if (winProb(attuali, t, p.id) >= s.soglia) return;    // ci riesce già
+                const tetto = Math.min(pool, roomAt(p.id), Math.max(4, (t.troops || 0) * 2));
+                let serve = 0;
+                for (let add = 1; add <= tetto; add++) {
+                    if (winProb(attuali + add, t, p.id) >= s.soglia) { serve = add; break; }
+                }
+                if (!serve) return;    // nemmeno il massimo ragionevole basta: non ci si prova
+                const premio = objectiveAttackWeight(og, t.id) + grudgeAgainst(player, t.id) * 1.5 + 1;
+                if (!best || premio > best.premio || (premio === best.premio && serve < best.serve)) {
+                    best = { id: p.id, serve, premio };
+                }
+            });
+        });
+        return best;
+    }
 
     function warPlan(player, s) {
         if (!warsOn()) return null;
