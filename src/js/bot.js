@@ -3273,6 +3273,76 @@
         });
     }
 
+    // ---------- LE CITTÀ (docs/regole/CITTA.md) ----------
+    // Una città a Fedeltà 1-2 per tre turni di fila si ribella e porta via la
+    // provincia: il bot la tiene d'occhio. Ordine di cura, dal meno al più caro:
+    // tassa Leggera (alza la Popolarità locale), donativo (Sussidio se i soldi
+    // ci sono, altrimenti Concessione di una risorsa avanzata), e come ultima
+    // spiaggia — se la rivolta è al prossimo turno — la demolizione, che salva
+    // la provincia e gli uomini (+300 monete, +2 Argille) invece di perderli.
+    function concessionRes(player, unita) {
+        const scorte = player.scorte || {};
+        let best = null;
+        ['pietra', 'legno', 'argilla', 'grano', 'bestiame'].forEach(k => {
+            const margine = (scorte[k] || 0) - unita;
+            const tieni = (k === 'grano' || k === 'bestiame') ? 3 : 1;   // il cibo serve alle truppe
+            if (margine >= tieni && (!best || (scorte[k] || 0) > (scorte[best] || 0))) best = k;
+        });
+        return best;
+    }
+
+    function* cityPlan(player, s, st, og) {
+        let rep = GA().cityReport(player);
+        if (!rep) return;
+        const citta = () => rep.list.filter(c => !c.capitale);
+        // 1. Tassa locale: Leggera dove la Fedeltà è in pericolo, altrimenti quella
+        //    del piano del regno.
+        for (const c of citta()) {
+            const voluta = (c.fedelta.totale <= 2 || c.basso > 0) ? 'leggera'
+                : ((st && st.piano.tax) || player.tassazione || 'normale');
+            if (c.tassa !== voluta) yield GA().setCityTax(player, c.id, voluta);
+        }
+        rep = GA().cityReport(player) || rep;
+        // 2. Donativi e demolizione, le più in pericolo per prime.
+        const inPericolo = citta().filter(c => c.fedelta.totale <= 2 && !c.fedelta.assestamento)
+            .sort((a, b) => b.basso - a.basso);
+        for (const c0 of inPericolo) {
+            let c = c0;
+            for (let k = 0; k < 2 && c && c.fedelta.totale <= 2; k++) {
+                const urgente = c.basso >= 2;
+                const costo = root.Cities.donativoCost('sussidio', c.steps).monete;
+                const libere = (player.monete || 0) - (urgente ? 0 : coinReserve(player, s, og));
+                let r = null;
+                if (libere >= costo) {
+                    r = GA().donateCity(player, c.id, 'sussidio');
+                } else if (c.collegata) {
+                    const unita = root.Cities.donativoCost('concessione', c.steps).unita;
+                    const res = concessionRes(player, unita);
+                    if (res) r = GA().donateCity(player, c.id, 'concessione', res);
+                }
+                if (!r || !r.ok) break;
+                yield r;
+                rep = GA().cityReport(player) || rep;
+                c = rep.list.find(x => x.id === c0.id);
+            }
+            // Ultima spiaggia: la rivolta scatta al prossimo inizio turno e nulla la ferma.
+            if (c && c.fedelta.totale <= 2 && c.basso >= 2) {
+                const r = GA().demolishCity(player, c.id);
+                if (r && r.ok) { yield r; rep = GA().cityReport(player) || rep; }
+            }
+        }
+        // 3. Specializzazione: se la città non ne ha, prende la risorsa di cui il
+        //    regno è più scarso fra quelle collegate a lei.
+        for (const c of citta()) {
+            if (c.fedelta.totale <= 1 || !c.opzioni.length) continue;
+            if (c.spec && c.spec.risorsa && c.opzioni.indexOf(c.spec.risorsa) >= 0) continue;
+            const scorte = player.scorte || {};
+            const scelta = c.opzioni.slice().sort((a, b) => (scorte[a] || 0) - (scorte[b] || 0))[0];
+            const r = GA().specializeCity(player, c.id, scelta);
+            if (r && r.ok) yield r;
+        }
+    }
+
     function* turnScript(player) {
         let s = gracePush(player, strategyOf(player));
         if (!s) return;
@@ -3301,6 +3371,11 @@
         let st = popState(player, s, og);
         if (st && st.piano.tax !== player.tassazione) {
             yield GA().setTax(player, st.piano.tax);
+            st = popState(player, s, og);
+        }
+        // --- LE CITTÀ (modello città, dal ciclo V): Fedeltà, tassa locale, specializzazione ---
+        if (GA().cityModelOn && GA().cityModelOn()) {
+            yield* cityPlan(player, s, st, og);
             st = popState(player, s, og);
         }
         s = situational(player, s, st);
