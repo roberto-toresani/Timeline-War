@@ -181,7 +181,35 @@
             if (!(maxR > 0)) return;
             const reach = E().seaReach(p.id, maxR);
             const hub = hubs.find(id => reach.has(id));
-            if (hub) links.push({ a: p.id, b: hub });
+            if (hub) links.push({ a: p.id, b: hub, w: seaStepsOf(hulls) });
+        });
+        return links;
+    }
+
+    // Peso in PASSI di un arco via mare (modello città, docs/regole/CITTA.md):
+    // il Veliero (vascello) attraversa gli oceani e conta 4, la Nave 2. Conta lo
+    // scafo di portata maggiore, quello che fa da ponte. `connected` ignora `w`.
+    function seaStepsOf(hulls) {
+        const best = hulls.reduce((b, h) =>
+            ((E().shipRange(h.tipo) || 0) > (E().shipRange(b.tipo) || 0)) ? h : b, hulls[0]);
+        return (best && best.tipo === 'vascello') ? 4 : 2;
+    }
+
+    // Archi via mare per le DISTANZE del modello città: come `seaLinksOf` ma anche
+    // fra hub (una colonia-Città oltreoceano è un hub di suo, quindi per il raccolto
+    // non serve l'arco; per la Fedeltà e la rete della Capitale sì) e verso OGNI
+    // hub in portata, non solo il primo.
+    function seaLinksAll(paths, hubIds) {
+        const hubs = hubIds || [];
+        const links = [];
+        paths.forEach(p => {
+            const hulls = hullsOf(p);
+            if (!hulls.length) return;
+            const maxR = hulls.reduce((m, h) => Math.max(m, E().shipRange(h.tipo) || 0), 0);
+            if (!(maxR > 0)) return;
+            const reach = E().seaReach(p.id, maxR);
+            const w = seaStepsOf(hulls);
+            hubs.forEach(id => { if (id !== p.id && reach.has(id)) links.push({ a: p.id, b: id, w }); });
         });
         return links;
     }
@@ -930,6 +958,11 @@
         // suolo altrui per sempre. Stessa pergamena di rientro del richiamo.
         noticeCorpsReturn(reconcileOrphanCorps(player), null, null);
 
+        // MODELLO CITTÀ (solo single player): Fedeltà e rivolte PRIMA di tutto il
+        // resto, così produzione e Popolarità vedono il regno già senza le città
+        // ribelli. `cityInfo` è null fuori dal modello.
+        const cityInfo = cityTurnStart(player);
+
         const paths = E().ownedPaths(player.name);
         const units = unitsOf(paths);
         const capital = R().getCapitalPathFor(player);
@@ -953,7 +986,8 @@
         // MANUTENZIONE (§Manutenzione): le strutture rimaste DORMIENTI al conto
         // precedente non rendono — niente tasse né rinforzi da loro.
         const prod = GR().turnProduction(snapshotOf(player), collegate, units,
-            player.tassazione, pop, bloccoPeste, pol, dormantMap(player));
+            player.tassazione, pop, bloccoPeste, pol, dormantMap(player),
+            cityInfo ? cityTaxMap(cityInfo.report) : null);
 
         // FELICITÀ (§6.1, "Festa" — regola dell'utente, simmetrica alla Peste ma
         // di segno opposto): quante migliorie di Felicità il regno ha sulla
@@ -971,6 +1005,8 @@
 
         player.monete += prod.monete;
         GR().RES.forEach(k => { player.scorte[k] += prod.risorse[k]; });
+        // +1 delle città specializzate (docs/regole/CITTA.md): si somma al raccolto.
+        const specTot = cityInfo ? applySpecializations(player, cityInfo.report) : null;
         // Le libere si sommano a quelle avanzate dal turno prima; le vincolate
         // entrano nel serbatoio della loro provincia. Lo storico di cosa è stato
         // posato riparte da zero: si ritira solo dentro il proprio turno.
@@ -1079,7 +1115,8 @@
             logAdvice(player, 'schiera');
         } catch (e) { console.warn('Registro del turno (inizio):', e); }
 
-        return done('Turno di ' + player.name, { produzione: prod });
+        return done('Turno di ' + player.name, Object.assign({ produzione: prod },
+            cityInfo ? { citta: { ribelli: cityInfo.ribelli, specializzazioni: specTot } } : null));
     }
 
     // FASE 3 (§2): scadono i temporanei, passa il turno. Chiuso il giro,
@@ -2208,7 +2245,11 @@
 
         // Bonus una tantum della Città: +1 Pietra (§6).
         let extra = '';
-        if (type === 'citta') { player.scorte.pietra += 1; extra = ' (+1 Pietra)'; }
+        if (type === 'citta') {
+            player.scorte.pietra += 1; extra = ' (+1 Pietra)';
+            // Modello città: nasce con la sua grazia dell'insediamento e tassa Normale.
+            if (cityModelOn()) freshCityState(player, path.id, { fondata: R().turn() });
+        }
         // La Capitale dà una strada gratuita (§6): la si spende col pulsante Strada.
         if (type === 'capitale') {
             player.stradeGratis = (player.stradeGratis || 0) + 1; extra = ' (hai 1 strada gratuita)';
@@ -3273,6 +3314,252 @@
         return done('Tassazione ' + (L ? L[livello].label.toLowerCase() : livello) +
             ': ' + rate + ' monete per città a turno.',
             { prov: cap ? cap.id : null, tassazione: livello });
+    }
+
+    // ---------- CITTÀ (docs/regole/CITTA.md, js/cities.js) ----------
+    // Popolarità per città, Fedeltà, rivolta, demolizione, specializzazione. Le
+    // REGOLE stanno in cities.js (puro); qui si misura e si muta lo stato.
+    // Il modello è attivo solo nel single player (`solo`): la partita online
+    // viva resta col conto unico sulla Capitale (fase A).
+    // Stato per città, sul giocatore: player.citta[idProvincia] =
+    //   { tassa, fondata, conquistata, donativi:[{dal,fino}], spec, basso }
+    // La Capitale non ha voce: la sua tassa è player.tassazione, la Fedeltà è 5.
+    function CT() { return (typeof Cities !== 'undefined') ? Cities : null; }
+    function cityModelOn() { return !!(CT() && R().solo && R().solo()); }
+
+    function cityState(player, id) {
+        if (!player.citta || typeof player.citta !== 'object') player.citta = {};
+        if (!player.citta[id]) {
+            player.citta[id] = { tassa: 'normale', fondata: null, conquistata: null, donativi: [], spec: null, basso: 0 };
+        }
+        return player.citta[id];
+    }
+    function freshCityState(player, id, extra) {
+        if (!player.citta || typeof player.citta !== 'object') player.citta = {};
+        player.citta[id] = Object.assign(
+            { tassa: 'normale', fondata: null, conquistata: null, donativi: [], spec: null, basso: 0 }, extra || {});
+        return player.citta[id];
+    }
+
+    // Fotografia delle città del regno: popolarità, passi dalla Capitale, Fedeltà,
+    // scelte di specializzazione e resa del turno. null senza Capitale o senza modello.
+    function cityReport(player) {
+        if (!cityModelOn()) return null;
+        const capital = R().getCapitalPathFor(player);
+        if (!capital) return null;
+        const paths = E().ownedPaths(player.name);
+        const owned = paths.map(p => p.id);
+        const hubs = paths.filter(p => E().countPiece(p, 'capitale') > 0 || E().countPiece(p, 'citta') > 0).map(p => p.id);
+        const roads = E().roads();
+        const links = seaLinksAll(paths, hubs);
+        const capDist = CT().distances(owned, roads, links, capital.id);
+        const resourceOf = {};
+        paths.forEach(p => { const k = R().resourceKeyOf(p); if (k) resourceOf[p.id] = k; });
+        const turn = R().turn();
+        const pops = R().computeCityPopularities(player, capital, connectedOf(player));
+        const byId = {};
+        paths.forEach(p => { byId[p.id] = p; });
+        const list = pops.map(c => {
+            const path = byId[c.id];
+            const st = c.capitale ? null : cityState(player, c.id);
+            const steps = capDist.has(c.id) ? capDist.get(c.id) : undefined;
+            const loy = CT().loyalty({
+                capitale: c.capitale, steps, popolarita: c.totale,
+                generale: E().countPiece(path, 'generale') > 0,
+                governo: false,              // la miglioria di governo non esiste ancora
+                donativi: st ? st.donativi : [], turn,
+                politica: player.politica || 0,
+                conquistataTurno: st ? st.conquistata : null
+            });
+            let opzioni = [];
+            if (!c.capitale && capDist.has(c.id)) {
+                opzioni = CT().specializationOptions({
+                    cityId: c.id, cityDist: CT().distances(owned, roads, links, c.id),
+                    capitalDist: capDist, resourceOf
+                });
+            }
+            return {
+                id: c.id, capitale: c.capitale, popolarita: c.totale, steps,
+                nome: R().provinceLabel(path),
+                // i tre componenti della Popolarità della città (§8) e la grazia
+                sic: c.sicurezza, ben: c.benessere, tassaPunti: c.tassa, grazia: c.grazia,
+                basso: st ? st.basso : 0,
+                donativi: st ? st.donativi.filter(d => d && d.fino >= turn) : [],
+                fedelta: loy, opzioni,
+                tassa: c.capitale ? (player.tassazione || 'normale') : st.tassa,
+                spec: st ? st.spec : null,
+                resa: st ? CT().specializationYield(st.spec, loy.totale, opzioni) : null,
+                collegata: steps !== undefined
+            };
+        });
+        return { list, popolarita: CT().kingdomPopularity(list.map(c => ({ capitale: c.capitale, totale: c.popolarita }))) };
+    }
+
+    // La rivolta: la città passa a terra di nessuno CON gli uomini dentro e le
+    // migliorie intatte (diverso dal feudo, che distrugge). I mercenari diventano
+    // fanti, le navi non restano a nessuno; strade e rotte che la toccano si potano.
+    function revoltToNeutral(player, path) {
+        E().setOwner(path, null);
+        E().setMerc(path, 0);
+        if (E().ships(path).length) E().setShips(path, []);
+        if (Array.isArray(player.dormienti)) {
+            player.dormienti = player.dormienti.filter(d => !d || d.prov !== path.id);
+        }
+        if (player.generaliMossi) delete player.generaliMossi[path.id];
+        E().setArmyColor(path, null);
+        E().setReligionLock(path, false);
+        if (player.temporanei) delete player.temporanei[path.id];
+        delete placedPool(player)[path.id];
+        delete boundPool(player)[path.id];
+        if (player.citta) delete player.citta[path.id];
+        pruneRoadsTouching(path.id);
+        pruneDeadRoutes();
+        E().redrawProvince(path);
+    }
+
+    // Inizio turno del modello città: Fedeltà → contatore della rivolta → rivolte.
+    // Chiamata da beginTurn PRIMA della produzione, così il raccolto e la
+    // Popolarità del turno vedono già il regno senza le città ribelli.
+    function cityTurnStart(player) {
+        if (!cityModelOn()) return null;
+        let rep = cityReport(player);
+        if (!rep) return null;
+        // Voci di città che non ci sono più (demolite, conquistate) se ne vanno.
+        const ids = new Set(rep.list.map(c => c.id));
+        Object.keys(player.citta || {}).forEach(id => { if (!ids.has(id)) delete player.citta[id]; });
+        const ribelli = [];
+        rep.list.forEach(c => {
+            if (c.capitale) return;
+            const st = cityState(player, c.id);
+            const r = CT().revoltStep({ basso: st.basso }, c.fedelta);
+            st.basso = r.basso;
+            if (r.rivolta) ribelli.push(c.id);
+        });
+        if (ribelli.length) {
+            const byId = {};
+            E().ownedPaths(player.name).forEach(p => { byId[p.id] = p; });
+            if (!Array.isArray(player.cittaRibelli)) player.cittaRibelli = [];
+            ribelli.forEach(id => {
+                const path = byId[id];
+                if (!path) return;
+                player.cittaRibelli.push({ turno: R().turn(), prov: id, nome: R().provinceLabel(path) });
+                revoltToNeutral(player, path);
+            });
+            while (player.cittaRibelli.length > 20) player.cittaRibelli.shift();
+            rep = cityReport(player) || rep;
+        }
+        return { report: rep, ribelli };
+    }
+
+    // Tassa per città per turnProduction: { id: { tassa, factor } } (solo non Capitale).
+    function cityTaxMap(rep) {
+        const out = {};
+        rep.list.forEach(c => {
+            if (c.capitale) return;
+            out[c.id] = { tassa: c.tassa, factor: CT().taxFactor(c.fedelta.totale) };
+        });
+        return out;
+    }
+    // +1 risorsa per ogni città specializzata; ritorna { risorsa: quantità }.
+    function applySpecializations(player, rep) {
+        const tot = {};
+        rep.list.forEach(c => {
+            if (!c.resa) return;
+            player.scorte[c.resa.risorsa] = (player.scorte[c.resa.risorsa] || 0) + c.resa.qty;
+            tot[c.resa.risorsa] = (tot[c.resa.risorsa] || 0) + c.resa.qty;
+        });
+        return tot;
+    }
+
+    // --- mutatori (tutti nel proprio turno; in GA_MUTATORS della plancia) ---
+    function cityOf(player, provId) {
+        const path = E().ownedPaths(player.name).find(p => p.id === provId);
+        if (!path) return { err: fail('Non è una tua provincia.') };
+        if (E().countPiece(path, 'citta') === 0) return { err: fail('Qui non c\'è una Città.') };
+        return { path };
+    }
+
+    function setCityTax(player, provId, livello) {
+        const turnErr = requireTurn(player); if (turnErr) return turnErr;
+        if (!cityModelOn()) return fail('La tassa per città non è attiva in questa partita.');
+        const { path, err } = cityOf(player, provId); if (err) return err;
+        const L = (typeof Popularity !== 'undefined') ? Popularity.TAX_LEVELS : null;
+        if (L && !L[livello]) return fail('Livello di tassazione sconosciuto.');
+        const st = cityState(player, provId);
+        if (st.tassa === livello) return fail('La tassazione è già ' + livello + '.');
+        st.tassa = livello;
+        E().refresh();
+        E().save();
+        return done('Tassazione ' + (L ? L[livello].label.toLowerCase() : livello) + ' a ' +
+            R().provinceLabel(path) + '.', { prov: provId, tassazione: livello });
+    }
+
+    function demolishCity(player, provId) {
+        const turnErr = requireTurn(player); if (turnErr) return turnErr;
+        if (!cityModelOn()) return fail('La demolizione non è attiva in questa partita.');
+        const { path, err } = cityOf(player, provId); if (err) return err;
+        const ok = CT().demolish({ capitale: E().countPiece(path, 'capitale') > 0 });
+        if (!ok.ok) return fail(ok.motivo);
+        E().addPiece(path, 'citta', -1);
+        // Gli edifici della città (migliorie civiche, dormienti) se ne vanno con lei.
+        if (E().welfare(path).length) E().setWelfare(path, []);
+        if (Array.isArray(player.dormienti)) player.dormienti = player.dormienti.filter(d => !d || d.prov !== provId);
+        player.monete += ok.rimborso.monete || 0;
+        Object.keys(ok.rimborso).forEach(k => { if (k !== 'monete') player.scorte[k] = (player.scorte[k] || 0) + ok.rimborso[k]; });
+        if (player.citta) delete player.citta[provId];
+        E().redrawProvince(path);
+        E().refresh();
+        E().save();
+        return done('Città demolita in ' + R().provinceLabel(path) + ': +' + ok.rimborso.monete +
+            ' monete e +' + ok.rimborso.argilla + ' Argille.', { prov: provId });
+    }
+
+    function specializeCity(player, provId, risorsa) {
+        const turnErr = requireTurn(player); if (turnErr) return turnErr;
+        if (!cityModelOn()) return fail('La specializzazione non è attiva in questa partita.');
+        const { path, err } = cityOf(player, provId); if (err) return err;
+        if (E().countPiece(path, 'capitale') > 0) return fail('La Capitale non si specializza.');
+        const rep = cityReport(player);
+        const c = rep && rep.list.find(x => x.id === provId);
+        if (!c) return fail('Città non trovata.');
+        const st = cityState(player, provId);
+        const r = CT().specializationChange(st.spec, R().turn(), risorsa, c.opzioni);
+        if (!r.ok) return fail(r.motivo);
+        st.spec = r.spec;
+        E().refresh();
+        E().save();
+        return done(R().provinceLabel(path) + ' si specializza in ' + risorsa + '.', { prov: provId, risorsa });
+    }
+
+    // Donativo: Sussidio (monete) o Concessione (unità di UNA risorsa, serve il
+    // collegamento: la nave o la strada le porta). +1 Fedeltà per 5 turni, tetto +2.
+    function donateCity(player, provId, kind, risorsa) {
+        const turnErr = requireTurn(player); if (turnErr) return turnErr;
+        if (!cityModelOn()) return fail('I donativi non sono attivi in questa partita.');
+        const { path, err } = cityOf(player, provId); if (err) return err;
+        if (E().countPiece(path, 'capitale') > 0) return fail('La Capitale non ne ha bisogno.');
+        const rep = cityReport(player);
+        const c = rep && rep.list.find(x => x.id === provId);
+        if (!c) return fail('Città non trovata.');
+        const st = cityState(player, provId);
+        const turno = R().turn();
+        const costo = CT().donativoCost(kind, c.steps);
+        const dono = CT().giveDonativo(st.donativi, turno);
+        if (!dono.ok) return fail(dono.motivo);
+        if (kind === 'concessione') {
+            if (!c.collegata) return fail('Senza un collegamento la nave o la strada non può portare le risorse: usa un sussidio.');
+            if (GR().RES.indexOf(risorsa) < 0) return fail('Scegli la risorsa da concedere.');
+            if ((player.scorte[risorsa] || 0) < costo.unita) return fail('Ti servono ' + costo.unita + ' ' + risorsa + '.');
+            player.scorte[risorsa] -= costo.unita;
+        } else {
+            if (player.monete < costo.monete) return fail('Ti servono ' + costo.monete + ' monete.');
+            player.monete -= costo.monete;
+        }
+        st.donativi = dono.donativi;
+        E().refresh();
+        E().save();
+        return done('Donativo a ' + R().provinceLabel(path) + ': +1 Fedeltà per ' + CT().DONATIVO_TURNS + ' turni.',
+            { prov: provId, costo });
     }
 
     // ---------- POLITICA DEL REGNO (§8-bis, js/politics.js) ----------
@@ -5613,6 +5900,12 @@
                 E().redrawProvince(to);
                 if (!winner.bot) winner.capitalePresa = { toId: to.id };
             }
+            // MODELLO CITTÀ: la città cambia corona. Il vinto ne perde la voce; per
+            // il vincitore è una conquista (Fedeltà 1 per 2 turni, poi la base).
+            if (cityModelOn()) {
+                if (defender && defender.citta) delete defender.citta[to.id];
+                if (E().countPiece(to, 'citta') > 0) freshCityState(winner, to.id, { conquistata: R().turn() });
+            }
             // PRESTIGIO (§10, regola dell'utente 2026-12-02): prendere una
             // Capitale nemica vale +2, una Città nemica +1 — sia che la Capitale
             // venga adottata sia che venga declassata. Solo dai regni: le terre
@@ -7623,6 +7916,8 @@
         EXPED_DIRS, EXPED_DIR_LABEL,
         sendSpy, spyTargets, spiesOf,
         hasMarket, marketPath, tradeWithBank, setTax, issueDecree, councilIssued,
+        // CITTÀ (docs/regole/CITTA.md): lettura + mutatori del modello single player.
+        cityReport, cityModelOn, setCityTax, demolishCity, specializeCity, donateCity,
         canTradeWith, alreadyInContact, queueChatRequest, takeChatRequests,
         proposeTrade, acceptTrade, refuseTrade, cancelTrade,
         tradeInbox, tradeOutbox, expireTrades, tradeHistory,

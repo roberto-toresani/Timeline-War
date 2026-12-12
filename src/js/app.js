@@ -5816,7 +5816,10 @@ document.addEventListener('DOMContentLoaded', () => {
     // farei SE abbassassi le tasse?" (Popularity.plan). Qui si legge e basta.
     // `connectedSet` (facoltativo) è la rete di province collegate: chi ce l'ha già
     // in mano la passa, così non si rifà la stessa BFS due volte per render.
-    function popularityFactors(player, capitalPath, connectedSet) {
+    // `opts` (modello città, docs/regole/CITTA.md): { tax, nato } per misurare una
+    // CITTÀ invece della Capitale — la sua tassa e il turno in cui è stata fondata
+    // (la grazia dell'insediamento). Senza opts, i fattori sono quelli del regno.
+    function popularityFactors(player, capitalPath, connectedSet, opts) {
         // --- Sicurezza (Difesa) ---
         // Province nemiche confinanti con la Capitale: e = quante → P_conf = 5 − e.
         // Nemica = tutto ciò che non è nostro, TERRE DI NESSUNO COMPRESE (regola
@@ -5863,15 +5866,47 @@ document.addEventListener('DOMContentLoaded', () => {
             varieta: Object.keys(kinds).length,             // TIPI distinti collegati
             foodProv,                                       // province di Grano/Bestiame
             sanita, felicita,                               // migliorie civiche (§6.1)
-            tax: player.tassazione || 'normale',
+            tax: (opts && opts.tax) || player.tassazione || 'normale',
             turn: currentTurn,                              // grazia dell'insediamento (§8)
-            nato: player.nato || 1                          // ...che si conta dall'ETÀ del regno
+            nato: (opts && opts.nato) || player.nato || 1   // ...che si conta dall'ETÀ del regno
         };
     }
 
+    // MODELLO CITTÀ (docs/regole/CITTA.md): solo single player (`solo`), cioè solo
+    // partite nuove — la live online resta col conto unico sulla Capitale.
+    // Popolarità di OGNI città (Capitale compresa): stessa formula §8, ma con i
+    // fattori della città (confini, guardia, generale, migliorie lì) e la sua tassa.
+    // La città fondata di recente porta la sua grazia (`fondata`).
+    function computeCityPopularities(player, capitalPath, connectedSet) {
+        const out = [];
+        if (!capitalPath) return out;
+        const conn = connectedSet ||
+            ((typeof GameActions !== 'undefined' && GameActions.connectedOf)
+                ? GameActions.connectedOf(player) : new Set());
+        ownedPaths(player.name).forEach(p => {
+            const isCap = p.id === capitalPath.id;
+            if (!isCap && countPiece(p, 'citta') === 0) return;
+            const cs = (!isCap && player.citta && player.citta[p.id]) || {};
+            const m = popularityFactors(player, p, conn, isCap ? null
+                : { tax: cs.tassa || 'normale', nato: cs.fondata || player.nato || 1 });
+            out.push(Object.assign({ id: p.id, capitale: isCap }, Popularity.score(m)));
+        });
+        return out;
+    }
+
     // Calcola i tre componenti + il totale della Popolarità per un giocatore.
+    // Col modello città il `totale` è la media delle città (Capitale ×2); i tre
+    // componenti restano quelli della Capitale, e `citta` porta il dettaglio.
     function computePopularity(player, capitalPath, connectedSet) {
-        return Popularity.score(popularityFactors(player, capitalPath, connectedSet));
+        const base = Popularity.score(popularityFactors(player, capitalPath, connectedSet));
+        if (!solo || typeof Cities === 'undefined') return base;
+        const list = computeCityPopularities(player, capitalPath, connectedSet);
+        const tot = Cities.kingdomPopularity(list);
+        return Object.assign({}, base, {
+            totale: tot === null ? base.totale : tot,
+            capitaleTotale: base.totale,
+            citta: list
+        });
     }
 
     // ---------- Obiettivi di prestigio (§10, js/objectives.js) ----------
@@ -6300,17 +6335,37 @@ document.addEventListener('DOMContentLoaded', () => {
             `<div class="pop-tax-opt${(d.tax === k) ? ' active' : ''}" data-tax="${k}">${TAX_LEVELS[k].label}</div>`
         ).join('');
 
+        // MODELLO CITTÀ (single player): il livello è la MEDIA delle città, Capitale
+        // ×2 (docs/regole/CITTA.md). Sotto il totale, una riga per città con la sua
+        // Popolarità e la sua Fedeltà; i tre rami qui sotto restano quelli della
+        // Capitale. La scheda di ogni città si apre cliccandola sulla mappa.
+        const modello = !!(solo && pop.citta && pop.citta.length);
+        let cittaHtml = '';
+        if (modello) {
+            let rep = null;
+            try { rep = GameActions.cityReport(player); } catch (e) { rep = null; }
+            const righe = (rep ? rep.list : []).map(c =>
+                `<div class="pop-city" data-prov="${c.id}" title="Clicca per aprire la scheda della città">
+                    <span class="pop-city-n">${c.capitale ? '👑' : '🏛'} ${c.nome}</span>
+                    <span class="pop-city-v" title="Popolarità">${c.popolarita}/5</span>
+                    <span class="pop-city-v" title="Fedeltà">❤ ${c.fedelta.totale}/5</span>
+                </div>`).join('');
+            cittaHtml = `<div class="pop-city-note">Media delle città · la Capitale vale doppio</div>${righe}`;
+        }
+        const capTag = modello ? ' · Capitale' : '';
+
         body.innerHTML = `
             <div class="pop-total">
-                <div class="pop-total-label">Livello ${pop.totale} / 5</div>
+                <div class="pop-total-label">${modello ? 'Regno · livello' : 'Livello'} ${pop.totale} / 5</div>
                 ${circlesHtml(pop.totale, false)}
-                ${pop.grazia ? `<div class="pop-grace" title="Nei primi decenni il popolo di un regno giovane è indulgente: questo bonus cala e sparisce. Costruisci strade e migliorie civiche prima che svanisca.">✨ Grazia dell'insediamento +${pop.grazia}</div>` : ''}
+                ${pop.grazia && !modello ? `<div class="pop-grace" title="Nei primi decenni il popolo di un regno giovane è indulgente: questo bonus cala e sparisce. Costruisci strade e migliorie civiche prima che svanisca.">✨ Grazia dell'insediamento +${pop.grazia}</div>` : ''}
+                ${cittaHtml}
             </div>
             <div class="pop-sub${popOpenState.sicurezza ? ' open' : ''}" data-sub="sicurezza">
                 <div class="pop-sub-head">
                     <span class="pop-sub-caret">▶</span>
                     <span class="pop-sub-icon">🛡️</span>
-                    <span class="pop-sub-name">Sicurezza</span>
+                    <span class="pop-sub-name">Sicurezza${capTag}</span>
                     <span class="pop-sub-score">${pop.sicurezza}/5</span>
                 </div>
                 <div class="pop-sub-body">
@@ -6324,7 +6379,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 <div class="pop-sub-head">
                     <span class="pop-sub-caret">▶</span>
                     <span class="pop-sub-icon">🌾</span>
-                    <span class="pop-sub-name">Benessere</span>
+                    <span class="pop-sub-name">Benessere${capTag}</span>
                     <span class="pop-sub-score">${pop.benessere}/5</span>
                 </div>
                 <div class="pop-sub-body">
@@ -6338,7 +6393,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 <div class="pop-sub-head">
                     <span class="pop-sub-caret">▶</span>
                     <span class="pop-sub-icon">💰</span>
-                    <span class="pop-sub-name">Tassazione</span>
+                    <span class="pop-sub-name">Tassazione${capTag}</span>
                     <span class="pop-sub-score">${pop.tassa}/5</span>
                 </div>
                 <div class="pop-sub-body">
@@ -7707,6 +7762,7 @@ document.addEventListener('DOMContentLoaded', () => {
         resourceKeyOf,
         getCapitalPathFor,
         computePopularity,
+        computeCityPopularities,
         // Obiettivi di prestigio (§10, binario storico): la valutazione live per
         // la plancia e per l'IA, più le tre letture che servono a
         // GameActions.closeCycle — il contesto con cui il modulo puro valuta e

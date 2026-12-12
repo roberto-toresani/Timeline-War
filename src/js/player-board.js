@@ -68,7 +68,8 @@ document.addEventListener('DOMContentLoaded', () => {
         'destroyMarket', 'destroyShip', 'attack', 'sendReinforcements', 'finalMove',
         'sendCorps', 'recallCorps', 'corpsAttack', 'showFront', 'hideFront',
         'resolveConquest', 'resolveCapital', 'launchExpedition', 'expeditionLand',
-        'steerExpedition', 'sendSpy', 'setTax', 'tradeWithBank', 'proposeTrade', 'acceptTrade',
+        'steerExpedition', 'sendSpy', 'setTax',
+        'setCityTax', 'demolishCity', 'specializeCity', 'donateCity', 'tradeWithBank', 'proposeTrade', 'acceptTrade',
         'refuseTrade', 'cancelTrade', 'proposePact', 'acceptPact', 'declinePact', 'breakPact', 'seaContact',
         'grantAttack', 'askReinforcements', 'cancelHelp', 'upgradeWarehouse', 'payUpkeep', 'payTroopGrain',
         'proposeRoute', 'acceptRoute', 'declineRoute', 'withdrawRoute', 'cancelRoute', 'setRouteRaid',
@@ -301,6 +302,14 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     dockButtons.forEach(btn => btn.addEventListener('click', () => showSheet(btn.dataset.sheet)));
+
+    // Le righe-città del foglio 👑 (modello città): un clic seleziona la città e ne
+    // apre la scheda nel pannello della provincia. Per DELEGA: app.js ridisegna il
+    // pannello Popolarità con innerHTML a ogni render.
+    document.addEventListener('click', (e) => {
+        const row = e.target && e.target.closest ? e.target.closest('.pop-city') : null;
+        if (row && row.dataset.prov) { cityModalId = row.dataset.prov; selectProvince(row.dataset.prov, true); }
+    });
 
     // POLITICA DEL REGNO: le tessere dei decreti si ridisegnano in blocco con
     // innerHTML a ogni render, quindi il clic si prende per DELEGA sul
@@ -2216,7 +2225,19 @@ document.addEventListener('DOMContentLoaded', () => {
     // restano sotto gli occhi per tutto il turno, in qualunque cartella si sia.
 
     function renderTreasury(player, units, snapshot, connectedSet, pop) {
-        const inc = KingdomStats.income(units, player.tassazione || 'normale');
+        let inc = KingdomStats.income(units, player.tassazione || 'normale');
+        // Modello città: ogni città ha la sua tassa (e a Fedeltà 1 paga metà),
+        // quindi il totale non è più «città × aliquota unica».
+        let perCitta = false;
+        if (GA().cityModelOn && GA().cityModelOn()) {
+            const rep = GA().cityReport(player);
+            if (rep) {
+                perCitta = true;
+                const tot = rep.list.reduce((s, c) => s +
+                    GR().TAX_INCOME[c.tassa] * (c.capitale ? 1 : Cities.taxFactor(c.fedelta.totale)), 0);
+                inc = Object.assign({}, inc, { total: Math.floor(tot), cities: rep.list.length });
+            }
+        }
         // Rotte commerciali (§7): +ROUTE_BONUS monete a rotta e le merci
         // concordate, a ogni giro — vanno nelle stesse righe delle tasse.
         const rot = KingdomStats.routeIncome(player, GR().ROUTE_BONUS || 0);
@@ -2227,7 +2248,9 @@ document.addEventListener('DOMContentLoaded', () => {
         note.textContent = hasIncome ? signed(totMonete) + ' per turno' : 'nessuna città, nessuna entrata';
         note.className = hasIncome ? 'good' : '';
         const voci = [];
-        if (inc.cities) voci.push(inc.cities + ' città × ' + inc.rate + ' = ' + signed(inc.total));
+        if (inc.cities) voci.push(perCitta
+            ? inc.cities + ' città, ognuna con la sua tassa = ' + signed(inc.total)
+            : inc.cities + ' città × ' + inc.rate + ' = ' + signed(inc.total));
         if (rot.rotte) voci.push(rot.rotte + (rot.rotte === 1 ? ' rotta commerciale' : ' rotte commerciali') + ' × ' +
             (GR().ROUTE_BONUS || 0) + ' = ' + signed(rot.monete) + ' (se la carovana arriva)');
         note.title = voci.length ? voci.join('\n') + ' (§7)' : 'Le entrate vengono dalle città e dalle rotte commerciali (§7).';
@@ -2906,6 +2929,195 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
                 break;
         }
+    }
+
+    // ---------- SCHEDA DELLA CITTÀ (docs/regole/CITTA.md) ----------
+    // Cliccando l'ICONA della città sulla mappa (o la sua riga nella Corona) si
+    // apre al centro la sua scheda, con la mappa sullo sfondo: Popolarità e Fedeltà
+    // con le loro ragioni, tassa, specializzazione, donativi, demolizione. Solo nel
+    // single player (modello città); altrove `cityCard` torna null e non si apre.
+    // Si vede anche fuori turno e in qualunque fase — i comandi si spengono da soli.
+    // La Popolarità GENERALE sta sempre nella Corona (👑), qui c'è quella della città.
+    let cityModalId = null;      // provincia della scheda aperta
+    let cityConcRes = null;      // risorsa scelta per la Concessione (sopravvive ai ridisegni)
+
+    function ensureCityModal() {
+        let m = document.getElementById('city-modal');
+        if (m) return m;
+        m = document.createElement('div');
+        m.id = 'city-modal';
+        m.style.display = 'none';
+        m.innerHTML = '<div class="cm-back"></div>' +
+            '<div class="cm-card" role="dialog" aria-modal="true" aria-label="Scheda della città">' +
+            '<button type="button" class="cm-x" aria-label="Chiudi la scheda">✕</button>' +
+            '<div class="cm-body"></div></div>';
+        // Dentro la MAPPA (#map-wrapper), non sull'intera finestra: la scheda sta al
+        // centro della scena e il resto della plancia resta al suo posto.
+        const host = document.getElementById('map-wrapper');
+        if (host) host.appendChild(m);
+        else { m.classList.add('cm-fixed'); document.body.appendChild(m); }
+        m.querySelector('.cm-back').addEventListener('click', closeCityModal);
+        m.querySelector('.cm-x').addEventListener('click', closeCityModal);
+        return m;
+    }
+    function closeCityModal() {
+        cityModalId = null;
+        const m = document.getElementById('city-modal');
+        if (m) m.style.display = 'none';
+    }
+    // Chiamata in coda a render(): ridisegna la scheda aperta (si aggiorna dopo ogni
+    // comando) o la chiude se la città non c'è più / non è più nostra.
+    function renderCityModal(player) {
+        if (!cityModalId) return;
+        const path = R.engine.path(cityModalId);
+        const card = (path && R.engine.owner(path) === player.name) ? cityCard(player, path) : null;
+        if (!card) { closeCityModal(); return; }
+        const m = ensureCityModal();
+        const body = m.querySelector('.cm-body');
+        const sc = body.scrollTop;
+        body.replaceChildren(card);
+        body.scrollTop = sc;
+        m.style.display = '';
+    }
+    // Il clic è caduto sull'ICONA della Città/Capitale? I marker non prendono i
+    // clic (pointer-events: none), quindi si confronta il punto col loro riquadro.
+    function cityIconHit(e, id) {
+        const ms = document.querySelectorAll('use.piece-marker[data-prov="' + id + '"]');
+        for (let i = 0; i < ms.length; i++) {
+            if (!/#pc-(citta|capitale)$/.test(ms[i].getAttribute('href') || '')) continue;
+            const r = ms[i].getBoundingClientRect();
+            if (e.clientX >= r.left - 4 && e.clientX <= r.right + 4 &&
+                e.clientY >= r.top - 4 && e.clientY <= r.bottom + 4) return true;
+        }
+        return false;
+    }
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && cityModalId) closeCityModal(); });
+    const CITY_MOD_LABEL = { popolarita: 'Popolarità', generale: 'Generale', governo: 'Governo', donativi: 'Donativi', politica: 'Politica' };
+    function dots(n) { n = Math.max(0, Math.min(5, n || 0)); return '●'.repeat(n) + '○'.repeat(5 - n); }
+
+    function cityCard(player, path) {
+        const ga = GA();
+        if (!ga.cityModelOn || !ga.cityModelOn() || typeof Cities === 'undefined') return null;
+        const isCap = R.countPiece(path, 'capitale') > 0;
+        if (!isCap && R.countPiece(path, 'citta') === 0) return null;
+        const rep = ga.cityReport(player);
+        const c = rep && rep.list.find(x => x.id === path.id);
+        if (!c) return null;
+
+        const esc = s => String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+        const can = isPlaying(player) && !player.conquista;
+        const why = can ? null : (player.conquista ? 'Prima la conquista in sospeso' : 'Non è il tuo turno');
+        // Il nome VERO della città (data/city_names.js), non quello della provincia.
+        const nome = (typeof Chronicle !== 'undefined' && Chronicle.cityNameFor) ? Chronicle.cityNameFor(c.nome) : c.nome;
+
+        const g = document.createElement('div');
+        g.className = 'cc-card' + (isCap ? ' cc-one' : '');
+        g.innerHTML = '<div class="cc-head"><span class="cc-name">' + (isCap ? '👑 ' : '🏛 ') + esc(nome) + '</span>' +
+            '<span class="cc-prov">' + (isCap ? 'Capitale' : 'Città') +
+            (nome !== c.nome ? ' · provincia di ' + esc(c.nome) : '') + '</span></div>';
+
+        // ---- colonna A: le misure e la tassa ----
+        const A = document.createElement('div');
+        A.className = 'cc-col';
+        const f = c.fedelta;
+        const mods = Object.keys(f.mod || {}).filter(k => f.mod[k]).map(k => CITY_MOD_LABEL[k] + ' ' + signed(f.mod[k]));
+        const dist = isCap ? 'sempre fedele' : (c.collegata ? c.steps + ' passi dalla Capitale' : 'non collegata alla Capitale');
+        A.innerHTML =
+            '<div class="cc-row" title="Sicurezza ' + c.sic + '/5 · Benessere ' + c.ben + '/5 · Tassa ' + c.tassaPunti + '/5' +
+                (c.grazia ? ' · Grazia dell\'insediamento +' + c.grazia : '') + '">' +
+                '<span class="cc-k">Popolarità</span><span class="cc-dots">' + dots(c.popolarita) + '</span>' +
+                '<span class="cc-v">' + c.popolarita + '/5</span></div>' +
+            '<div class="cc-sub">🛡 ' + c.sic + ' · 🌾 ' + c.ben + ' · 💰 ' + c.tassaPunti + (c.grazia ? ' · ✨ +' + c.grazia : '') + '</div>' +
+            '<div class="cc-row" title="Quanto la città si sente parte del regno: base per distanza, poi i modificatori.">' +
+                '<span class="cc-k">Fedeltà</span><span class="cc-dots">' + dots(f.totale) + '</span>' +
+                '<span class="cc-v">' + f.totale + '/5</span></div>' +
+            '<div class="cc-sub">' + dist + (isCap ? '' : ' · base ' + f.base + (mods.length ? ' · ' + mods.join(', ') : '')) +
+                (f.assestamento ? ' · appena conquistata' : '') + '</div>';
+        if (!isCap && c.donativi.length) {
+            A.insertAdjacentHTML('beforeend', '<div class="cc-sub">🎁 Donativo attivo fino al turno ' +
+                Math.max.apply(null, c.donativi.map(d => d.fino)) + '</div>');
+        }
+        if (!isCap && c.basso > 0) {
+            A.insertAdjacentHTML('beforeend', '<div class="cc-warn">⚠ Fedeltà bassa da ' + c.basso + (c.basso === 1 ? ' turno' : ' turni') +
+                ': a ' + Cities.REVOLT_TURNS + ' si ribella e torna a terra di nessuno.</div>');
+        } else if (!isCap && f.totale <= Cities.REVOLT_MAX_LOYALTY) {
+            A.insertAdjacentHTML('beforeend', '<div class="cc-warn">⚠ Fedeltà ≤ ' + Cities.REVOLT_MAX_LOYALTY + ' per ' +
+                Cities.REVOLT_TURNS + ' turni: la città si ribella.' + (f.totale <= 1 ? ' A Fedeltà 1: metà tasse, niente specializzazione.' : '') + '</div>');
+        }
+        A.insertAdjacentHTML('beforeend', '<div class="cc-h">Tassa</div>');
+        const tax = document.createElement('div');
+        tax.className = 'cc-tax';
+        Popularity.TAX_KEYS.forEach(k => {
+            const b = actionButton(Popularity.TAX_LEVELS[k].label, '+' + GR().TAX_INCOME[k], why, () =>
+                run(isCap ? GA().setTax(player, k) : GA().setCityTax(player, path.id, k)));
+            if (k === c.tassa) b.classList.add('cc-on');
+            tax.appendChild(b);
+        });
+        A.appendChild(tax);
+        g.appendChild(A);
+        if (isCap) return g;
+
+        // ---- colonna B: specializzazione e donativi ----
+        const B = document.createElement('div');
+        B.className = 'cc-col';
+        B.insertAdjacentHTML('beforeend', '<div class="cc-h">Specializzazione <span class="cc-sub">+1 a turno</span></div>');
+        if (!c.collegata) {
+            B.insertAdjacentHTML('beforeend', '<div class="cc-sub">Non è collegata alla rete della Capitale.</div>');
+        } else if (!c.opzioni.length) {
+            B.insertAdjacentHTML('beforeend', '<div class="cc-sub">Nessuna risorsa collegata entro ' + Cities.SPEC_RADIUS + ' passi.</div>');
+        } else {
+            const spec = document.createElement('div');
+            spec.className = 'cc-spec';
+            c.opzioni.forEach(k => {
+                const on = c.spec && c.spec.risorsa === k;
+                const b = actionButton(RESOURCES[k].nome, on ? (c.resa ? '✓' : '✓ ferma') : '', why,
+                    () => run(GA().specializeCity(player, path.id, k)));
+                if (on) b.classList.add('cc-on');
+                spec.appendChild(b);
+            });
+            B.appendChild(spec);
+            B.insertAdjacentHTML('beforeend', '<div class="cc-sub">Un cambio a ciclo · si perde a Fedeltà 1.</div>');
+        }
+
+        const sus = Cities.donativoCost('sussidio', c.steps);
+        const con = Cities.donativoCost('concessione', c.steps);
+        const pieno = c.donativi.length >= Cities.DONATIVO_CAP;
+        B.insertAdjacentHTML('beforeend', '<div class="cc-h">Donativi <span class="cc-sub">+1 Fedeltà per ' +
+            Cities.DONATIVO_TURNS + ' turni (max +' + Cities.DONATIVO_CAP + ')</span></div>');
+        B.appendChild(actionButton('💰 Sussidio', sus.monete + ' monete', why || (pieno ? 'Già al massimo' : null),
+            () => run(GA().donateCity(player, path.id, 'sussidio'))));
+        const row = document.createElement('div');
+        row.className = 'cc-conc';
+        const sel = document.createElement('select');
+        sel.className = 'cc-sel';
+        RES_KEYS.forEach(k => {
+            const o = document.createElement('option');
+            o.value = k; o.textContent = RESOURCES[k].nome + ' (' + ((player.scorte && player.scorte[k]) || 0) + ')';
+            sel.appendChild(o);
+        });
+        if (cityConcRes && RES_KEYS.indexOf(cityConcRes) >= 0) sel.value = cityConcRes;
+        sel.addEventListener('change', () => { cityConcRes = sel.value; });
+        row.appendChild(sel);
+        row.appendChild(actionButton('🎁 Concessione', con.unita + ' di una risorsa',
+            why || (pieno ? 'Già al massimo' : (c.collegata ? null : 'Serve il collegamento')),
+            () => run(GA().donateCity(player, path.id, 'concessione', sel.value))));
+        B.appendChild(row);
+        g.appendChild(B);
+
+        // ---- piede: demolizione ----
+        const foot = document.createElement('div');
+        foot.className = 'cc-foot';
+        foot.appendChild(actionButton('🔨 Demolisci la Città',
+            '+' + Cities.DEMOLISH_REFUND.monete + ' monete, +' + Cities.DEMOLISH_REFUND.argilla + ' Argille', why, () => {
+                R.confirm({
+                    title: 'Demolire la Città?',
+                    text: nome + ' perde la Città e le sue migliorie. Gli uomini restano. Ricevi ' +
+                        Cities.DEMOLISH_REFUND.monete + ' monete e ' + Cities.DEMOLISH_REFUND.argilla + ' Argille.',
+                    ok: '🔨 Demolisci', tone: 'danger'
+                }, () => run(GA().demolishCity(player, path.id)));
+            }));
+        g.appendChild(foot);
+        return g;
     }
 
     function group(title) {
@@ -9033,6 +9245,7 @@ document.addEventListener('DOMContentLoaded', () => {
         renderTreasury(player, units, snapshot, connectedSet, pop);
         renderArmy(paths, units, pop, capitalPath, connectedSet);
         renderLegend(player);
+        renderCityModal(player);
 
         // Cartella aperta ≠ fase in corso: i comandi di quella cartella si
         // spengono in blocco. L'elenco delle province resta vivo apposta —
@@ -9325,6 +9538,9 @@ document.addEventListener('DOMContentLoaded', () => {
             moveArmed = (selectedProvId !== path.id || !moveArmed) && canBeMoveOrigin(pl, path);
         }
         selectedProvId = path.id;
+        // Un clic sull'ICONA della propria città apre la sua scheda al centro
+        // (modello città, single player); altrove cityCard non esiste e non si apre.
+        if (pl && R.engine.owner(path) === pl.name && cityIconHit(e, path.id)) cityModalId = path.id;
         render();
     }, true);
 

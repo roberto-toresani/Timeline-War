@@ -1,0 +1,66 @@
+# Gestione delle città
+
+**Stato (2026-12-12)**: blocco puro fatto in `src/js/cities.js` (media, Fedeltà, rivolta, demolizione, specializzazione) con test in `scripts/test-cities.js`. **Collegato** (solo single player, `Risiko.solo()`): `app.js` (`computeCityPopularities`, `computePopularity` = media), `game-actions.js` (sezione CITTÀ: `cityReport`, `cityTurnStart`, mutatori `setCityTax`/`demolishCity`/`specializeCity`/`donateCity`), `game-rules.js` (`turnProduction` con tassa per città), `cities.js` caricato da `play.html` e `index.html`. **UI** (`player-board.js` `cityCard`, `app.js` `renderPopularityPanel`): cliccando una città sulla mappa si apre la sua scheda in cima al pannello della provincia (Popolarità, Fedeltà con le sue ragioni, tassa, specializzazione, donativi, demolizione); il foglio 👑 mostra sempre la Popolarità generale e una riga per città (clic = apre la scheda). **Manca**: bot, miglioria di governo (`governo: false`), grazia sul trasloco della Capitale, popolarità/Fedeltà nel registro del turno.
+Vale solo per partite nuove e single player, dietro flag: la live resta intatta (fase A).
+
+Oggi la Popolarità è un numero per regno, misurato quasi tutto sulla Capitale (`popularityFactors`, app.js). Il nuovo modello la porta **a livello di città**.
+
+## 1. Popolarità per città
+- **Sicurezza, Benessere e Tassa** si calcolano per ogni città (Capitale compresa), con la formula §8 di oggi: `(Difesa + Benessere + Tassa)/3 + grazia`, clamp 1-5, `roundRule`.
+  - Difesa: nemici confinanti con *quella* città, soldati oltre i 5 *lì*, generale *lì*.
+  - Benessere: Sanità e Felicità (§6.1) costruite *su quella città*; varietà e cibo da definire in fase di implementazione (rete del regno o locale).
+  - Tassa: Leggera/Normale/Dura **per città**, parte da **Normale**.
+- **Popolarità del regno** = media delle città con la **Capitale ×2**, arrotondata con `roundRule`. Decide reclute e risorse come oggi.
+- **Grazia di insediamento** per ogni città nuova: stessa dei regni nuovi (`graceBonus`, `nato` = turno di fondazione): +2 turni 1-3, +1 turni 4-5, poi 0.
+
+## 2. Fedeltà (ex "obbedienza")
+Quanto una città si sente parte del regno. Distinta dalla Popolarità (benessere del popolo).
+
+- Scala 1-5. **Capitale sempre 5**.
+- **Base per distanza** in passi sulla rete strade+rotte dalla Capitale (da tarare):
+  | Passi | Base |
+  |---|---|
+  | 1-2 | 4 |
+  | 3-4 | 3 |
+  | 5-7 | 2 |
+  | 8+ o non collegata | 1 |
+- **La distanza è solo la base, non l'unico fattore**: una città scollegata (base 1) può restare fedele coi modificatori (es. Generale + miglioria di governo = 3, sopra la soglia di rivolta). Perdere una nave non fa crollare la Fedeltà, ne cambia solo la base.
+- **Modificatori**: Popolarità della città (4-5 → +1, 1-2 → −1); migliorie di governo (da definire: Palazzo/Tribunale); Generale presente; donativi; Politica (Nobiltà forte: +1 alle città lontane, −1 alle vicine; Popolo forte il contrario).
+- **Donativi**: pagati una volta, danno **+1 Fedeltà per 5 turni**. *Sussidio* (monete) o *Concessione* (una risorsa). Costo crescente con la distanza (es. 100 monete a 2 passi, 300 a 8). Non si impilano oltre **+2**.
+- **Effetti**: Fedeltà 1 → tasse dimezzate e specializzazione persa.
+
+### Città oltremare e colonie
+- La nave è già un arco della rete (`seaLinks`, `GameRules.connected`): **Nave** per i mari (portata 12/18), **Veliero** per gli oceani (170/120). Ancorata, non porta carichi, se dormiente non collega.
+- **Distanza in passi**: arco via mare con Nave = **2 passi**; arco oceanico con Veliero = **4 passi**. Una colonia collegata col Veliero parte da base 2-3, non da 4.
+- **Senza collegamento**: base 1, ma recuperabile con i modificatori (Popolarità, Generale, miglioria di governo, donativi, Politica). Nessuna grazia speciale sul taglio della rete.
+- **Raccolto**: la Città è un hub, quindi la colonia raccoglie in autonomia la sua zona anche senza collegamento con la Capitale.
+- **Specializzazione**: solo se la colonia è nella rete della Capitale (Veliero ancorato); il raggio di 3 passi conta l'arco oceanico 4, quindi una colonia lontana si specializza solo in risorse della sua stessa costa/isola.
+- **Donativi**: i Sussidi in monete funzionano anche su città scollegate (tesoro unico); le Concessioni in risorse richiedono il collegamento (la nave le porta). Costo crescente con la distanza.
+
+## 3. Rivolta (regola A: dipende solo dalla Fedeltà)
+- Città **non Capitale** con **Fedeltà 1 o 2 per 3 turni di fila** → rivolta.
+- La provincia diventa **neutrale** (terra di nessuno) con **gli uomini dentro**; **le migliorie restano** (le prende chi la riconquista).
+- La Capitale è esente.
+- La Popolarità non fa ribellare direttamente: alimenta la Fedeltà (−1/+1).
+- Casi: Capitale spostata → grazia 2-3 turni; città conquistata → Fedeltà 1 per 2 turni poi base.
+
+## 4. Demolizione
+Si demolisce una Città (non la Capitale) e si ricevono **300 monete + 2 Argille** (la Città costa 800 monete, 3 Pietra, 2 Argille, 2 Bestiame: nessun exploit costruisci-demolisci). La provincia resta propria, gli uomini restano. Edifici sulla città persi.
+
+## 5. Produzione e specializzazione
+- **Raccolto invariato**: una provincia è collegata se una strada la unisce a Capitale o Città (`GameRules.connected`).
+- **+1 risorsa a turno** se la città si **specializza** in una risorsa che sia:
+  1. nella rete della Capitale (collegata a Capitale e città),
+  2. entro **3 passi** di strada/rotta dalla città.
+- Si cambia al massimo **1 volta per ciclo**.
+- Più città sulla stessa risorsa **sommano** il +1. La **Capitale non si specializza**.
+- La specializzazione si perde a Fedeltà 1.
+
+## 6. Da decidere in implementazione
+- Varietà e cibo: rete del regno o locali.
+- Tabella distanza → Fedeltà e costi dei donativi: da tarare in test.
+- Bonus di governo (edificio vs solo Generale).
+- Il bot: quando pagare donativi, quale città presidiare; `Popularity.plan` passa da "Capitale" a "città più bassa".
+- Prestazioni: cache per città (non `querySelectorAll` nel ciclo di render).
+- Decreto Feudo su una Città: può cedere la città più scontenta e alzare la media (da decidere se bloccare).
+- Mutatori nuovi in `GA_MUTATORS` e `ownsBoard` sui pop-up.

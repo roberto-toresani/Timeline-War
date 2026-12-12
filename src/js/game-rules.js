@@ -714,7 +714,11 @@
     // rinforzi da Capitale/Città/Fortezza. La Capitale dormiente conta comunque
     // come Capitale per la raccolta — se no un regno che non riesce a pagare
     // perderebbe proprio il raccolto con cui pagare, e non ne uscirebbe più.
-    function turnProduction(provinces, connectedSet, units, tax, popularity, blockedIds, pol, spenti) {
+    // `cityTax` (facoltativo, modello città di docs/regole/CITTA.md) è la tassa
+    // PER CITTÀ: { idProvincia: { tassa, factor } }. La Capitale non c'è: paga col
+    // `tax` del regno. `factor` < 1 è la città a Fedeltà 1 (metà tasse). Senza
+    // `cityTax` tutte le città pagano il `tax` unico, come sempre.
+    function turnProduction(provinces, connectedSet, units, tax, popularity, blockedIds, pol, spenti, cityTax) {
         const hasCapital = units.capitale > 0;
         // Città e Fortezze dormienti escono dal conto togliendole dalla
         // fotografia; la Capitale dormiente invece RESTA (è lei che tiene in
@@ -777,7 +781,25 @@
         // Capitale dormiente (§Manutenzione): non versa le tasse. Se è già
         // esente per un decreto non si toglie due volte.
         capSpente.forEach(id => { if (!(eff.esenti && eff.esenti[id])) cittaPaganti -= 1; });
-        const monete = Math.max(0, cittaPaganti) * rate +
+        let tasse = Math.max(0, cittaPaganti) * rate;
+        if (cityTax) {
+            // Per città: ognuna col suo livello di tassa (e il suo fattore di Fedeltà).
+            // Esenti e Capitale dormiente restano fuori come sopra; le Città dormienti
+            // sono già state tolte dalla fotografia.
+            let tot = 0;
+            (provinces || []).forEach(p => {
+                const u = KingdomStats.countUnits([p]);
+                const n = (u.citta || 0) + (u.capitale || 0);
+                if (!n) return;
+                if (eff.esenti && eff.esenti[p.id]) return;
+                if (capSpente.has(p.id)) return;
+                const c = cityTax[p.id];
+                const r = c ? (TAX_INCOME[c.tassa] || TAX_INCOME.normale) : rate;
+                tot += n * r * ((c && c.factor !== undefined) ? c.factor : 1);
+            });
+            tasse = Math.floor(tot);
+        }
+        const monete = tasse +
             (P && grado ? P.perks(grado, pol.turno).monete : 0);
 
         // Risorse: 1 per provincia collegata che ha una risorsa (§4). Un FEUDO
