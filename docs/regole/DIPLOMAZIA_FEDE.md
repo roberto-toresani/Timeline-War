@@ -90,7 +90,8 @@ A guerra finita:
 
 ### Rapporti
 - Finché la guerra è aperta, due regni **su lati opposti** — capi, o alleati già **entrati** col primo attacco, non ritirati — hanno **−30** nel rapporto diplomatico (voce "in guerra", regola dell'utente 2026-12-13). Gli schierati non ancora entrati non lo prendono. A guerra finita il −30 sparisce; restano i torti delle battaglie combattute.
-- Motore: `Wars.atWarBetween(guerre, a, b)` → `ctx.inGuerra` di `Diplomacy.standing` (`WAR_WEIGHT`), passato dalla tabella Diplomazia e dai bot.
+- Chi sta **sullo stesso lato** (capi o alleati entrati, non ritirati) ha il rapporto **"Alleati"**, qualunque sia il punteggio. Lo stesso vale per un'**alleanza firmata** (alleanza o alleanza a tempo), anche fuori da una guerra (regola dell'utente 2026-12-13). Il punteggio resta quello calcolato: cambia solo il livello.
+- Motore: `Wars.atWarBetween(guerre, a, b)` → `ctx.inGuerra` di `Diplomacy.standing` (`WAR_WEIGHT`), passato dalla tabella Diplomazia e dai bot; `Wars.alliedInWar` → `ctx.alleatiInGuerra`, e `areAllied` forzano il livello `allied`.
 
 ### Fine della guerra
 - **Resa**: uno dei due capi chiede la resa e diventa lo sconfitto. È l'unico modo di perdere: la caduta della Capitale **non** obbliga alla resa.
