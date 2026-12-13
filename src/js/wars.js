@@ -128,6 +128,24 @@
         const m = (war.membri || []).find(x => same(x.id, playerId));
         return m ? m.lato : null;
     }
+    // Due regni sono in guerra fra loro se, in una guerra aperta, stanno su
+    // lati opposti, entrambi entrati e non ritirati (capi o alleati che hanno
+    // già attaccato). Serve al rapporto diplomatico (−30, diplomacy.js).
+    function atWarBetween(wars, aId, bId) {
+        return (wars || []).some(w => {
+            if (!w || w.fine) return false;
+            const a = memberOf(w, aId), b = memberOf(w, bId);
+            return !!(a && b && a.lato !== b.lato && active(a) && active(b) && entered(a) && entered(b));
+        });
+    }
+    // Stesso lato di una guerra aperta, entrambi entrati e non ritirati.
+    function alliedInWar(wars, aId, bId) {
+        return (wars || []).some(w => {
+            if (!w || w.fine) return false;
+            const a = memberOf(w, aId), b = memberOf(w, bId);
+            return !!(a && b && a.lato === b.lato && active(a) && active(b) && entered(a) && entered(b));
+        });
+    }
     function memberOf(war, playerId) {
         return (war.membri || []).find(x => same(x.id, playerId)) || null;
     }
@@ -198,7 +216,7 @@
     root.Wars = {
         LEADER_QUOTA, ALLY_QUOTA, WHITE_PEACE_TURNS, RESA_PRESTIGE, RESA_TURNS, DEBT_MAX, REPLY_TURNS, RANSOM,
         allianceName, awaitingReply, replyTurnsLeft,
-        other, entryOf, entered, turnsOf, rateOf, quotaOf, warTurns, sideOf, memberOf, leaderOf, members, active,
+        other, entryOf, entered, atWarBetween, alliedInWar, turnsOf, rateOf, quotaOf, warTurns, sideOf, memberOf, leaderOf, members, active,
         sideTotal, whitePeaceOpen, settlement, split, stakeOf
     };
 })(typeof window !== 'undefined' ? window : globalThis);

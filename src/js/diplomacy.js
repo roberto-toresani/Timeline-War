@@ -200,6 +200,11 @@
     // un'ostilità di fondo: −15.
     const FAITH_SAME = 18, FAITH_KIN = 15, FAITH_ALIEN = -15;
 
+    // LA GUERRA DICHIARATA IN CORSO (regola dell'utente 2026-12-13): stare su
+    // lati opposti di una guerra aperta pesa −30 finché dura. Il chiamante lo
+    // sa da Wars.atWarBetween (ctx.inGuerra): diplomacy.js non legge le guerre.
+    const WAR_WEIGHT = -30;
+
     // GLI AIUTI RICEVUTI: ogni drappello che un alleato ti ha mandato al fronte
     // (§Diplomazia, rinforzi). Vale più di una carovana — sono uomini, non merce.
     const HELP_WEIGHT = 9, HELP_CAP = 27;
@@ -311,6 +316,9 @@
         add(-cap(traditi * 30, 60), traditi === 1 ? 'ti ha tradito' : traditi + ' tradimenti');
         add(-cap(rotti * 14, 42), rotti === 1 ? '1 patto sciolto da lui' : rotti + ' patti sciolti da lui');
 
+        // 7b. In guerra dichiarata, su lati opposti.
+        if (opts.inGuerra) add(WAR_WEIGHT, 'in guerra');
+
         // 8. Confinare senza nessun accordo è di per sé una tensione: due eserciti
         //    che si guardano. Vale poco, ma vale.
         if (opts.confinanti && !pactsWith(me, other.id).length) {
@@ -331,12 +339,15 @@
         }
 
         const score = Math.max(-100, Math.min(100, why.reduce((s, w) => s + w.delta, 0)));
-        const lv = levelOf(score);
+        // ALLEANZA DICHIARATA (regola dell'utente 2026-12-13): con un'alleanza
+        // firmata, o sullo stesso lato di una guerra (entrambi entrati), il
+        // rapporto si chiama 'Alleati' qualunque sia il punteggio.
+        const lv = (areAllied(me, other) || opts.alleatiInGuerra) ? LEVELS[0] : levelOf(score);
         return { score, level: lv.key, label: lv.label, why };
     }
 
     root.Diplomacy = {
-        TYPES, LABEL, TIMED, BREAK_PRESTIGE, GRANTS,
+        TYPES, LABEL, TIMED, BREAK_PRESTIGE, GRANTS, WAR_WEIGHT,
         isFullAlliance, costsPrestige,
         pactsList, pactsWith, hasPactType, hasPrivilege,
         grantsNonAggression, sharesVision, allowsReinforce, allowsTradeRoute, areAllied,

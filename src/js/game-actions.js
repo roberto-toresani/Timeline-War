@@ -4729,6 +4729,54 @@
         return done('Proposta di ' + D().LABEL[tipo].toLowerCase() + ' inviata a ' + altro.name + '.', { prov: homeId(player) });
     }
 
+    // ---------- SCIOGLIMENTO CONCORDATO DI UN'ALLEANZA (regola dell'utente, 2026-12-13) ----------
+    // Rompere un'alleanza costa prestigio (§10). Per scioglierla SENZA perderne
+    // si chiede all'alleato, per via diplomatica: la richiesta è un avviso e una
+    // preparazione (arriva fra gli araldi, l'altro ha il tempo di riorganizzarsi).
+    // Se accetta, il patto cade da entrambi i lati, gratis, e nessuno dei due
+    // porta il marchio di "patto rotto". Se rifiuta, l'alleanza resta e chi
+    // l'ha chiesta può ancora romperla pagando. Nella casella la richiesta è
+    // un'offerta con `sciogli: true` e `tipo` = il patto da sciogliere.
+    function requestDissolve(player, toId, tipo) {
+        const turnErr = requireTurn(player); if (turnErr) return turnErr;
+        const altro = R().players().find(p => String(p.id) === String(toId));
+        if (!altro) return fail('Regno sconosciuto.');
+        if (!D().isFullAlliance(tipo) || !D().hasPactType(player, altro.id, tipo) && !D().hasPactType(altro, player.id, tipo)) {
+            return fail('Non avete questa alleanza.');
+        }
+        const dup = o => o.sciogli && o.tipo === tipo &&
+            ((String(o.da) === String(player.id) && String(o.a) === String(altro.id)) ||
+             (String(o.da) === String(altro.id) && String(o.a) === String(player.id)));
+        if (pactInbox(altro).some(dup) || pactInbox(player).some(dup)) {
+            return fail('C\'è già una richiesta di scioglimento in sospeso con ' + altro.name + '.');
+        }
+        pactInbox(altro).push({ id: newTradeId(), da: player.id, a: altro.id, tipo, sciogli: true, turno: R().turn() });
+        E().refresh(); E().save();
+        return done('Richiesta di sciogliere ' + D().LABEL[tipo].toLowerCase() + ' inviata a ' + altro.name +
+            ': se accetta, nessuno perde prestigio.', { prov: homeId(player) });
+    }
+    // Vero se `player` ha già inviato una richiesta di scioglimento ad `altro`
+    // e questa attende risposta (la plancia disattiva il bottone).
+    function dissolveRequested(player, altroId, tipo) {
+        const altro = R().players().find(p => String(p.id) === String(altroId));
+        return !!altro && pactInbox(altro).some(o => o.sciogli && o.tipo === tipo && String(o.da) === String(player.id));
+    }
+    function acceptDissolve(player, list, i, off) {
+        const mittente = R().players().find(p => p.id === off.da);
+        list.splice(i, 1);
+        if (!mittente || !(D().hasPactType(player, mittente.id, off.tipo) || D().hasPactType(mittente, player.id, off.tipo))) {
+            E().save();
+            return fail('Quell\'alleanza non c\'è più.');
+        }
+        unbondPact(player, mittente, off.tipo);
+        pushPactNotice(mittente, { tipo: 'sciolto', patto: off.tipo, conNome: player.name });
+        const rientri = recallOrphanCorps(player, mittente);
+        noticeCorpsReturn(rientri, off.tipo, player);
+        E().refresh(); E().save();
+        return done(D().LABEL[off.tipo] + ' con ' + mittente.name + ' sciolta di comune accordo: nessun prestigio perso.' +
+            corpsReturnText(rientri, player), { prov: homeId(player) });
+    }
+
     // ---------- RICHIESTE VIA CHAT (regola dell'utente, 2026-12-12) ----------
     // Un umano chiede a un bot, in chat, mercato/alleanza/non belligeranza/
     // rinforzi: la risposta a voce la compone la plancia (col vero stato), ma
@@ -4837,6 +4885,7 @@
         const { list, i, off } = found;
         const mittente = R().players().find(p => p.id === off.da);
         if (!mittente) { list.splice(i, 1); E().save(); return fail('Il regno che l\'aveva proposta non esiste più.'); }
+        if (off.sciogli) return acceptDissolve(player, list, i, off);
         const chk = D().canPropose(player, mittente, off.tipo);
         if (!chk.ok) { list.splice(i, 1); E().save(); return fail(chk.msg); }
         bondPact(player, mittente, off.tipo);
@@ -4852,6 +4901,12 @@
         if (!found) return fail('Questa proposta non c\'è più.');
         const nome = nameOf(found.off.da);
         found.list.splice(found.i, 1);
+        if (found.off.sciogli) {
+            const mitt = R().players().find(p => p.id === found.off.da);
+            if (mitt) pushPactNotice(mitt, { tipo: 'sciogliRifiutato', patto: found.off.tipo, conNome: player.name });
+            E().refresh(); E().save();
+            return done('Richiesta di ' + nome + ' di sciogliere ' + D().LABEL[found.off.tipo].toLowerCase() + ' rifiutata.', { prov: homeId(player) });
+        }
         // Segna il rifiuto: chi l'ha proposto non ri-manda l'araldo per qualche
         // turno (aggiorna un rifiuto esistente verso lo stesso regno/tipo, non
         // ne accumula). Così una proposta rifiutata non torna il turno dopo.
@@ -7933,7 +7988,7 @@
         // DIPLOMAZIA (§Diplomazia): proporre, accettare, rifiutare, rompere i
         // patti; concedere l'attacco a un proprio territorio; far scadere le
         // alleanze a tempo (chiamata da endTurn come expireTrades).
-        proposePact, acceptPact, declinePact, breakPact, grantAttack, expirePacts, pactInbox,
+        proposePact, requestDissolve, dissolveRequested, acceptPact, declinePact, breakPact, grantAttack, expirePacts, pactInbox,
         pactRefusedRecently,
         // Contatto via mare: una nave porta l'ambasciatore a chi non confina.
         seaContact, seaContactTargets, seaContactUsed,

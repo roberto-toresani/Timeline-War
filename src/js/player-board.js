@@ -70,7 +70,7 @@ document.addEventListener('DOMContentLoaded', () => {
         'resolveConquest', 'resolveCapital', 'launchExpedition', 'expeditionLand',
         'steerExpedition', 'sendSpy', 'setTax',
         'setCityTax', 'demolishCity', 'specializeCity', 'donateCity', 'tradeWithBank', 'proposeTrade', 'acceptTrade',
-        'refuseTrade', 'cancelTrade', 'proposePact', 'acceptPact', 'declinePact', 'breakPact', 'seaContact',
+        'refuseTrade', 'cancelTrade', 'proposePact', 'requestDissolve', 'acceptPact', 'declinePact', 'breakPact', 'seaContact',
         'grantAttack', 'askReinforcements', 'cancelHelp', 'upgradeWarehouse', 'payUpkeep', 'payTroopGrain',
         'proposeRoute', 'acceptRoute', 'declineRoute', 'withdrawRoute', 'cancelRoute', 'setRouteRaid',
         'declareWar', 'joinWar', 'leaveWar', 'surrenderWar', 'whitePeace', 'warSubsidy', 'answerWar', 'ransomWar'
@@ -6781,7 +6781,13 @@ document.addEventListener('DOMContentLoaded', () => {
                         truppe_confine,
                         // Un tuo corpo lo fronteggia dal fronte alleato: il rapporto
                         // parte 'Teso' anche senza province strappate.
-                        corpoControLui: (fronteggiati[p.id] || 0) > 0
+                        corpoControLui: (fronteggiati[p.id] || 0) > 0,
+                        // In guerra dichiarata su lati opposti: −30.
+                        inGuerra: !!(window.Wars && GA() && GA().openWars &&
+                            window.Wars.atWarBetween(GA().openWars(), player.id, p.id)),
+                        // Stesso lato di una guerra: il rapporto si chiama 'Alleati'.
+                        alleatiInGuerra: !!(window.Wars && GA() && GA().openWars &&
+                            window.Wars.alliedInWar(GA().openWars(), player.id, p.id))
                     })
                 };
             })
@@ -6872,6 +6878,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 chip.innerHTML = '<span class="lab"></span>' +
                     (p.scad != null ? ' <span class="exp">scade al turno ' + p.scad + '</span>' : '');
                 chip.querySelector('.lab').textContent = D.LABEL[p.tipo] || p.tipo;
+                const rq = dissolveRequestButton(player, altro, p, myTurn, { label: '🕊 Chiedi', className: '' });
+                if (rq) chip.appendChild(rq);
                 chip.appendChild(breakPactButton(player, altro, p, myTurn, { label: '✕', className: '' }));
                 pacts.appendChild(chip);
             });
@@ -6958,6 +6966,23 @@ document.addEventListener('DOMContentLoaded', () => {
         card.appendChild(acts);
 
         return card;
+    }
+
+    // «Chiedi lo scioglimento»: solo per le alleanze piene. È la via diplomatica
+    // per lasciarle senza perdere prestigio — l'alleato riceve un avviso e decide.
+    function dissolveRequestButton(player, altro, pact, myTurn, opts) {
+        const D = window.Diplomacy;
+        if (!D.costsPrestige(pact.tipo) || !altro) return null;
+        const o = opts || {};
+        const inviata = GA().dissolveRequested && GA().dissolveRequested(player, altro.id, pact.tipo);
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = o.className === undefined ? 'bp-mini' : o.className;
+        b.textContent = inviata ? '🕊 Richiesta inviata' : (o.label || '🕊 Chiedi scioglimento');
+        b.title = 'Chiedilo all\'alleato: se accetta, l\'alleanza cade senza perdere prestigio';
+        b.disabled = !myTurn || !!inviata;
+        b.addEventListener('click', () => run(GA().requestDissolve(player, altro.id, pact.tipo)));
+        return b;
     }
 
     // Il bottone che SCIOGLIE un patto. Vive in un posto solo perché sta in due:
@@ -8224,7 +8249,11 @@ document.addEventListener('DOMContentLoaded', () => {
             acts.className = 'bp-trade-acts';
             // Un bottone solo, condiviso con le schede del foglio 🕊
             // (breakPactButton): la conferma dell'alleanza vive lì dentro.
-            lista.forEach(p => acts.appendChild(breakPactButton(player, altro, p, myTurn)));
+            lista.forEach(p => {
+                const rq = dissolveRequestButton(player, altro, p, myTurn);
+                if (rq) acts.appendChild(rq);
+                acts.appendChild(breakPactButton(player, altro, p, myTurn));
+            });
             item.appendChild(acts);
 
             // Concessione d'attacco: se c'è un patto di non aggressione, puoi
@@ -8391,8 +8420,9 @@ document.addEventListener('DOMContentLoaded', () => {
             item.innerHTML =
                 '<div class="bp-trade-offer-head"><span class="bp-trade-dot" style="background:' +
                 ((mitt && mitt.color) || '#888') + '"></span><span class="bp-trade-from"></span></div>' +
-                '<div class="bp-trade-terms">' + D.LABEL[off.tipo] + '</div>';
-            item.querySelector('.bp-trade-from').textContent = (mitt ? mitt.name : 'Un regno') + ' propone';
+                '<div class="bp-trade-terms">' + (off.sciogli ? 'Sciogliere: ' : '') + D.LABEL[off.tipo] + '</div>';
+            item.querySelector('.bp-trade-from').textContent = (mitt ? mitt.name : 'Un regno') +
+                (off.sciogli ? ' chiede lo scioglimento' : ' propone');
 
             const acts = document.createElement('div');
             acts.className = 'bp-trade-acts';
@@ -8470,6 +8500,8 @@ document.addEventListener('DOMContentLoaded', () => {
             switch (a.tipo) {
                 case 'accettato': return a.conNome + ' ha accettato: ' + patto.toLowerCase() + ' in vigore.';
                 case 'rotto': return a.conNome + ' ha sciolto il patto con te (' + patto.toLowerCase() + ').';
+                case 'sciolto': return a.conNome + ' ha accettato di sciogliere ' + patto.toLowerCase() + ': nessuno perde prestigio.';
+                case 'sciogliRifiutato': return a.conNome + ' ha rifiutato di sciogliere ' + patto.toLowerCase() + ': l\'alleanza resta.';
                 case 'tradito': return a.conNome + ' ti ha TRADITO: ha infranto ' + patto.toLowerCase() + ' e ti ha attaccato.';
                 case 'scaduto': return 'L\'accordo con ' + a.conNome + ' (' + patto.toLowerCase() + ') è giunto a scadenza.';
                 case 'consenso': return a.conNome + ' ti concede di attaccare ' + provLabel(a.prov) + ' senza rompere il patto.';
@@ -8576,8 +8608,12 @@ document.addEventListener('DOMContentLoaded', () => {
         const nome = mittente ? mittente.name : 'Un regno';
         const costa = typeof Diplomacy !== 'undefined' && Diplomacy.costsPrestige && Diplomacy.costsPrestige(off.tipo);
         R.confirm({
-            title: 'Un araldo alla tua corte',
-            text: 'Un messo di ' + nome + ' reca una proposta di ' + pactLabel(off.tipo).toLowerCase() + '. ' +
+            title: off.sciogli ? 'Un araldo chiede congedo' : 'Un araldo alla tua corte',
+            text: off.sciogli
+                ? 'Un messo di ' + nome + ' chiede di sciogliere di comune accordo ' + pactLabel(off.tipo).toLowerCase() +
+                  '. Se accetti, il patto cade per entrambi senza perdita di prestigio; se rifiuti, l\'alleanza resta ' +
+                  '(e chi la vuole lasciare dovrà romperla, pagando).'
+                : 'Un messo di ' + nome + ' reca una proposta di ' + pactLabel(off.tipo).toLowerCase() + '. ' +
                 pactGrantText(off.tipo) + ' ' +
                 (costa ? 'Un\'alleanza, se rotta, costa prestigio a chi tradisce.'
                        : 'È un patto leggero: si può sciogliere senza costo.'),
@@ -8996,6 +9032,8 @@ document.addEventListener('DOMContentLoaded', () => {
             switch (a.tipo) {
                 case 'accettato': text = a.conNome + ' ha accettato: ' + patto.toLowerCase() + ' in vigore.'; break;
                 case 'rotto': text = a.conNome + ' ha sciolto ' + patto.toLowerCase() + ' con te.'; break;
+                case 'sciolto': text = a.conNome + ' ha accettato di sciogliere ' + patto.toLowerCase() + ' (nessun prestigio perso).'; break;
+                case 'sciogliRifiutato': text = a.conNome + ' ha rifiutato di sciogliere ' + patto.toLowerCase() + '.'; break;
                 case 'tradito': ico = '⚔'; cat = 'Tradimento'; bad = true;
                     text = a.conNome + ' ti ha TRADITO: ha infranto ' + patto.toLowerCase() + ' e ti ha attaccato.'; break;
                 case 'scaduto': text = 'Scaduto il patto con ' + a.conNome + ' (' + patto.toLowerCase() + ').'; break;

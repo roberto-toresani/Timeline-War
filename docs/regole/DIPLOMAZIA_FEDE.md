@@ -27,6 +27,7 @@ Vedere un regno (nebbia, spia, portata di una nave) **non** basta.
 ## Regole patti
 - Patti sono **mutui**: entrambi devono accettare (`expirePacts` / consenso).
 - Rottura unilaterale: penalità standing + `recordGrudge` sul tradito.
+- **Scioglimento concordato** (alleanza piena o a tempo): `requestDissolve` invia all'alleato una richiesta (offerta con `sciogli: true` in `pattiProposte`, visibile fra gli araldi e come pop-up). Se accetta, il patto cade da entrambi i lati **gratis**, senza il "patto rotto" nello standing, e i corpi di spedizione rientrano. Se rifiuta, l'alleanza resta (avviso `sciogliRifiutato`) e chi vuole uscire può ancora romperla pagando −1 prestigio. Il bot accetta, tranne all'amico di dottrina. Bottone «🕊 Chiedi» accanto a «Sciogli» in Patti attivi e nella scheda rapporti.
 - `expirePacts(turn)`: rimuove patti scaduti a fine turno.
 - Max patti attivi: vedi `PACT_MAX` in diplomacy.js.
 
@@ -86,6 +87,10 @@ A guerra finita:
   - **⚔ Accetta** (`answerWar`; vale anche attaccare l'aggressore o un suo alleato, o trattare la pace bianca): i 300 diventano il **bottino di partenza** — `w.base = 300` sulla quota di ciascun capo — che poi cresce di turno in turno. Arrendersi prima di aver risposto conta come accettare: si paga base + quota.
   - **Silenzio**: a fine del 2° turno del difensore paga 300 **d'ufficio** (`warUltimatumTick` in `endTurn`, `w.fine.silenzio`), e attaccarlo dopo **non costa nulla**. Il conto è sui turni del difensore (`w.attese`), non sui giri.
 - Record: `w.risposta = null | turno`, `w.attese`, `w.base`. Le guerre nate prima della regola (senza `risposta`) valgono come accettate.
+
+### Rapporti
+- Finché la guerra è aperta, due regni **su lati opposti** — capi, o alleati già **entrati** col primo attacco, non ritirati — hanno **−30** nel rapporto diplomatico (voce "in guerra", regola dell'utente 2026-12-13). Gli schierati non ancora entrati non lo prendono. A guerra finita il −30 sparisce; restano i torti delle battaglie combattute.
+- Motore: `Wars.atWarBetween(guerre, a, b)` → `ctx.inGuerra` di `Diplomacy.standing` (`WAR_WEIGHT`), passato dalla tabella Diplomazia e dai bot.
 
 ### Fine della guerra
 - **Resa**: uno dei due capi chiede la resa e diventa lo sconfitto. È l'unico modo di perdere: la caduta della Capitale **non** obbliga alla resa.

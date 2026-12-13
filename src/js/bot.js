@@ -2800,7 +2800,11 @@
         const partner = D().partnersOf(player, R().players()).length;
         return (player.pattiProposte || []).slice().map(off => {
             const mitt = R().players().find(p => p.id === off.da);
-            const accetta = wouldAcceptPact(player, s, mitt, off.tipo, partner);
+            // Scioglimento concordato di un'alleanza: il bot lo concede, tranne
+            // all'amico di dottrina (quello che cerca di sua scelta).
+            const accetta = off.sciogli
+                ? !!mitt && !isDoctrineFriend(player, mitt)
+                : wouldAcceptPact(player, s, mitt, off.tipo, partner);
             return { id: off.id, kind: accetta ? 'accept' : 'decline' };
         });
     }
@@ -2946,7 +2950,9 @@
             turno: R().turn(),
             fedeMia: R().stateReligionOf ? R().stateReligionOf(player) : null,
             fedeSua: R().stateReligionOf ? R().stateReligionOf(other) : null,
-            truppe_confine
+            truppe_confine,
+            inGuerra: !!(W() && GA().openWars && W().atWarBetween(GA().openWars(), player.id, other.id)),
+            alleatiInGuerra: !!(W() && GA().openWars && W().alliedInWar(GA().openWars(), player.id, other.id))
         });
         cache.set(k, st.score);
         return st.score;
