@@ -55,6 +55,7 @@
         'Emirato dei Mori':      ['moro', 'moresca'],
         'Impero Bizantino':      ['bizantino', 'bizantina'],
         'Impero Giapponese':     ['nippo', 'giapponese'],
+        "Impero d'Etiopia":      ['etiope', 'etiope'],
         'Impero del Mali':       ['maliano', 'maliana'],
         'Mongoli':               ['mongolo', 'mongola'],
         'Regno di Ayutthaya':    ['siamo', 'siamese'],

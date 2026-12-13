@@ -191,6 +191,12 @@
         'Regno di Castiglia': function () {      // di rosso, castello d'oro
             return field(T.gules) + castle(12, 15, 1.08, T.orCh);
         },
+        "Impero d'Etiopia": function () {        // tricolore verde, oro, rosso; stella d'azzurro
+            return '<rect x="0" y="0" width="24" height="9.4" fill="' + T.vert + '"/>' +
+                '<rect x="0" y="9.4" width="24" height="9.3" fill="' + T.or + '"/>' +
+                '<rect x="0" y="18.7" width="24" height="9.3" fill="' + T.gules + '"/>' +
+                star8(12, 14, 4.2, T.azure);
+        },
         'Emirato dei Mori': function () {        // di verde, mezzaluna e stella d'oro
             return field(T.vert) + crescent(11.5, 15, 1.05, T.orCh) + star8(16, 9, 1.7, T.orCh);
         },

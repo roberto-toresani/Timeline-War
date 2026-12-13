@@ -49,6 +49,11 @@
       "id": 10,
       "name": "Emirato dei Mori",
       "color": "#04fb4e"
+    },
+    {
+      "id": 11,
+      "name": "Impero d'Etiopia",
+      "color": "#6a3d9a"
     }
   ],
   "provinces": {
@@ -81,7 +86,13 @@
     "Mazovia": "Ducato di Polonia",
     "Greater_Poland": "Ducato di Polonia",
     "Lesser_Poland": "Ducato di Polonia",
-    "Transdanubia": "Ducato di Ungheria"
+    "Transdanubia": "Ducato di Ungheria",
+    "Amhara": "Impero d'Etiopia",
+    "Blue_Nile": "Impero d'Etiopia",
+    "Gonder": "Impero d'Etiopia",
+    "Oromia": "Impero d'Etiopia",
+    "Kenya": "Impero d'Etiopia",
+    "Rift_Valley": "Impero d'Etiopia"
   },
   "resources": {
     "Kola": "legno",
@@ -582,8 +593,8 @@
     "Equateur": "animisti",
     "Uganda": "animisti",
     "North_Angola": "animisti",
-    "Rift_Valley": "animisti",
-    "Kenya": "animisti",
+    "Rift_Valley": "ortodossi",
+    "Kenya": "ortodossi",
     "Gabon": "animisti",
     "Tanganyika": "animisti",
     "Bas_Congo": "animisti",
@@ -818,7 +829,7 @@
     "Inner_Mauritania": "sunniti",
     "Timbuktu": "sunniti",
     "Mauritania": "animisti",
-    "Blue_Nile": "animisti",
+    "Blue_Nile": "ortodossi",
     "Kordofan": "animisti",
     "Outer_Hausaland": "animisti",
     "Western_Mali": "animisti",
