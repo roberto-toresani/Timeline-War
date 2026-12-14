@@ -5144,17 +5144,20 @@
     // perdente paga subito quel che ha; il resto diventa debito, spartito fra i
     // vincitori con la stessa proporzione.
     // `riscatto` (ultimatum): paga solo il capo aggredito, quella cifra fissa.
-    function finishWar(w, vince, riscatto) {
+    function finishWar(w, vince, riscatto, trattato) {
         const turno = R().turn();
         w.fine = { turno, vince: vince || null, bianca: !vince, penalizzati: [],
-            riscatto: riscatto ? riscatto.importo : 0, silenzio: !!(riscatto && riscatto.auto) };
+            riscatto: riscatto ? riscatto.importo : 0, silenzio: !!(riscatto && riscatto.auto),
+            trattato: trattato ? trattato.importo : 0 };
         w.paceDa = null;
+        w.trattato = null;
         if (w.risposta === null) w.risposta = turno;
         if (!vince) {
             warNotifyMembers(w, { tipo: 'guerraPace' });
             return { bottino: 0 };
         }
-        const s = W().settlement(w, vince, turno);
+        const s = trattato ? W().treatySettlement(w, W().other(vince), trattato.importo, turno)
+            : W().settlement(w, vince, turno);
         if (riscatto) {
             s.payers = [{ id: riscatto.da, dovuto: riscatto.importo }];
             s.bottino = riscatto.importo;
@@ -5187,7 +5190,8 @@
                 importo = mio ? mio.dovuto : 0;
             }
             pushPactNotice(p, {
-                tipo: vinto ? 'guerraVinta' : 'guerraPersa', guerra: w.id, guerraNome: warName(w),
+                tipo: trattato ? (vinto ? 'guerraTrattatoIncassa' : 'guerraTrattatoPaga')
+                    : (vinto ? 'guerraVinta' : 'guerraPersa'), guerra: w.id, guerraNome: warName(w),
                 conNome: nameOf(W().leaderOf(w, W().other(vince))), importo,
                 riscatto: riscatto ? (riscatto.auto ? 'auto' : 'pagato') : undefined
             });
@@ -5312,6 +5316,59 @@
         return done('Hai proposto la pace bianca a ' + nameOf(altroId) + '.', { prov: homeId(player) });
     }
 
+    // PACE NEGOZIATA (regola dell'utente 2026-12-14): un capo propone, in
+    // qualunque turno, la fine della guerra con una cifra pagata dal suo lato
+    // (`pagaIo`) o dall'altro. L'altro capo accetta o rifiuta. Una proposta
+    // nuova sostituisce la precedente. Record: w.trattato = {da, importo, pagaLato, turno}.
+    function proposeTreaty(player, warId, importo, pagaIo) {
+        const turnErr = requireTurn(player); if (turnErr) return turnErr;
+        const w = warById(warId);
+        if (!w || w.fine) return fail('Questa guerra è finita.');
+        const m = W().memberOf(w, player.id);
+        if (!m || !m.capo) return fail('Solo chi guida lo schieramento può trattare la pace.');
+        if (sameId(w.dif, player.id) && W().awaitingReply(w)) acceptWar(w, player);   // trattare è rispondere
+        const pagaLato = pagaIo ? m.lato : W().other(m.lato);
+        const max = W().treatyMax(w, pagaLato, R().turn());
+        const cifra = Math.round(Number(importo));
+        if (!(cifra > 0)) return fail('Indica quante monete: per chiudere senza pagare c’è la pace bianca, nei primi ' +
+            W().WHITE_PEACE_TURNS + ' turni.');
+        if (cifra > max) return fail('Al massimo ' + max + ' monete: è il bottino pieno maturato da quel lato.');
+        const altroId = W().leaderOf(w, W().other(m.lato));
+        w.trattato = { da: player.id, importo: cifra, pagaLato, turno: R().turn() };
+        const altro = playerOf(altroId);
+        if (altro) pushPactNotice(altro, { tipo: 'guerraTrattatoProposta', conNome: player.name, guerra: w.id,
+            guerraNome: warName(w), importo: cifra, pagaLui: pagaIo });
+        E().refresh(); E().save();
+        return done('Hai proposto la pace a ' + nameOf(altroId) + ': ' + cifra + ' monete ' +
+            (pagaIo ? 'pagate dal tuo schieramento' : 'pagate dal suo schieramento') + '. Ora decide lui.', { prov: homeId(player) });
+    }
+    function answerTreaty(player, warId, accetta) {
+        const turnErr = requireTurn(player); if (turnErr) return turnErr;
+        const w = warById(warId);
+        if (!w || w.fine) return fail('Questa guerra è finita.');
+        const m = W().memberOf(w, player.id);
+        if (!m || !m.capo) return fail('Solo chi guida lo schieramento può rispondere.');
+        const t = w.trattato;
+        if (!t || sameId(t.da, player.id)) return fail('Non c’è una proposta di pace da accettare.');
+        const da = playerOf(t.da);
+        if (!accetta) {
+            w.trattato = null;
+            w.trattatoRifiutato = { da: t.da, turno: R().turn() };
+            if (da) pushPactNotice(da, { tipo: 'guerraTrattatoRifiutato', conNome: player.name, guerra: w.id,
+                guerraNome: warName(w), importo: t.importo });
+            E().refresh(); E().save();
+            return done('Hai rifiutato la pace proposta da ' + nameOf(t.da) + ': la guerra continua.', { prov: homeId(player) });
+        }
+        // La cifra non può superare il bottino maturato ora (dopo un ritiro può scendere).
+        const cifra = Math.min(t.importo, W().treatyMax(w, t.pagaLato, R().turn()));
+        finishWar(w, W().other(t.pagaLato), null, { importo: cifra });
+        E().refresh(); E().save();
+        const pago = t.pagaLato === m.lato;
+        return done('Pace fatta con ' + nameOf(t.da) + ': ' + (pago ? 'il tuo schieramento paga ' : 'il tuo schieramento incassa ') +
+            cifra + ' monete e la guerra finisce.' + (pago ? ' Quel che non avete in cassa diventa debito (al massimo ' +
+            W().DEBT_MAX + ' a turno).' : ''), { prov: homeId(player) });
+    }
+
     // Sussidio di guerra: monete a un membro attivo del proprio schieramento.
     function warSubsidy(player, warId, toId, amount) {
         const turnErr = requireTurn(player); if (turnErr) return turnErr;
@@ -5345,6 +5402,7 @@
         allWars().forEach(w => {
             if (!w.fine || w.fine.bianca || !w.fine.vince) return;
             if (w.fine.silenzio) return;   // riscatto d'ufficio: attaccarlo dopo è gratis
+            if (w.fine.trattato) return;   // pace negoziata: non è una resa
             if (turno > w.fine.turno + W().RESA_TURNS) return;
             const mio = W().sideOf(w, player.id), suo = W().sideOf(w, difRegno.id);
             if (mio !== w.fine.vince || suo !== W().other(w.fine.vince)) return;
@@ -8048,7 +8106,7 @@
         // Contatto via mare: una nave porta l'ambasciatore a chi non confina.
         seaContact, seaContactTargets, seaContactUsed,
         // GUERRA DICHIARATA (§Guerra): conti puri in js/wars.js.
-        declareWar, joinWar, leaveWar, surrenderWar, whitePeace, warSubsidy, tickWars, answerWar, ransomWar,
+        declareWar, joinWar, leaveWar, surrenderWar, whitePeace, proposeTreaty, answerTreaty, warSubsidy, tickWars, answerWar, ransomWar,
         allWars, openWars, warsOf, warTargets, warJoinable, warAudience,
         // A cosa serve l'alleanza: chiedere rinforzi (indicando DOVE servono) e
         // marciare in aiuto in fase d'attacco invece di colpire.

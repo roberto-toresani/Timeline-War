@@ -185,6 +185,32 @@
         return { vince, perde, payers, receivers, bottino };
     }
 
+    // PACE NEGOZIATA (regola dell'utente 2026-12-14): in qualunque turno un
+    // capo propone una cifra; se l'altro capo accetta la guerra finisce e paga
+    // solo quella. La paga il lato `pagaLato`, diviso fra i suoi membri in
+    // proporzione alle loro quote (ritirati compresi, come nella resa); la
+    // incassa l'altro lato come un bottino. Non è una resa: niente −2 prestigio
+    // per chi attacca dopo. Il massimo è il bottino pieno del lato che paga.
+    function treatyMax(war, pagaLato, turn) { return sideTotal(war, pagaLato, turn); }
+    function treatySettlement(war, pagaLato, importo, turn) {
+        const s = settlement(war, other(pagaLato), turn);
+        const tot = s.payers.reduce((a, p) => a + p.dovuto, 0);
+        const cifra = Math.max(0, Math.min(Math.round(importo) || 0, tot));
+        let dato = 0;
+        const payers = s.payers.map(p => {
+            const d = tot > 0 ? Math.floor(cifra * p.dovuto / tot) : 0;
+            dato += d;
+            return { id: p.id, dovuto: d };
+        });
+        if (payers.length && cifra > dato) {
+            const capo = leaderOf(war, pagaLato);
+            const i = Math.max(0, payers.findIndex(p => same(p.id, capo)));
+            payers[i].dovuto += cifra - dato;
+        }
+        return { vince: s.vince, perde: s.perde, payers: payers.filter(p => p.dovuto > 0),
+            receivers: s.receivers, bottino: cifra };
+    }
+
     // Divide `amount` (intero) fra i ricevitori in proporzione al peso. Gli
     // spiccioli dell'arrotondamento vanno al capo, così il totale torna sempre.
     function split(amount, receivers) {
@@ -217,7 +243,7 @@
     root.Wars = {
         LEADER_QUOTA, ALLY_QUOTA, WHITE_PEACE_TURNS, RESA_PRESTIGE, RESA_TURNS, DEBT_MAX, REPLY_TURNS, RANSOM,
         allianceName, awaitingReply, replyTurnsLeft,
-        other, entryOf, entered, atWarBetween, alliedInWar, turnsOf, rateOf, quotaOf, warTurns, sideOf, memberOf, leaderOf, members, active,
+        other, entryOf, entered, treatyMax, treatySettlement, atWarBetween, alliedInWar, turnsOf, rateOf, quotaOf, warTurns, sideOf, memberOf, leaderOf, members, active,
         sideTotal, whitePeaceOpen, settlement, split, stakeOf
     };
 })(typeof window !== 'undefined' ? window : globalThis);

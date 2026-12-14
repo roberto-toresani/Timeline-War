@@ -95,6 +95,7 @@ A guerra finita:
 
 ### Fine della guerra
 - **Resa**: uno dei due capi chiede la resa e diventa lo sconfitto. È l'unico modo di perdere: la caduta della Capitale **non** obbliga alla resa.
+- **Pace negoziata** (regola dell'utente 2026-12-14): in **qualunque turno** un capo propone una cifra e chi la paga — il suo schieramento o l'altro (`proposeTreaty(player, warId, importo, pagaIo)`, record `w.trattato = {da, importo, pagaLato, turno}`). Massimo: il bottino pieno maturato dal lato che paga (`Wars.treatyMax`). L'altro capo accetta o rifiuta (`answerTreaty`); una proposta nuova sostituisce la vecchia. Se accetta, la guerra finisce come vinta dal lato che incassa, ma si paga **solo la cifra**, divisa fra i membri del lato che paga in proporzione alle quote (ritirati compresi; `Wars.treatySettlement`), incassata come un bottino; quel che manca diventa debito. **Non è una resa**: niente −2 prestigio per chi attacca dopo (`w.fine.trattato`). Un rifiuto lascia `w.trattatoRifiutato`.
 - **Pace bianca**: possibile solo **nei primi 2 turni** di guerra (`WHITE_PEACE_TURNS`, utente 2026-12-08), se tutti e due i capi la accettano. Il bottino in palio (300 compresi) si cancella, nessuno paga.
 - **Attaccare dopo la resa**: attaccare lo sconfitto **entro 2 turni** dalla resa costa **−2 punti prestigio** (regola dell'utente 2026-12-02, `Wars.RESA_TURNS`; le guerre finite restano in archivio per quei turni).
 
@@ -109,6 +110,7 @@ A guerra finita:
 Una mossa di guerra per turno, in fase costruisci, dopo gli araldi. Le forze sono i soldati dei regni schierati (solo gli entrati in guerra, ritirati esclusi).
 - **Ultimatum** (da aggredito, prima di tutto): paga il riscatto se il suo lato è sotto la soglia di resa del carattere e ha 300 monete; altrimenti accetta.
 - **Pace bianca** (da capo, primi 2 turni): la propone o la accetta se il suo lato ha meno di 1,1× le forze nemiche (Guerrafondaio: 0,8×).
+- **Pace negoziata**: una proposta ricevuta la valuta prima di tutto. Se paga lui, accetta fino al 35% del bottino pieno quando è più forte, fino all'80% quando è più debole; se incassa, accetta da 60% (Guerrafondaio 80%) quando è più forte, dal 30% quando è più debole. Da capo, finita la finestra della pace bianca, se il suo lato è sotto 0,9× offre di pagare il 50% del bottino che rischia (70% se è già sotto la soglia di resa); dopo un rifiuto aspetta 2 turni. La resa resta l'ultima strada.
 - **Resa** (da capo, dal 2° turno): se il suo lato scende sotto una quota delle forze nemiche — Equilibrato 0,5, Chiuso 0,6, Mercante 0,65, Guerrafondaio 0,35.
 - **Ritiro** (da alleato): se il suo lato ha meno di 0,7× le forze nemiche.
 - **Entrare** (da schierato): nessuna mossa apposta — il nemico di guerra pesa già ×1,35 nella scelta dei bersagli, e il primo attacco lo fa entrare.

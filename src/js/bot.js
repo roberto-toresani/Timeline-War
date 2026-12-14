@@ -3099,7 +3099,28 @@
             return { kind: mio >= suo * soglia ? 'accetta' : 'riscatto', warId: w.id };
         }
 
-        // 1. Da capo: pace bianca, poi resa.
+        // 0. PACE NEGOZIATA ricevuta: si guarda chi paga e quanto rispetto al
+        //    bottino pieno, e quanto è forte il proprio lato.
+        for (const w of mie) {
+            const me = W().memberOf(w, player.id);
+            const tr = w.trattato;
+            if (!me.capo || !tr || String(tr.da) === String(player.id) || !W().treatySettlement) continue;
+            const mio = sideStrength(w, me.lato), suo = sideStrength(w, W().other(me.lato));
+            const forte = mio >= suo;
+            let ok;
+            if (tr.pagaLato === me.lato) {
+                // Pago io: accetto se costa meno del bottino che rischio, tanto più se perdo.
+                const pieno = W().treatyMax(w, me.lato, t);
+                ok = tr.importo <= pieno * (forte ? 0.35 : 0.8);
+            } else {
+                // Incasso io: accetto se vale abbastanza del bottino che spero.
+                const pieno = W().treatyMax(w, W().other(me.lato), t);
+                ok = tr.importo >= pieno * (forte ? (key === 'predone' ? 0.8 : 0.6) : 0.3);
+            }
+            return { kind: ok ? 'trattatoSi' : 'trattatoNo', warId: w.id };
+        }
+
+        // 1. Da capo: pace bianca, poi pace negoziata, poi resa.
         for (const w of mie) {
             const me = W().memberOf(w, player.id);
             if (!me.capo) continue;
@@ -3111,6 +3132,15 @@
                 if (mio < suo * soglia && (proposta || w.paceDa == null)) return { kind: 'pace', warId: w.id };
             }
             const limite = WAR_SURRENDER[key] != null ? WAR_SURRENDER[key] : 0.5;
+            // Sotto, ma non ancora alla resa: offre metà del bottino che rischia.
+            // Una proposta per volta, e non subito dopo un rifiuto.
+            const rif = w.trattatoRifiutato;
+            const appenaRifiutato = rif && String(rif.da) === String(player.id) && t - rif.turno < 2;
+            if (W().treatySettlement && !W().whitePeaceOpen(w, t) && mio < suo * 0.9 && !w.trattato && !appenaRifiutato) {
+                const pieno = W().treatyMax(w, me.lato, t);
+                const offerta = Math.round(pieno * (mio < suo * limite ? 0.7 : 0.5) / 10) * 10;
+                if (offerta > 0) return { kind: 'trattato', warId: w.id, importo: offerta };
+            }
             if (W().warTurns(w, t) >= 2 && mio < suo * limite) return { kind: 'resa', warId: w.id };
         }
         // 2. Da alleato: ritiro se il proprio lato è sotto.
@@ -3553,6 +3583,9 @@
                 if (guerra.kind === 'accetta') yield GA().answerWar(player, guerra.warId);
                 else if (guerra.kind === 'riscatto') yield GA().ransomWar(player, guerra.warId);
                 else if (guerra.kind === 'pace') yield GA().whitePeace(player, guerra.warId);
+                else if (guerra.kind === 'trattato') yield GA().proposeTreaty(player, guerra.warId, guerra.importo, true);
+                else if (guerra.kind === 'trattatoSi') yield GA().answerTreaty(player, guerra.warId, true);
+                else if (guerra.kind === 'trattatoNo') yield GA().answerTreaty(player, guerra.warId, false);
                 else if (guerra.kind === 'resa') yield GA().surrenderWar(player, guerra.warId);
                 else if (guerra.kind === 'ritiro') yield GA().leaveWar(player, guerra.warId);
                 else if (guerra.kind === 'schierati') yield GA().joinWar(player, guerra.warId, guerra.lato);

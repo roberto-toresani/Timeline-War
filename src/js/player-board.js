@@ -73,7 +73,7 @@ document.addEventListener('DOMContentLoaded', () => {
         'refuseTrade', 'cancelTrade', 'proposePact', 'requestDissolve', 'acceptPact', 'declinePact', 'breakPact', 'seaContact',
         'grantAttack', 'askReinforcements', 'cancelHelp', 'upgradeWarehouse', 'payUpkeep', 'payTroopGrain',
         'proposeRoute', 'acceptRoute', 'declineRoute', 'withdrawRoute', 'cancelRoute', 'setRouteRaid',
-        'declareWar', 'joinWar', 'leaveWar', 'surrenderWar', 'whitePeace', 'warSubsidy', 'answerWar', 'ransomWar'
+        'declareWar', 'joinWar', 'leaveWar', 'surrenderWar', 'whitePeace', 'proposeTreaty', 'answerTreaty', 'warSubsidy', 'answerWar', 'ransomWar'
     ]);
     const SPECTATE_MSG = '👁 Stai osservando: le decisioni di questo regno spettano al suo giocatore (per giocarlo tu, mettilo su 🧑 Admin dall’editor).';
     let gaGuarded = null, gaGuardedFor = null;
@@ -7729,7 +7729,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const c = warColors(w), a = warRgb(c.A), b = warRgb(c.B);
         return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < 140;
     }
-    const warUI = { verso: null, sussidio: {} };
+    const warUI = { verso: null, sussidio: {}, trattato: {} };
     const warBoxCache = new Map();
     function warPathBox(pt) {
         if (warBoxCache.has(pt.id)) return warBoxCache.get(pt.id);
@@ -7967,6 +7967,62 @@ document.addEventListener('DOMContentLoaded', () => {
                     acts.appendChild(actionButton(accetta ? '🕊 Accetta la pace bianca' : '🕊 Proponi pace bianca',
                         null, turnWhy || (mia ? 'Proposta inviata: aspetta ' + (altro ? altro.name : '') + '.' : null),
                         () => run(GA().whitePeace(player, w.id))));
+                }
+                // PACE NEGOZIATA: in qualunque turno, con una cifra.
+                const tr = w.trattato;
+                if (tr && String(tr.da) === String(altroId)) {
+                    const pago = tr.pagaLato === me.lato;
+                    const nota = document.createElement('div');
+                    nota.className = 'bp-war-stake bp-war-treaty';
+                    nota.textContent = '⚖ ' + (altro ? altro.name : '?') + ' propone la pace: ' +
+                        (pago ? 'il tuo schieramento paga ' : 'il tuo schieramento incassa ') + tr.importo +
+                        ' monete e la guerra finisce.';
+                    acts.appendChild(nota);
+                    acts.appendChild(actionButton('✔ Accetta la pace', null, turnWhy, () => R.confirm({
+                        title: 'Accettare la pace?',
+                        text: (pago ? 'Il tuo schieramento paga ' + tr.importo + ' monete, divise in proporzione alle quote. ' +
+                                'Quel che manca in cassa diventa debito, fino a ' + Wr.DEBT_MAX + ' a turno.'
+                            : 'Il tuo schieramento incassa ' + tr.importo + ' monete, divise in proporzione alle quote.') +
+                            '\nLa guerra finisce. Non è una resa: attaccarvi dopo non costa prestigio.',
+                        ok: 'Accetto', cancel: 'Aspetta'
+                    }, () => run(GA().answerTreaty(player, w.id, true)))));
+                    acts.appendChild(actionButton('✖ Rifiuta', null, turnWhy, () => run(GA().answerTreaty(player, w.id, false))));
+                } else if (tr && String(tr.da) === String(player.id)) {
+                    const nota = document.createElement('div');
+                    nota.className = 'bp-war-stake bp-war-treaty';
+                    nota.textContent = '⚖ Hai proposto la pace: ' + tr.importo + ' monete pagate dal ' +
+                        (tr.pagaLato === me.lato ? 'tuo schieramento' : 'suo schieramento') + '. Aspetti ' +
+                        (altro ? altro.name : '?') + '. Puoi cambiare la proposta.';
+                    acts.appendChild(nota);
+                }
+                {
+                    const key = w.id;
+                    const ts = warUI.trattato[key] || (warUI.trattato[key] = { io: true, n: null });
+                    const maxOf = io => Wr.treatyMax(w, io ? me.lato : Wr.other(me.lato), t);
+                    if (ts.n == null) ts.n = Math.max(50, Math.round(maxOf(ts.io) / 2 / 50) * 50);
+                    const row = document.createElement('div');
+                    row.className = 'bp-trade-row bp-war-subsidy bp-war-treaty-row';
+                    const num = document.createElement('input');
+                    num.type = 'number'; num.min = '1'; num.step = '50'; num.value = ts.n;
+                    num.className = 'bp-trade-sel bp-war-num';
+                    num.addEventListener('input', () => { ts.n = parseInt(num.value, 10) || 0; });
+                    const sel = document.createElement('select');
+                    sel.className = 'bp-trade-sel';
+                    [[true, 'le paghiamo noi (max ' + maxOf(true) + ')'], [false, 'le paga ' + (altro ? altro.name : 'lui') +
+                        ' (max ' + maxOf(false) + ')']].forEach(([v, txt]) => {
+                        const o = document.createElement('option');
+                        o.value = v ? '1' : '0'; o.textContent = txt; if (v === ts.io) o.selected = true;
+                        sel.appendChild(o);
+                    });
+                    sel.addEventListener('change', () => { ts.io = sel.value === '1'; });
+                    const btn = document.createElement('button');
+                    btn.type = 'button'; btn.className = 'bp-mini';
+                    btn.textContent = '⚖ Proponi la pace';
+                    btn.title = 'Fine della guerra con una cifra: decide ' + (altro ? altro.name : 'l’altro capo');
+                    btn.disabled = !myTurn;
+                    btn.addEventListener('click', () => run(GA().proposeTreaty(player, w.id, ts.n, ts.io)));
+                    row.appendChild(num); row.appendChild(sel); row.appendChild(btn);
+                    acts.appendChild(row);
                 }
                 const st = Wr.stakeOf(w, player.id, t);
                 acts.appendChild(actionButton('🏳 Chiedi la resa', null, turnWhy, () => R.confirm({
@@ -8433,6 +8489,15 @@ document.addEventListener('DOMContentLoaded', () => {
             case 'guerraRitiro': return a.conNome + ' si è ritirato dalla guerra ' + (a.guerraNome || '') + '.';
             case 'guerraEntrato': return a.conNome + ' è entrato in guerra al fianco di ' + (a.capoNome || '?') +
                 ' nella guerra ' + (a.guerraNome || '') + ': ha sferrato il primo attacco.';
+            case 'guerraTrattatoProposta': return a.conNome + ' propone la pace nella guerra ' + (a.guerraNome || '') + ': ' +
+                a.importo + ' monete pagate ' + (a.pagaLui ? 'dal suo schieramento' : 'dal tuo schieramento') +
+                '. Rispondi dal foglio 🕊 Diplomazia.';
+            case 'guerraTrattatoRifiutato': return a.conNome + ' ha rifiutato la tua proposta di pace (' + a.importo +
+                ' monete) nella guerra ' + (a.guerraNome || '') + ': si combatte ancora.';
+            case 'guerraTrattatoIncassa': return 'Pace negoziata nella guerra ' + (a.guerraNome || '') + ': incassi ' +
+                (a.importo || 0) + ' monete.';
+            case 'guerraTrattatoPaga': return 'Pace negoziata nella guerra ' + (a.guerraNome || '') + ': paghi ' +
+                (a.importo || 0) + ' monete (quel che manca in cassa diventa debito).';
             case 'guerraPaceProposta': return a.conNome + ' propone la pace bianca: nessuno paga. Rispondi dal foglio 🕊 Diplomazia.';
             case 'guerraPace': return 'Pace bianca nella guerra ' + (a.guerraNome || '') + ': nessuno paga.';
             case 'guerraVinta': return 'Vittoria nella guerra ' + (a.guerraNome || '') + ': ' + a.conNome +

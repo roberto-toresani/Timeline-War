@@ -582,11 +582,12 @@ const GUIDA = [
   vedi: ['guerra', 'fine-guerra'] },
 
 { id: 'fine-guerra', cat: 'Guerra dichiarata', titolo: 'Come finisce una guerra',
-  tag: 'resa pace bianca arrendersi',
+  tag: 'resa pace bianca negoziata trattato arrendersi',
   testo: `<ul>
 <li><b>Resa</b>: uno dei due capi si arrende e perde. È l'unico modo di perdere: la caduta della Capitale non basta.</li>
 <li><b>Riscatto</b>: nei primi 2 turni chi ha subito la dichiarazione può pagare 300 monete e chiudere (vedi <i>Rispondere a una dichiarazione</i>).</li>
 <li><b>Pace bianca</b>: solo nei <b>primi 2 turni</b>, se entrambi i capi accettano. Il bottino in palio si cancella e nessuno paga.</li>
+<li><b>Pace negoziata</b>: in <b>qualunque turno</b> un capo propone una cifra, pagata dal suo schieramento o dall'altro, fino al bottino pieno maturato da chi paga. Se l'altro capo accetta, la guerra finisce e si paga solo quella cifra, divisa fra i membri in proporzione alle quote; quel che manca in cassa diventa debito. Non è una resa: attaccare dopo non costa Prestigio. Se rifiuta, si combatte ancora e si può proporre di nuovo.</li>
 <li>Attaccare chi si è arreso <b>entro i 2 turni successivi</b> alla resa costa <b>−2 Prestigio</b>.</li>
 </ul>`,
   vedi: ['bottino'] },
