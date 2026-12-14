@@ -807,6 +807,7 @@
             pl.spostamentiRimasti = 1;
             pl.tipoSpostamento = null;
             pl.generaliMossi = {};
+            pl.cannoniMossi = {};
             pl.conquista = null;
             // Partita nuova: nessun turno globale ancora aperto (idempotenza di
             // beginTurn). Senza, un beginStamp di una partita vecchia potrebbe
@@ -1085,6 +1086,8 @@
         // Il GENERALE (regola dell'utente): fino a 2 spostamenti di fila per
         // turno. { idProvinciaDoveSta: quanti ne ha già fatti }.
         player.generaliMossi = {};
+        // I CANNONI: uno spostamento a turno (cannonsMoved).
+        player.cannoniMossi = {};
         player.conquista = null;
         player.capitalePresa = null;
 
@@ -6862,6 +6865,37 @@
         return generalMovesDone(player, provId) < GENERAL_MOVES;
     }
 
+    // I CANNONI NEGLI SPOSTAMENTI (regola dell'utente 2026-12-14): una macchina
+    // d'assedio non viaggia a catena (Tipo B, né col corpo di spedizione) né in
+    // nave: si muove solo con uno spostamento Tipo A verso una provincia
+    // CONFINANTE via terra, e UNA volta sola a turno. `player.cannoniMossi`
+    // = { idProvincia: cannoni arrivati lì con uno spostamento questo turno },
+    // azzerato a inizio turno come `generaliMossi`.
+    function cannonsMoved(player) {
+        if (!player.cannoniMossi || typeof player.cannoniMossi !== 'object') player.cannoniMossi = {};
+        return player.cannoniMossi;
+    }
+    // Quanti cannoni di `provId` possono ancora spostarsi in questo turno.
+    function cannonsFree(player, provId) {
+        const p = E().path(provId);
+        if (!p) return 0;
+        const mossi = ((player && player.cannoniMossi) || {})[provId] || 0;
+        return Math.max(0, E().cann(p) - mossi);
+    }
+    function cannonMoveFail(player, fromId, cann, viaCatena, viaMare) {
+        if (!(cann > 0)) return null;
+        if (viaCatena) return fail('I cannoni non viaggiano a catena (Tipo B): si spostano solo verso una provincia confinante.');
+        if (viaMare) return fail('I cannoni non s\'imbarcano: si spostano solo verso una provincia confinante via terra.');
+        const liberi = cannonsFree(player, fromId);
+        if (cann > liberi) {
+            return fail(liberi
+                ? 'Da ' + R().provinceLabel(E().path(fromId)) + ' possono partire solo ' + liberi +
+                  (liberi === 1 ? ' cannone' : ' cannoni') + ': gli altri si sono già mossi in questo turno.'
+                : 'I cannoni di ' + R().provinceLabel(E().path(fromId)) + ' si sono già mossi in questo turno: un cannone si sposta una volta sola.');
+        }
+        return null;
+    }
+
     function finalMove(player, fromId, toId, n, scafoVoluto, conGenerale) {
         const turnErr = requirePhase(player, 'sposta'); if (turnErr) return turnErr;
         if (!player.spostamentiRimasti || player.spostamentiRimasti <= 0)
@@ -6935,6 +6969,8 @@
         if (!(n > 0)) return fail('Indica quanti soldati spostare.');
         const ordErrM = orderFail(from, ordM); if (ordErrM) return ordErrM;
         if (!mobili) return garrisonFail(from);
+        const cannErr = cannonMoveFail(player, fromId, ordM.cann, _viaCatena, viaMare);
+        if (cannErr) return cannErr;
 
         // Come nello sbarco, si può partire con PIÙ scafi dello stesso tipo
         // (regola dell'utente: due navi portano il doppio). `flotta` = {tipo, cap,
@@ -7013,6 +7049,13 @@
             if (!player.generaliMossi) player.generaliMossi = {};
             delete player.generaliMossi[fromId];
             player.generaliMossi[toId] = _passiGen;
+        }
+        // I cannoni arrivati non ripartono in questo turno; quelli rimasti a
+        // casa che si erano già mossi restano contati (al più quanti ce ne sono).
+        if (g.cann > 0 && !allyTo) {
+            const cm = cannonsMoved(player);
+            cm[toId] = (cm[toId] || 0) + g.cann;
+            if (cm[fromId]) cm[fromId] = Math.min(cm[fromId], E().cann(from));
         }
         E().redrawProvince(from);
         E().redrawProvince(to);
@@ -7255,6 +7298,8 @@
         n = ordM.n;
         if (!(n > 0)) return fail('Indica quanti soldati inviare.');
         const ordErrM = orderFail(from, ordM); if (ordErrM) return ordErrM;
+        if (ordM.cann > 0)
+            return fail('I cannoni non partono col corpo di spedizione (Tipo B): si spostano solo verso una provincia confinante.');
         if (!mobili) return garrisonFail(from);
         if (n > mobili)
             return fail('Da ' + R().provinceLabel(from) + ' puoi inviarne al massimo ' + mobili + ': uno resta sempre a presidiare.');
@@ -7978,7 +8023,7 @@
         // marciare in aiuto in fase d'attacco invece di colpire.
         askReinforcements, cancelHelp, sendReinforcements, helpInbox, helpOutbox, expireHelpRequests,
         conquestPending, resolveConquest,
-        moveTargets, moveOrigins, finalMove, generalCanMove, generalMovesDone, GENERAL_MOVES,
+        moveTargets, moveOrigins, finalMove, generalCanMove, generalMovesDone, GENERAL_MOVES, cannonsFree,
         ownAdjacent, garrisonNeutrals, neutralRaids,
         sendCorps, recallCorps, corpsOn, isFrontier, corpsAttack, corpsAttackTargets,
         showFront, hideFront, frontEnemies, frontsShownTo, canSendCorpsTo,

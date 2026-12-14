@@ -42,6 +42,7 @@ L'**Oro** NON è una risorsa di `RES`: sono le **monete** (`monete`), canale a p
 - Valore (`CANNON_*` in `battle.js`): **2** fanti in campo aperto, **1,5** in terreno chiuso; **3** contro Città/Capitale, **3,5** contro Fortezza — le mura lo RAFFORZANO (`Math.max(campo, mura)`), al contrario del Cavaliere. In **difesa** vale sempre **1,5**.
 - **Immune alla Peste** (escluso dal lotto dei morti in `GameRules.plagueVictims`) e **niente consumo di Grano/Bestiame** (`upkeepInventory` lo toglie dal conto dei fanti): non mangia e non si ammala.
 - **Resta a casa di default**: a differenza dei cavalieri, parte solo se il giocatore lo sceglie esplicitamente (`cannWanted` in `GameRules.troopsLeaving`); terzo cursore (fanti/cavalieri/cannoni) in `player-board.js`.
+- **Spostamento** **[REGOLA, utente 2026-12-14]**: il cannone si sposta solo con uno spostamento **Tipo A** verso una provincia **confinante via terra**, e **una volta sola a turno** (`player.cannoniMossi`, azzerato in `beginTurn`; `cannonMoveFail`/`cannonsFree` in `game-actions.js`). Niente spostamento a catena (Tipo B), niente corpo di spedizione, niente nave.
 - Bot: non li usano ancora.
 
 ## Costi reali (sink di risorse) — fonte: `COSTS` in `game-rules.js`

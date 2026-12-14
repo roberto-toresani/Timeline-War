@@ -100,6 +100,7 @@ const GUIDA = [
 <li><b>Tipo B</b>: <b>1 solo spostamento a catena</b>, verso una tua provincia lontana collegata via terra, <b>senza limite</b> di uomini. Esclude i Tipo A.</li>
 </ul>
 <p>Con il <b>Generale</b> uno spostamento Tipo A non ha il tetto di 5 uomini.</p>
+<p>I <b>cannoni</b> si spostano solo verso una provincia confinante (Tipo A), una volta a turno: mai a catena, in nave o col corpo di spedizione.</p>
 <p><b>Truppe a un alleato</b>: i <b>rinforzi</b> a una sua provincia confinante con le tue sono uno spostamento <b>Tipo A</b>; il <b>corpo di spedizione</b> sul suo fronte è lo spostamento <b>Tipo B</b>. In fase d'attacco si attacca soltanto.</p>`,
   vedi: ['generale', 'presidio', 'nave', 'corpi'] },
 

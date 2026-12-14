@@ -235,6 +235,9 @@ contiene una **Capitale o Città** del giocatore sono "collegate".
     **massimo 5 uomini** ciascuno;
   - **Tipo B** — **1 spostamento a catena** verso una tua provincia **non confinante**,
     collegata via terra attraverso il tuo territorio, **senza limite di uomini**. Esclude gli A.
+- **Cannoni** **[REGOLA, utente 2026-12-14]**: si spostano solo con uno spostamento Tipo A verso
+  una provincia **confinante via terra**, **una volta a turno**; mai a catena (Tipo B), col corpo di
+  spedizione o in nave.
 - **Truppe a un alleato** **[REGOLA, utente 2026-12-14]** — solo in fase **Sposta** (in fase
   Attacca si attacca e basta, niente "marcia in aiuto"):
   - **rinforzo** a una provincia alleata **confinante** con una tua (o via nave): gli uomini

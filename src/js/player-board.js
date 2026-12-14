@@ -4627,7 +4627,7 @@ document.addEventListener('DOMContentLoaded', () => {
         fold.appendChild(body);
         box.appendChild(fold);
 
-        const pick = squadInputs(path, mobili);
+        const pick = squadInputs(path, mobili, undefined, GA().cannonsFree ? GA().cannonsFree(player, path.id) : undefined);
         const row = pick.el;
         if (pick.input) pick.input.title = 'Soldati da spostare (ne resta almeno 1)';
         row.insertAdjacentHTML('beforeend', '<span class="bp-act-cost">di ' + mobili + '</span>');
@@ -5616,7 +5616,7 @@ document.addEventListener('DOMContentLoaded', () => {
         // CANNONI (dal ciclo V) restano a casa di default: terzo cursore a 0.
         const C = R.engine.cav(path), K = R.engine.cann(path), F = R.countPiece(path, 'soldato') - C - K;
         const cav = Math.min(C, max);
-        order = { kind, fromId: path.id, target, max, F, C, K, cav, cann: 0, fanti: Math.max(0, max - cav), n: max };
+        order = { kind, fromId: path.id, target, max, F, C, K: cannonsMovable(player, kind, path, target), cav, cann: 0, fanti: Math.max(0, max - cav), n: max };
         render();
     }
 
@@ -5654,6 +5654,15 @@ document.addEventListener('DOMContentLoaded', () => {
         orderRaf = requestAnimationFrame(trackOrderHud);
     }
 
+    // I CANNONI NEGLI SPOSTAMENTI (regola dell'utente 2026-12-14): partono solo
+    // con uno spostamento Tipo A verso una confinante via terra, una volta a
+    // turno — niente catena, nave o corpo di spedizione. In attacco, tutti.
+    function cannonsMovable(player, kind, path, t) {
+        if (kind !== 'sposta') return R.engine.cann(path);
+        if (!t || t.viaCatena || t.soloCorpo || (t.viaMare && !t.viaTerra)) return 0;
+        return GA().cannonsFree ? GA().cannonsFree(player, path.id) : R.engine.cann(path);
+    }
+
     function renderOrderHud(player) {
         if (!orderHud) return;
         // L'ordine vale solo per la provincia, la fase e il turno in cui è nato.
@@ -5668,8 +5677,8 @@ document.addEventListener('DOMContentLoaded', () => {
         order.target = orderTargets.get(order.target.id);      // dati freschi
         order.max = orderMax(order.kind, path, order.target);
         order.C = R.engine.cav(path);
-        order.K = R.engine.cann(path);
-        order.F = R.countPiece(path, 'soldato') - order.C - order.K;
+        order.F = R.countPiece(path, 'soldato') - order.C - R.engine.cann(path);
+        order.K = cannonsMovable(player, order.kind, path, order.target);
         order.cann = Math.max(0, Math.min(order.cann || 0, order.K, order.max));
         order.cav = Math.max(0, Math.min(order.cav || 0, order.C, order.max - order.cann));
         order.fanti = Math.max(0, Math.min(order.fanti || 0, order.F, order.max - order.cav - order.cann));
@@ -5853,8 +5862,12 @@ document.addEventListener('DOMContentLoaded', () => {
     // se alla partenza non ci sono cavalieri. `onChange` si chiama a ogni modifica.
     // Restituisce { el, n(), cav(), fit(tetto) }: `cav()` è undefined senza
     // cavalieri (nessuna scelta da passare al motore).
-    function squadInputs(path, tetto, onChange) {
-        const C = R.engine.cav(path), K = R.engine.cann(path), F = R.countPiece(path, 'soldato') - C - K;
+    // `cannMax` (facoltativo): quanti cannoni possono partire — negli
+    // spostamenti solo quelli che non si sono ancora mossi (cannonsFree).
+    function squadInputs(path, tetto, onChange, cannMax) {
+        const Ktot = R.engine.cann(path);
+        const C = R.engine.cav(path), F = R.countPiece(path, 'soldato') - C - Ktot;
+        const K = cannMax === undefined ? Ktot : Math.max(0, Math.min(Ktot, cannMax));
         const el = document.createElement('div');
         el.className = 'bp-act-row bp-squad-row';
         if (!C && !K) {
