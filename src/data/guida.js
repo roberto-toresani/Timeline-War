@@ -270,7 +270,7 @@ const GUIDA = [
   testo: `<p>Costo: <b>1500 monete + 6 Pietra + 4 Legno + 4 Argilla + 2 Bestiame + 2 Grano</b>.</p>
 <ul>
 <li>Difesa <b>+2</b>.</li>
-<li>Ogni turno <b>+1 soldato</b> nella sua provincia e <b>+1 in ogni tua provincia confinante</b>.</li>
+<li>Ogni turno <b>fino a 5 soldati</b>: +1 nella sua provincia e <b>+1 in fino a 4 tue province confinanti</b>, le più sguarnite.</li>
 <li>Non si costruisce dove c'è già una Capitale, una Città o un Mercato.</li>
 </ul>`,
   vedi: ['mura', 'reclute'] },

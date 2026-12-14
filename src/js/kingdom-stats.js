@@ -101,17 +101,26 @@
     //    Popolarità. Il giocatore le distribuisce come vuole fra le sue province,
     //    e finché è il suo turno può anche ritirarle e rimetterle altrove.
     //  - VINCOLATE: quelle prodotte da un edificio (Capitale +1, Città +1,
-    //    Fortezza +1 lì e +1 per confinante). Nascono nella provincia indicata e lì devono restare.
+    //    Fortezza max 5: +1 lì e +1 a 4 confinanti). Nascono nella provincia indicata e lì devono restare.
     // Il modificatore di Popolarità morde solo il mucchio libero (che non scende
     // sotto zero): non può cancellare la guarnigione di una Fortezza.
-    // FORTEZZA (regola dell'utente 2026-11-27, prima +5 nella sua provincia):
-    // ogni turno +1 soldato nella provincia della Fortezza e +1 in OGNI provincia
-    // del regno che le confina via terra. Due Fortezze vicine sommano. Serve lo
-    // snapshot con `vicini` (id dei confinanti via terra); senza, conta solo la
-    // provincia della Fortezza. Ritorna { total, perProvincia: {id: n} }.
+    // FORTEZZA (regola dell'utente 2026-11-27, ritoccata 2026-12-14):
+    // ogni Fortezza produce AL MASSIMO FORTEZZA_MAX (5) soldati IN TUTTO:
+    // +1 nella sua provincia e +1 in fino a 4 province del regno che le
+    // confinano via terra, scegliendo le PIÙ SGUARNITE (meno fanti; a pari
+    // merito, ordine stabile per id). Due Fortezze vicine sommano, ognuna
+    // sceglie le sue. Serve lo snapshot con `vicini` (id dei confinanti via
+    // terra); senza, conta solo la provincia della Fortezza.
+    // Ritorna { total, perProvincia: {id: n} }.
+    const FORTEZZA_MAX = 5;
     function fortressYield(provinces) {
         const list = provinces || [];
-        const mine = new Set(list.map(p => p.id));
+        const byId = new Map(list.map(p => [p.id, p]));
+        const garrison = p => {
+            let n = 0;
+            (p.pieces || []).forEach(e => { if (e.type === 'soldato') n += e.count; });
+            return n;
+        };
         const perProvincia = {};
         let total = 0;
         const add = (id, n) => { perProvincia[id] = (perProvincia[id] || 0) + n; total += n; };
@@ -119,7 +128,12 @@
             const forts = countUnits([p]).fortezza;
             if (!forts) return;
             add(p.id, forts);
-            (p.vicini || []).forEach(v => { if (v !== p.id && mine.has(v)) add(v, forts); });
+            const vicini = [...new Set(p.vicini || [])]
+                .filter(v => v !== p.id && byId.has(v))
+                .map(v => ({ id: v, g: garrison(byId.get(v)) }))
+                .sort((a, b) => (a.g - b.g) || String(a.id).localeCompare(String(b.id)))
+                .slice(0, FORTEZZA_MAX - 1);   // 1 è già andato alla Fortezza
+            vicini.forEach(v => add(v.id, forts));
         });
         return { total, perProvincia };
     }
@@ -164,7 +178,7 @@
         }
         breakdown.push(
             { label: cities + ' città (Capitale inclusa)', value: fromCities, vincolata: true },
-            { label: units.fortezza + (units.fortezza === 1 ? ' fortezza' : ' fortezze') + ' (+1 lì e +1 per tua confinante)', value: fromForts, vincolata: true }
+            { label: units.fortezza + (units.fortezza === 1 ? ' fortezza' : ' fortezze') + ' (max 5: +1 lì e +1 a 4 confinanti più sguarnite)', value: fromForts, vincolata: true }
         );
         const libere = Math.max(0, fromProvinces + fromPop);
         const vincolate = fromCities + fromForts;

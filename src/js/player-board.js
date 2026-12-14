@@ -2601,7 +2601,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function renderArmy(owned, units, pop, capitalPath, connectedSet) {
         setText('bp-prov-owned', owned.length);
         setText('bp-prov-connected', connectedSet.size);
-        // Fortezze: +1 lì e +1 in ogni tua confinante — servono i confinanti.
+        // Fortezze: max 5 a testa, +1 lì e +1 a 4 confinanti più sguarnite — servono i confinanti.
         const fy = KingdomStats.fortressYield(owned.map(p => ({
             id: p.id, pieces: R.piecesOf(p), vicini: R.engine.landNeighbors(p.id)
         })));
@@ -8650,7 +8650,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // ---------- schieramento automatico dei rinforzi obbligatori ----------
     // (richiesta dell'utente) I rinforzi OBBLIGATORI (Capitale +1, Città +1,
-    // Fortezza +1 lì e +1 per confinante) hanno una destinazione sola: non c'è niente da decidere, e
+    // Fortezza max 5: +1 lì e +1 a 4 confinanti) hanno una destinazione sola: non c'è niente da decidere, e
     // nemmeno da confermare. A inizio turno si posano TUTTI da soli, senza
     // pop-up né avviso: il giocatore se li ritrova già al loro posto. Una
     // volta per turno.

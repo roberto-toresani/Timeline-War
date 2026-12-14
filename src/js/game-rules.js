@@ -49,7 +49,7 @@
         barca:       'Collega o espande verso province marittime e isole. Solo su costa.',
         capitale:    'La prima costa 500 monete e nessun uomo. Una sola per regno (spostabile per 500). Attiva raccolta e Popolarità, difesa +1, paga le tasse, +1 soldato/turno, dà una strada gratuita.',
         citta:       'Capitale secondaria: difesa +1, paga le tasse, +1 soldato/turno. Alla costruzione dà +1 Pietra.',
-        fortezza:    'Difesa +2. Ogni turno +1 soldato nella sua provincia e +1 in ogni tua provincia confinante. Non dove c\'è già Capitale o Città.',
+        fortezza:    'Difesa +2. Ogni turno fino a 5 soldati: +1 nella sua provincia e +1 in fino a 4 tue province confinanti, le più sguarnite. Non dove c\'è già Capitale o Città.',
         vascello:    'Solo su costa. Portata 170 negli oceani, 120 nei mari; porta 15 uomini.',
         mercato:     'Apre i commerci: scambio con l\'estero al rapporto 2:1 e trattative con gli altri regni.',
         generale:    'Vale 2 soldati in battaglia, in difesa della sua provincia e quando guida un assalto. Cade per ultimo: muore solo se cadono tutti i suoi uomini (o se la sua provincia viene presa). Nella Capitale dà +1 alla Sicurezza. Negli spostamenti porta con sé quanti uomini vuoi (niente tetto di 5) e può muoversi 2 volte di fila nello stesso turno. La peste non lo colpisce.',

@@ -66,7 +66,7 @@ Reclutare e costruire sono già sink ricorrenti: oltre alle monete spendono riso
 
 ## Bonus costruzioni e territorio
 - Strada: collega province adiacenti per la raccolta e la portata truppe.
-- Fortezza: difesa **+2** in battaglia (`GameRules.FORT_BONUS`); ogni turno **+1 soldato** nella sua provincia e **+1 in ogni tua provincia confinante** (`KingdomStats.fortressYield`).
+- Fortezza: difesa **+2** in battaglia (`GameRules.FORT_BONUS`); ogni turno **fino a 5 soldati in tutto**: +1 nella sua provincia e **+1 in fino a 4 tue province confinanti**, scelte fra le più sguarnite (meno fanti; `KingdomStats.fortressYield`, `FORTEZZA_MAX`).
 - Generale: vale 2 soldati in battaglia, in difesa e quando guida un assalto (`conGenerale` di `attack`, `genA` in `battle.js`); cade per ultimo — muore solo se non resta nessun superstite o con la provincia (regola dell'utente 2026-12-02); negli spostamenti porta quanti uomini vuoi e fa 2 spostamenti di fila (→ `GAME_DESIGN.md §5.2`); immune alla peste.
 - Veliero: portata **170 negli oceani, 120 nei mari** (`VESSEL_SEA_COST` in `sea-routes.js`).
 - Il **Porto non esiste**: le navi si costruiscono su qualsiasi provincia costiera.
