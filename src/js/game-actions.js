@@ -1242,7 +1242,12 @@
             //     obiettivi ce li hanno. I bot le spendono da sé (deployPlan).
             //     Chi ha un binario (i Selgiuchidi dal ciclo IV) non la prende più:
             //     un ciclo a zero obiettivi non deve valere 5 reclute di consolazione.
-            if (leva === 0 && DC() && !OB().chapterCount(player.name)) {
+            // Conta il binario del ciclo CHE SI CHIUDE: il Portogallo, il Mali e
+            // i Mongoli hanno il primo capitolo al ciclo V, e il IV lo chiudono
+            // ancora con la leva di dottrina.
+            const conBinario = OB().hasChapterFor
+                ? OB().hasChapterFor(player.name, chiuso) : OB().chapterCount(player.name) > 0;
+            if (leva === 0 && DC() && !conBinario) {
                 const bonus = DC().cycleLevy(player.name);
                 if (bonus > 0) {
                     player.recluteDaSchierare = (player.recluteDaSchierare || 0) + bonus;

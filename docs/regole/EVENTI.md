@@ -39,7 +39,8 @@ Province: Tabriz, Urmia, Erzurum, Diyarbakir (6 uomini). Marcia → Terra Santa 
 ## Impero Cinese (turno 37)
 - Shanxi, Beijing, Zhili (5 uomini ciascuna), 1500 monete, giallo imperiale `#e3a400`, fede dharmica; mete Henan, Shandong, Xian, Nanjing.
 - Nato a partita in corso al turno 37 (fatto nascere sul vivo e messo in coda al giro).
-- Obiettivi ciclo IV (facili): 2 province fra Henan/Shandong/Xian/Nanjing (5) · 1000 monete (3) · Sicurezza 3 (2) · Bonus: 6 province in tutto (5). Fuori dal tabellone del prestigio.
+- Obiettivi ciclo IV (facili): 2 province fra Henan/Shandong/Xian/Nanjing (5) · 1000 monete (3) · Sicurezza 3 (2) · Bonus: 12 province in tutto (5). Fuori dal tabellone del prestigio.
+- Obiettivi ciclo V: Ningxia e Alxa ai Mongoli (5) · 4 province della Cina di mezzo (3) · un Mercato (2) (`docs/CICLO5_RICERCA.md`).
 
 ## Regno di Ayutthaya (turno 35)
 - Kachin, Yunnan, Shan (5 uomini ciascuna), 1500 monete, arancione scuro `#c2570c`, fede dharmica; mete Chiang_Mai, Laos, Burma, Pegu, Bangkok.

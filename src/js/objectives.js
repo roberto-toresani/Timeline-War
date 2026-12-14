@@ -243,6 +243,9 @@
     const GIAPPONE_ISOLE = new Set(['Kyushu', 'Chubu', 'Kanto', 'Tohoku']);
     const COREA_SUD = new Set(['Busan', 'Yangho', 'Seoul']);
     const CINA_NORD = new Set(['Henan', 'Shandong', 'Xian', 'Nanjing']);
+    // Ciclo V (docs/CICLO5_RICERCA.md): le province francesi sulla Manica e la Cina di mezzo.
+    const CANALE_FR = new Set(['Normandy', 'Picardy', 'French_Low_Countries', 'Wallonia']);
+    const CINA_CENTRO = new Set(['Shandong', 'Jiangsu', 'Suzhou', 'Zhejiang', 'Eastern_Hubei', 'Western_Hubei']);
     // Regioni dei mazzi del single player (js/objectives-solo.js).
     const FIANDRE = new Set(['Flanders', 'French_Low_Countries', 'Wallonia', 'Lowlands', 'Holland', 'Gelre']);
     const ITALIA_SUD_SICILIA = new Set(['Abruzzo', 'Campania', 'Apulia', 'Calabria', 'Sicily']);
@@ -254,7 +257,7 @@
 
     const SETS = {
         STRETTO, STEPPA_NERA, DALMAZIA_HU, ARABIA_INTERA, REGNO_INGLESE, FINLANDIA, INDIA_KHALJI, GIAPPONE_ISOLE,
-        COREA_SUD, CINA_NORD, FIANDRE, ITALIA_SUD_SICILIA, SAHEL, NORDAFRICA, CARAIBI, ISOLE_MED, POLONIA_EST_RUTENIA,
+        COREA_SUD, CINA_NORD, CANALE_FR, CINA_CENTRO, FIANDRE, ITALIA_SUD_SICILIA, SAHEL, NORDAFRICA, CARAIBI, ISOLE_MED, POLONIA_EST_RUTENIA,
         ITALIA_FED, EGYPT_SINAI, NORVEGIA,
         ANDALUS, IBERIA, BRITISH, MED_FR, ADRIATIC, LEVANT, NORMANDY_FR, GREECE, EGYPT,
         ISLANDS, HOLY_LAND, IRELAND, FRANCIA, AMERICA, INDIE,
@@ -728,26 +731,24 @@
                   testo: () => 'Le città fanno lega col re: chiudi il ciclo con una politica fortemente a favore del popolo.',
                   check: () => 'politica del regno fortemente verso il popolo (grado 2)' }
             ] },
-            // Ciclo V — Granada cade (1492) e comincia l'Atlantico: la Reconquista
-            // si compie proprio mentre parte la storia dopo. Il legno chiesto al
-            // Secondario è quello del Veliero (`COSTS.vascello`: 10 legno) — il
-            // capitolo dopo.
-            { ciclo: 5, epoca: '1400-1499', tema: 'Granada e l’Atlantico', voci: [
-                { id: 'ca5-1', tipo: 'navale', titolo: 'Granada cade',
-                  tmpl: 'naviTipo', arg: { tipo: 'vascello' },
-                  n: { resistere: 1, avanzare: 1, eccedere: 2, passo: 1 },
-                  testo: n => n > 1 ? `Vara ${n} Velieri per l’Atlantico.` : 'Costruisci un Veliero per l’Atlantico.',
-                  check: n => `Velieri posseduti ≥ ${n}` },
-                { id: 'ca5-2', tipo: 'crescita', titolo: 'Il regno che prospera',
+            // Ciclo V — Colombo sbarca nelle Americhe (1492) e Alfonso V prende Napoli (1442).
+            // Granada in partita è già castigliana. Voci FISSE (docs/CICLO5_RICERCA.md, rev. utente 2026-12-13).
+            { ciclo: 5, epoca: '1400-1499', tema: 'Colombo e Napoli', voci: [
+                { id: 'ca5-1', tipo: 'navale', titolo: 'Colombo, 1492', fisso: true,
+                  tmpl: 'regione', arg: { set: 'CARAIBI', viaSea: true },
+                  n: { avanzare: 2 },
+                  testo: n => `Varca l’oceano col Veliero: possiedi ${n} province dei Caraibi (Cuba, Haiti, Santo Domingo, Indie occidentali).`,
+                  check: n => `province di CARAIBI possedute ≥ ${n}` },
+                { id: 'ca5-2', tipo: 'espansione', titolo: 'Alfonso il Magnanimo', fisso: true,
+                  tmpl: 'province', arg: { ids: ['Apulia', 'Abruzzo', 'Calabria'] },
+                  n: { avanzare: 0 },
+                  testo: n => `Prendi il Regno di Napoli: conquista Apulia, Abruzzo e Calabria.`,
+                  check: n => `Apulia, Abruzzo e Calabria possedute` },
+                { id: 'ca5-3', tipo: 'crescita', titolo: 'Il regno di Isabella', fisso: true,
                   tmpl: 'benessere', arg: {},
-                  n: { resistere: 2, avanzare: 3, eccedere: 4, passo: 1 },
-                  testo: n => `Tieni il Benessere del regno al livello ${n}.`,
-                  check: n => `Benessere ≥ ${n}` },
-                { id: 'ca5-3', tipo: 'navale', titolo: 'L’oste del Veliero',
-                  tmpl: 'naveGuarnigione', arg: {},
-                  n: { resistere: 10, avanzare: 15, eccedere: 20, passo: 2 },
-                  testo: n => `Raduna ${n} uomini nella provincia dove è ancorato il Veliero.`,
-                  check: n => `una provincia con una nave e soldati ≥ ${n}` }
+                  n: { avanzare: 4 },
+                  testo: n => `Porta il Benessere del regno al livello ${n}.`,
+                  check: n => `Benessere ≥ ${n}` }
             ] },
             // Ciclo VI — l'impero dove non tramonta il sole: il Veliero E
             // l'approdo insieme (`tutti`), perché la spedizione non è la nave in
@@ -900,33 +901,24 @@
                   testo: n => `Prima che arrivi la Peste: costruisci ${n} migliorie di Sanità sulla Capitale.`,
                   check: n => `migliorie di Sanità attive sulla Capitale ≥ ${n}` }
             ] },
-            // Ciclo V — Giovanna d'Arco (1429): l'inglese è cacciato, la Francia
-            // riprende per intero le terre normanne. Il secondario mette da parte
-            // l'oro delle guerre d'Italia del capitolo dopo.
-            { ciclo: 5, epoca: '1400-1499', tema: 'Cacciare l’inglese', voci: [
-                // TRABOCCAMENTO: se l'inglese è già cacciato prima che il
-                // capitolo nasca, la corona guarda alle Alpi in anticipo — è
-                // solo un cycle prima del vero 1494 di Carlo VIII (cap6, "Le
-                // guerre d'Italia"), quindi resta storicamente credibile.
-                { id: 'fr5-1', tipo: 'espansione', titolo: 'Giovanna d’Arco',
-                  tmpl: 'regione', arg: { set: 'NORMANDY_FR', oltre: 'ITALIA_NORD' },
-                  n: { resistere: 4, avanzare: 6, eccedere: 6, passo: 1 },
-                  testo: n => `Caccia l’inglese dal suolo di Francia: possiedi tutte e 6 le province normanne, fiamminghe, aquitane e borgognone.`,
-                  check: n => `province di NORMANDY_FR possedute ≥ ${n}`,
-                  nOltre: { resistere: 1, avanzare: 2, eccedere: 4, passo: 1 },
-                  titoloOltre: 'Il richiamo dell’Italia',
-                  testoOltre: n => `Il suolo di Francia è già libero: scendi oltre le Alpi — possiedi ${pl(n, 'una provincia', 'province')} del Nord Italia.`,
-                  checkOltre: n => `province di ITALIA_NORD possedute ≥ ${n}` },
-                { id: 'fr5-2', tipo: 'economia', titolo: 'Il tesoro per l’Italia',
-                  tmpl: 'oro', arg: {},
-                  n: { resistere: 1200, avanzare: 2000, eccedere: 3000, passo: 300 },
-                  testo: n => `Conserva ${n} monete d’oro.`,
-                  check: n => `monete ≥ ${n}` },
-                { id: 'fr5-3', tipo: 'crescita', titolo: 'Il regno che si rialza',
-                  tmpl: 'popolarita', arg: {},
-                  n: { resistere: 3, avanzare: 4, eccedere: 5, passo: 1 },
-                  testo: n => `Chiudi il ciclo con una Popolarità di livello ${n}.`,
-                  check: n => `Popolarità ≥ ${n}` }
+            // Ciclo V — la fine dei Cent’Anni: Orléans (1429), Formigny (1450), Castillon (1453).
+            // Fronte doppio con l’Inghilterra sulla Fiandra. Voci FISSE (docs/CICLO5_RICERCA.md, rev. utente 2026-12-13).
+            { ciclo: 5, epoca: '1400-1499', tema: 'Giovanna d’Arco e Castillon', voci: [
+                { id: 'fr5-1', tipo: 'espansione', titolo: 'Calais', fisso: true,
+                  tmpl: 'provincia', arg: { id: 'Flanders' },
+                  n: { avanzare: 8 },
+                  testo: n => `Caccia l’inglese dal continente: conquista la Fiandra e difendila con almeno ${n} uomini.`,
+                  check: n => `possiedi Flanders con soldati ≥ ${n}` },
+                { id: 'fr5-2', tipo: 'crescita', titolo: 'La gendarmeria di Carlo VII', fisso: true,
+                  tmpl: 'cavalieri', arg: {},
+                  n: { avanzare: 12 },
+                  testo: n => `Le compagnie d’ordinanza: chiudi il ciclo con ${n} cavalieri nel tuo esercito.`,
+                  check: n => `cavalieri ≥ ${n}` },
+                { id: 'fr5-3', tipo: 'crescita', titolo: 'I cannoni dei Bureau', fisso: true,
+                  tmpl: 'cannoni', arg: {},
+                  n: { avanzare: 2 },
+                  testo: n => `L’artiglieria di Castillon: chiudi il ciclo con ${n} cannoni nel tuo esercito.`,
+                  check: n => `cannoni ≥ ${n}` }
             ] },
             // Ciclo VI — le guerre d'Italia (1494 in poi): Carlo VIII e Francesco I
             // scendono oltre le Alpi. Lo stesso Nord Italia che il Sacro Romano
@@ -1075,26 +1067,28 @@
                   testo: n => `Prepara il regno alla Peste: costruisci ${n} migliorie di Sanità sulla Capitale.`,
                   check: n => `migliorie di Sanità attive sulla Capitale ≥ ${n}` }
             ] },
-            // Ciclo V — le vie del Mar Rosso: un TEATRO intero (la scala del
-            // ciclo V), non una provincia sola. Yemen e Oman insieme, e la
-            // flotta che ci arriva: prima bastava una delle due, che è quel che
-            // un regno poteva già fare al secondo ciclo.
-            { ciclo: 5, epoca: '1400-1499', tema: 'Le vie del Mar Rosso', voci: [
-                { id: 'fa5-1', tipo: 'crescita', titolo: 'Il popolo del Cairo',
-                  tmpl: 'turniPopolarita', arg: { livello: 4 },
-                  n: { resistere: 3, avanzare: 5, eccedere: 7, passo: 1 },
-                  testo: n => `Tieni una Popolarità di livello 4 per almeno ${n} turni su 10.`,
-                  check: n => `turni con Popolarità ≥ 4: almeno ${n}` },
-                { id: 'fa5-2', tipo: 'navale', titolo: 'La flotta del Mar Rosso',
-                  tmpl: 'conquisteNavali', arg: {},
-                  n: { resistere: 1, avanzare: 2, eccedere: 3, passo: 1 },
-                  testo: n => `Completa almeno ${n} conquiste via nave (sbarchi vinti).`,
-                  check: n => `conquiste navali ≥ ${n}` },
-                { id: 'fa5-3', tipo: 'espansione', titolo: 'L’emirato esteso',
-                  tmpl: 'provCount', arg: {},
-                  n: { resistere: 9, avanzare: 12, eccedere: 15, passo: 1 },
-                  testo: n => `Possiedi ${n} province in tutto l’emirato.`,
-                  check: n => `province ≥ ${n}` }
+            // Ciclo V — i Mamelucchi burji: la Nubia vassalla e le carovane del Cairo.
+            // Cipro resta ai Bizantini. Voci FISSE (docs/CICLO5_RICERCA.md, rev. utente 2026-12-13).
+            { ciclo: 5, epoca: '1400-1499', tema: 'I Mamelucchi e la Nubia', voci: [
+                { id: 'fa5-1', tipo: 'espansione', titolo: 'La porta della Nubia', fisso: true,
+                  tmpl: 'tutti', arg: {
+                      capo: { tmpl: 'provincia', arg: { id: 'Dongola' } },
+                      altri: [{ tmpl: 'provincia', arg: { id: 'Kordofan' }, soglia: 0 },
+                              { tmpl: 'provincia', arg: { id: 'Waddai' }, soglia: 0 }]
+                  },
+                  n: { avanzare: 4 },
+                  testo: n => `Scendi lungo il Nilo: conquista Dongola, Kordofan e Waddai, Dongola con almeno ${n} uomini.`,
+                  check: n => `Kordofan e Waddai possedute, Dongola con soldati ≥ ${n}` },
+                { id: 'fa5-2', tipo: 'crescita', titolo: 'I mamelucchi di Barsbay', fisso: true,
+                  tmpl: 'cavalieri', arg: {},
+                  n: { avanzare: 10 },
+                  testo: n => `Chiudi il ciclo con ${n} cavalieri nel tuo esercito.`,
+                  check: n => `cavalieri ≥ ${n}` },
+                { id: 'fa5-3', tipo: 'economia', titolo: 'Le carovane del Cairo', fisso: true,
+                  tmpl: 'rottaCommerciale', arg: {},
+                  n: { avanzare: 5 },
+                  testo: n => `Concludi ${n} scambi commerciali nel ciclo.`,
+                  check: n => `scambi nel ciclo ≥ ${n}` }
             ] },
             // Ciclo VI — il CANCELLO DI SPESA del binario dei Mori: la
             // cittadella del Cairo. Una Fortezza costa 2000 monete e sei
@@ -1260,33 +1254,24 @@
                   testo: n => `Porta il Benessere del regno al livello ${n}.`,
                   check: n => `Benessere ≥ ${n}` }
             ] },
-            // Ciclo V — l'Irlanda intera, e una Città a tenerla. È il capitolo
-            // più caro del binario ed è voluto (regola dell'utente): prenderla
-            // tutta costa l'esercito che sta in Francia, quindi è QUI che
-            // l'Inghilterra molla il continente. Il legno serve al capitolo dopo:
-            // un Veliero ne vuole 10 (GameRules.COSTS.vascello).
-            { ciclo: 5, epoca: '1400-1499', tema: 'L’Irlanda', voci: [
-                { id: 'in5-1', tipo: 'espansione', titolo: 'Conquistare l’Irlanda',
-                  tmpl: 'regione', arg: { set: 'IRELAND' },
-                  n: { resistere: 2, avanzare: 4, eccedere: 4, passo: 1 },
-                  testo: n => `Conquista tutte le province irlandesi: possiedi ${n} delle 4.`,
-                  check: n => `province irlandesi possedute ≥ ${n}` },
-                { id: 'in5-2', tipo: 'economia', titolo: 'Il legname per la flotta',
-                  tmpl: 'scorte', arg: { res: 'legno' },
-                  n: { resistere: 6, avanzare: 10, eccedere: 14, passo: 2 },
-                  testo: n => `Immagazzina ${n} scorte di legno.`,
-                  check: n => `scorte di legno ≥ ${n}` },
-                // Qui c'era «possiedi 9 province britanniche», che a un regno
-                // arrivato al capitolo V era già in tasca da venti turni (regola
-                // dell'utente): un Terziario non deve essere un obiettivo vecchio
-                // rifatto. Il Benessere invece si perde davvero mentre si
-                // conquista — l'esercito che sbarca in Irlanda è quello che non
-                // sta costruendo strade.
-                { id: 'in5-3', tipo: 'economia', titolo: 'Il tesoro per il Veliero',
-                  tmpl: 'oro', arg: {},
-                  n: { resistere: 1400, avanzare: 2200, eccedere: 3200, passo: 300 },
-                  testo: n => `Immagazzina ${n} monete d’oro.`,
-                  check: n => `monete ≥ ${n}` }
+            // Ciclo V — Azincourt (1415), Troyes (1420), Calais inglese fino al 1558.
+            // Fronte doppio con la Francia. Voci FISSE (docs/CICLO5_RICERCA.md, rev. utente 2026-12-13).
+            { ciclo: 5, epoca: '1400-1499', tema: 'Azincourt e Calais', voci: [
+                { id: 'in5-1', tipo: 'espansione', titolo: 'Azincourt', fisso: true,
+                  tmpl: 'regioneGuarnigioni', arg: { set: 'CANALE_FR', soglia: 6 },
+                  n: { avanzare: 1 },
+                  testo: n => `Torna in Francia: possiedi una provincia fra Normandia, Piccardia, Bassi Paesi francesi e Vallonia, con almeno 6 uomini.`,
+                  check: n => `province di CANALE_FR con soldati ≥ 6: almeno ${n}` },
+                { id: 'in5-2', tipo: 'economia', titolo: 'Le lane di Calais', fisso: true,
+                  tmpl: 'mercatoProvincia', arg: { id: 'Flanders' },
+                  n: { avanzare: 1 },
+                  testo: n => `Lo staple della lana: costruisci un Mercato in Fiandra.`,
+                  check: n => `un Mercato a Flanders` },
+                { id: 'in5-3', tipo: 'crescita', titolo: 'La pace dei Tudor', fisso: true,
+                  tmpl: 'sicurezza', arg: {},
+                  n: { avanzare: 5 },
+                  testo: n => `Dopo le Due Rose: porta la Sicurezza del regno al livello ${n}.`,
+                  check: n => `Sicurezza ≥ ${n}` }
             ] },
             // Ciclo VI — il Veliero, entro la fine del secolo. È l'unica chiglia
             // che attraversi un oceano (§9.2): senza, i due capitoli successivi
@@ -1432,32 +1417,24 @@
                   testo: () => 'Concedi la Bolla d’Oro ai principi elettori: chiudi il ciclo con una politica fortemente a favore della nobiltà.',
                   check: () => 'politica del regno fortemente verso la nobiltà (grado 2)' }
             ] },
-            // Ciclo V — gli Asburgo: la casa d'Austria sale, e con lei l'Impero
-            // mette radici a est. Il Benessere prepara il terreno prima che la
-            // fede si spezzi al capitolo dopo — si governa mentre si può ancora.
+            // Ciclo V — Federico III e Mattia Corvino si contendono l’Austria (Vienna 1485).
+            // Fronte doppio con l’Ungheria. Voci FISSE (docs/CICLO5_RICERCA.md, rev. utente 2026-12-13).
             { ciclo: 5, epoca: '1400-1499', tema: 'Gli Asburgo', voci: [
-                // SCALABILE (regola dell'utente): la regione AUSTRIA_EST col
-                // ratchet, non l'elenco fisso Austria/Moravia. Trabocca verso la
-                // Pannonia (l'Ungheria asburgica) per chi tiene già le terre austriache.
-                { id: 'sr5-1', tipo: 'espansione', titolo: 'Gli Asburgo',
-                  tmpl: 'regione', arg: { set: 'AUSTRIA_EST', oltre: 'PANNONIA' },
-                  n: { resistere: 2, avanzare: 3, eccedere: 4, passo: 1 },
-                  testo: n => `La casa d’Austria mette radici a est: possiedi ${pl(n, 'una provincia', 'province')} fra le terre austriache (Austria, Bohemia, Moravia, Silesia, Styria, Tyrol).`,
-                  check: n => `province di AUSTRIA_EST possedute ≥ ${n}`,
-                  nOltre: { resistere: 1, avanzare: 2, eccedere: 3, passo: 1 },
-                  titoloOltre: 'Oltre l’Austria, in Pannonia',
-                  testoOltre: n => `Le terre austriache sono già imperiali: scendi in Ungheria — possiedi ${pl(n, 'una provincia', 'province')} pannoniche.`,
-                  checkOltre: n => `province di PANNONIA possedute ≥ ${n}` },
-                { id: 'sr5-2', tipo: 'crescita', titolo: 'Il regno che prospera',
-                  tmpl: 'benessere', arg: {},
-                  n: { resistere: 2, avanzare: 3, eccedere: 4, passo: 1 },
-                  testo: n => `Tieni il Benessere del regno al livello ${n}.`,
-                  check: n => `Benessere ≥ ${n}` },
-                { id: 'sr5-3', tipo: 'economia', titolo: 'Il tesoro degli Asburgo',
-                  tmpl: 'oro', arg: {},
-                  n: { resistere: 1500, avanzare: 2400, eccedere: 3600, passo: 400 },
-                  testo: n => `Conserva ${n} monete d’oro.`,
-                  check: n => `monete ≥ ${n}` }
+                { id: 'sr5-1', tipo: 'espansione', titolo: 'Federico III a Vienna', fisso: true,
+                  tmpl: 'province', arg: { ids: ['Austria', 'Styria', 'Bohemia'] },
+                  n: { avanzare: 10 },
+                  testo: n => `Le terre degli Asburgo: tieni Austria, Stiria e Boemia con almeno ${n} uomini ciascuna.`,
+                  check: n => `Austria, Styria e Bohemia possedute, ognuna con soldati ≥ ${n}` },
+                { id: 'sr5-2', tipo: 'crescita', titolo: 'Wiener Neustadt', fisso: true,
+                  tmpl: 'fortezza', arg: {},
+                  n: { avanzare: 1 },
+                  testo: n => `La residenza fortificata di Federico III: costruisci una Fortezza.`,
+                  check: n => `possiedi una Fortezza` },
+                { id: 'sr5-3', tipo: 'crescita', titolo: 'La pace perpetua di Worms', fisso: true,
+                  tmpl: 'popolarita', arg: {},
+                  n: { avanzare: 4 },
+                  testo: n => `Chiudi il ciclo con una Popolarità di livello ${n}.`,
+                  check: n => `Popolarità ≥ ${n}` }
             ] },
             // Ciclo VI — la fede spezzata: la Riforma (nel calendario compresso
             // del gioco è già accaduta, §Religione) lascia l'Impero diviso. Qui
@@ -1612,24 +1589,24 @@
                   testo: n => `Porta il Benessere del regno al livello ${n}.`,
                   check: n => `Benessere ≥ ${n}` }
             ] },
-            // Ciclo V — l'unione con la Lituania e Grunwald (1410): i Cavalieri
-            // Teutonici sono fermati, la costa baltica si apre.
-            { ciclo: 5, epoca: '1400-1499', tema: 'L’unione e Grunwald', voci: [
-                { id: 'po5-1', tipo: 'espansione', titolo: 'Grunwald',
-                  tmpl: 'provCount', arg: {},
-                  n: { resistere: 9, avanzare: 12, eccedere: 15, passo: 1 },
-                  testo: n => `Dopo Grunwald il regno cresce: espanditi fino a ${n} province.`,
-                  check: n => `province ≥ ${n}` },
-                { id: 'po5-2', tipo: 'economia', titolo: 'Il granaio d’Europa',
-                  tmpl: 'scorte', arg: { res: 'grano' },
-                  n: { resistere: 6, avanzare: 10, eccedere: 14, passo: 2 },
-                  testo: n => `Immagazzina ${n} scorte di grano.`,
-                  check: n => `scorte di grano ≥ ${n}` },
-                { id: 'po5-3', tipo: 'crescita', titolo: 'Il popolo dell’unione',
-                  tmpl: 'popolarita', arg: {},
-                  n: { resistere: 3, avanzare: 4, eccedere: 5, passo: 1 },
-                  testo: n => `Assicura una Popolarità di livello ${n}.`,
-                  check: n => `Popolarità ≥ ${n}` }
+            // Ciclo V — Grunwald (1410), Vitoldo prende Smolensk (1404).
+            // Fronte doppio con la Rus’. Voci FISSE (docs/CICLO5_RICERCA.md, rev. utente 2026-12-13).
+            { ciclo: 5, epoca: '1400-1499', tema: 'Grunwald e Vitoldo', voci: [
+                { id: 'po5-1', tipo: 'espansione', titolo: 'Vitoldo a Smolensk', fisso: true,
+                  tmpl: 'province', arg: { ids: ['Smolensk', 'Mogilev'] },
+                  n: { avanzare: 3 },
+                  testo: n => `Spingi la Lituania a oriente: conquista Smolensk e Mogilev e difendile con almeno ${n} uomini ciascuna.`,
+                  check: n => `Smolensk e Mogilev possedute, ognuna con soldati ≥ ${n}` },
+                { id: 'po5-2', tipo: 'crescita', titolo: 'Gli ussari alati', fisso: true,
+                  tmpl: 'cavalieri', arg: {},
+                  n: { avanzare: 10 },
+                  testo: n => `Chiudi il ciclo con ${n} cavalieri nel tuo esercito.`,
+                  check: n => `cavalieri ≥ ${n}` },
+                { id: 'po5-3', tipo: 'economia', titolo: 'Il legname di Danzica', fisso: true,
+                  tmpl: 'scorte', arg: { res: 'legno' },
+                  n: { avanzare: 15 },
+                  testo: n => `Conserva ${n} scorte di legno.`,
+                  check: n => `scorte di legno ≥ ${n}` }
             ] },
             // Ciclo VI — il granaio d'Europa (1500s, età dell'oro del grano
             // polacco): il ciclo del commercio granario riempie l'erario.
@@ -1786,31 +1763,27 @@
                   testo: n => `Chiudi il ciclo con ${n} cavalieri nel tuo esercito.`,
                   check: n => `cavalieri ≥ ${n}` }
             ] },
-            // Ciclo V — la Rus' si spinge a oriente, oltre il Volga. Il nome
-            // non chiama in causa nessun khanato: la meta è la terra.
-            { ciclo: 5, epoca: '1400-1499', tema: 'Oltre il Volga', voci: [
-                { id: 'ru5-1', tipo: 'espansione', titolo: 'Oltre il Volga',
-                  tmpl: 'regione', arg: { set: 'EST_RUSSO' },
-                  n: { resistere: 1, avanzare: 3, eccedere: 5, passo: 1 },
-                  testo: n => `Spingi la Rus’ a oriente: possiedi ${n} delle 6 terre a est di Mosca.`,
-                  check: n => `province di EST_RUSSO possedute ≥ ${n}` },
-                // SCALABILE (regola dell'utente): la regione CAUCASO col ratchet,
-                // non l'elenco fisso Stavropol/Dagestan. Trabocca in Persia (le
-                // guerre russo-persiane) per chi tiene già tutto il Caucaso.
-                { id: 'ru5-2', tipo: 'espansione', titolo: 'Le terre orientali armate',
-                  tmpl: 'regione', arg: { set: 'CAUCASO', oltre: 'PERSIA' },
-                  n: { resistere: 1, avanzare: 2, eccedere: 4, passo: 1 },
-                  testo: n => `Scendi verso il Caucaso: possiedi ${pl(n, 'una provincia', 'province')} fra Stavropol, Dagestan, Kuban, Georgia, Azerbaigian e Armenia.`,
-                  check: n => `province del Caucaso possedute ≥ ${n}`,
-                  nOltre: { resistere: 1, avanzare: 2, eccedere: 3, passo: 1 },
-                  titoloOltre: 'Oltre il Caucaso, in Persia',
-                  testoOltre: n => `Il Caucaso è già tuo: spingiti in Persia — possiedi ${pl(n, 'una provincia', 'province')} persiane.`,
-                  checkOltre: n => `province di PERSIA possedute ≥ ${n}` },
-                { id: 'ru5-3', tipo: 'crescita', titolo: 'Il regno che prospera',
-                  tmpl: 'benessere', arg: {},
-                  n: { resistere: 3, avanzare: 4, eccedere: 5, passo: 1 },
-                  testo: n => `Tieni il Benessere del regno al livello ${n}.`,
-                  check: n => `Benessere ≥ ${n}` }
+            // Ciclo V — Ivan III: Novgorod (1478), l’Ugra (1480), Tver (1485).
+            // Fronte con Polonia, Abbasidi e Selgiuchidi. Voci FISSE (docs/CICLO5_RICERCA.md, rev. utente 2026-12-13).
+            { ciclo: 5, epoca: '1400-1499', tema: 'Ivan III', voci: [
+                { id: 'ru5-1', tipo: 'espansione', titolo: 'Novgorod', fisso: true,
+                  tmpl: 'tutti', arg: {
+                      capo: { tmpl: 'provincia', arg: { id: 'Novgorod' } },
+                      altri: [{ tmpl: 'provincia', arg: { id: 'Pskov' }, soglia: 0 }]
+                  },
+                  n: { avanzare: 3 },
+                  testo: n => `Ivan III annette le repubbliche del nord: conquista Novgorod e Pskov, Novgorod con almeno ${n} uomini.`,
+                  check: n => `Pskov posseduta, Novgorod con soldati ≥ ${n}` },
+                { id: 'ru5-2', tipo: 'crescita', titolo: 'Le città del Gran Principe', fisso: true,
+                  tmpl: 'cittaCount', arg: {},
+                  n: { avanzare: 3 },
+                  testo: n => `Fai di ${n} province delle Città.`,
+                  check: n => `Città ≥ ${n}` },
+                { id: 'ru5-3', tipo: 'economia', titolo: 'Le fiere di Novgorod', fisso: true,
+                  tmpl: 'rottaCommerciale', arg: {},
+                  n: { avanzare: 4 },
+                  testo: n => `Concludi ${n} scambi commerciali nel ciclo.`,
+                  check: n => `scambi nel ciclo ≥ ${n}` }
             ] },
             // Ciclo VI — verso oriente: Ivan il Terribile prende Kazan e
             // Astrakhan, Yermak apre la strada alla Siberia del capitolo dopo.
@@ -1961,31 +1934,23 @@
                   testo: n => `Costruisci ${n} migliorie di Sanità sulla Capitale: la Peste non fermerà più il raccolto.`,
                   check: n => `migliorie di Sanità attive sulla Capitale ≥ ${n}` }
             ] },
-            // Ciclo V — Hunyadi e l'assedio di Belgrado (1456): l'Ottomano è
-            // fermato. Il secondario mette da parte la pietra per la Fortezza
-            // che Mohács, al capitolo dopo, chiederà attorno alla Capitale.
-            { ciclo: 5, epoca: '1400-1499', tema: 'Hunyadi e Belgrado', voci: [
-                // SCALABILE (regola dell'utente): la regione AUSTRIA_EST col
-                // ratchet, non l'elenco fisso Austria/Styria. Trabocca oltre le Alpi
-                // nel Nord Italia per chi possiede già le terre austriache.
-                { id: 'un5-1', tipo: 'espansione', titolo: 'Verso le Alpi',
-                  tmpl: 'regione', arg: { set: 'AUSTRIA_EST', oltre: 'ITALIA_NORD' },
-                  n: { resistere: 2, avanzare: 3, eccedere: 4, passo: 1 },
-                  testo: n => `Spingi il regno verso le Alpi: possiedi ${pl(n, 'una provincia', 'province')} fra le terre austriache (Austria, Bohemia, Moravia, Silesia, Styria, Tyrol).`,
-                  check: n => `province di AUSTRIA_EST possedute ≥ ${n}`,
-                  nOltre: { resistere: 1, avanzare: 2, eccedere: 3, passo: 1 },
-                  titoloOltre: 'Oltre le Alpi, in Italia',
-                  testoOltre: n => `Le terre alpine sono già tue: scendi in Italia — possiedi ${pl(n, 'una provincia', 'province')} del Nord Italia.`,
-                  checkOltre: n => `province di ITALIA_NORD possedute ≥ ${n}` },
-                { id: 'un5-2', tipo: 'economia', titolo: 'Le pietre per l’ultima difesa',
-                  tmpl: 'scorte', arg: { res: 'pietra' },
-                  n: { resistere: 4, avanzare: 6, eccedere: 9, passo: 2 },
-                  testo: n => `Prepara le difese della Capitale: immagazzina ${n} scorte di pietra.`,
-                  check: n => `scorte di pietra ≥ ${n}` },
-                { id: 'un5-3', tipo: 'crescita', titolo: 'Il regno che prospera',
+            // Ciclo V — Hunyadi a Belgrado (1456), Mattia Corvino a Vienna (1485).
+            // Fronte doppio con l’Impero sull’Austria. Voci FISSE (docs/CICLO5_RICERCA.md, rev. utente 2026-12-13).
+            { ciclo: 5, epoca: '1400-1499', tema: 'Hunyadi e Mattia Corvino', voci: [
+                { id: 'un5-1', tipo: 'espansione', titolo: 'Mattia Corvino a Vienna', fisso: true,
+                  tmpl: 'provincia', arg: { id: 'Austria' },
+                  n: { avanzare: 0 },
+                  testo: n => `Porta la corte a Vienna: conquista l’Austria.`,
+                  check: n => `possiedi Austria` },
+                { id: 'un5-2', tipo: 'espansione', titolo: 'L’Esercito Nero', fisso: true,
+                  tmpl: 'guarnigioni', arg: { soglia: 3 },
+                  n: { avanzare: 8 },
+                  testo: n => `Tieni ${n} province con almeno 3 uomini ciascuna.`,
+                  check: n => `province con soldati ≥ 3: almeno ${n}` },
+                { id: 'un5-3', tipo: 'crescita', titolo: 'Il rinascimento di Mattia', fisso: true,
                   tmpl: 'benessere', arg: {},
-                  n: { resistere: 2, avanzare: 3, eccedere: 4, passo: 1 },
-                  testo: n => `Tieni il Benessere del regno al livello ${n}.`,
+                  n: { avanzare: 4 },
+                  testo: n => `Porta il Benessere del regno al livello ${n}.`,
                   check: n => `Benessere ≥ ${n}` }
             ] },
             // Ciclo VI — il cancello di spesa ungherese: la Capitale dietro le
@@ -2145,27 +2110,27 @@
                   testo: n => `Prepara la città alla Peste: costruisci ${n} migliorie di Sanità sulla Capitale.`,
                   check: n => `migliorie di Sanità attive sulla Capitale ≥ ${n}` }
             ] },
-            // Ciclo V — la cristianità in pericolo: la pressione a oriente
-            // costringe a TENERE (non più conquistare) l'Anatolia con una guardia
-            // pesante, mentre una Città nuova la consolida e il popolo regge
-            // l'assedio. Il vecchio ramo condizionale sullo sbarco in Italia è
-            // caduto con la storia riscritta: la frontiera che conta è quella a est.
-            { ciclo: 5, epoca: '1400-1499', tema: 'La cristianità in pericolo', voci: [
-                { id: 'bi5-1', tipo: 'espansione', titolo: 'La cristianità in pericolo',
-                  tmpl: 'regioneGuarnigioni', arg: { set: 'ANATOLIA', soglia: 8 },
-                  n: { resistere: 2, avanzare: 3, eccedere: 4, passo: 1 },
-                  testo: n => `Difendi la cristianità in Anatolia: tieni ${n} province anatoliche con almeno 8 uomini ciascuna.`,
-                  check: n => `${n} province anatoliche con soldati ≥ 8 ciascuna` },
-                { id: 'bi5-2', tipo: 'crescita', titolo: 'Il popolo regge l’assedio',
-                  tmpl: 'benessere', arg: {},
-                  n: { resistere: 2, avanzare: 3, eccedere: 4, passo: 1 },
-                  testo: n => `Tieni il Benessere del regno al livello ${n}.`,
-                  check: n => `Benessere ≥ ${n}` },
-                { id: 'bi5-3', tipo: 'crescita', titolo: 'Una città in Anatolia',
-                  tmpl: 'cittaRegione', arg: { set: 'ANATOLIA' },
-                  n: { resistere: 2, avanzare: 2, eccedere: 3, passo: 1 },
-                  testo: n => `Consolida la frontiera: costruisci una Città in Anatolia e difendila con ${n} uomini.`,
-                  check: n => `una Città anatolica con soldati ≥ ${n}` }
+            // Ciclo V — l’impero si fa marittimo: le mire sul Mediterraneo e sull’Egeo.
+            // Voci FISSE (docs/CICLO5_RICERCA.md, rev. utente 2026-12-13).
+            { ciclo: 5, epoca: '1400-1499', tema: 'Il mare dei Paleologi', voci: [
+                { id: 'bi5-1', tipo: 'navale', titolo: 'Cipro e Candia', fisso: true,
+                  tmpl: 'tutti', arg: {
+                      capo: { tmpl: 'provincia', arg: { id: 'Cyprus' } },
+                      altri: [{ tmpl: 'provincia', arg: { id: 'Crete' }, soglia: 4 }]
+                  },
+                  n: { avanzare: 3 },
+                  testo: n => `Riprendi il mare: conquista Cipro con almeno ${n} uomini e tieni Creta con almeno 4.`,
+                  check: n => `Creta con soldati ≥ 4, Cipro con soldati ≥ ${n}` },
+                { id: 'bi5-2', tipo: 'economia', titolo: 'I granai di Tessalonica', fisso: true,
+                  tmpl: 'tipiCollegati', arg: {},
+                  n: { avanzare: 5 },
+                  testo: n => `Collega alla Capitale ${n} tipi di risorsa.`,
+                  check: n => `tipi di risorsa collegati ≥ ${n}` },
+                { id: 'bi5-3', tipo: 'crescita', titolo: 'La guardia varega', fisso: true,
+                  tmpl: 'sicurezza', arg: {},
+                  n: { avanzare: 4 },
+                  testo: n => `Porta la Sicurezza del regno al livello ${n}.`,
+                  check: n => `Sicurezza ≥ ${n}` }
             ] },
             // Ciclo VI — la rinascita imperiale: passata la tempesta, si
             // ricostruisce. Una Città nuova, le strade che la reggono, l'erario
@@ -2314,30 +2279,24 @@
                   testo: n => `Concludi ${n} scambi commerciali nel ciclo.`,
                   check: n => `scambi conclusi nel ciclo ≥ ${n}` }
             ] },
-            // Ciclo V — la Persia si tiene con le armi. Nessun conquistatore da
-            // nominare: quel che si chiede è il presidio, che dipende dal
-            // giocatore e non da chi si presenta al confine.
-            { ciclo: 5, epoca: '1400-1499', tema: 'La Persia in armi', voci: [
-                { id: 'ab5-1', tipo: 'crescita', titolo: 'Una città in Arabia',
-                  tmpl: 'cittaRegione', arg: { set: 'ARABIA' },
-                  n: { resistere: 1, avanzare: 2, eccedere: 4, passo: 1 },
-                  testo: n => `Costruisci una Città nella penisola arabica e difendila con ${n} uomini.`,
-                  check: n => `una Città in ARABIA con soldati ≥ ${n}` },
-                // Richiesta dell'utente: una provincia in Africa centro-orientale
-                // (fra Eritrea, Somalia e Kenya), più la nave che ci porta.
-                { id: 'ab5-2', tipo: 'navale', titolo: 'Verso il Corno d’Africa',
-                  tmpl: 'tutti', arg: {
-                      capo: { tmpl: 'regione', arg: { set: 'AFRICA_CE', viaSea: true } },
-                      altri: [{ tmpl: 'navi', arg: {}, soglia: 1 }]
-                  },
-                  n: { resistere: 1, avanzare: 1, eccedere: 2, passo: 1 },
-                  testo: n => `Costruisci una nave e conquista ${pl(n, 'una provincia', 'province')} in Africa centro-orientale (fra Eritrea, Somalia e Kenya).`,
-                  check: n => `province d’Africa centro-orientale ≥ ${n} e una nave` },
-                { id: 'ab5-3', tipo: 'crescita', titolo: 'La pace armata',
-                  tmpl: 'sicurezza', arg: {},
-                  n: { resistere: 3, avanzare: 4, eccedere: 5, passo: 1 },
-                  testo: n => `Tieni la Sicurezza del regno al livello ${n}.`,
-                  check: n => `Sicurezza ≥ ${n}` }
+            // Ciclo V — Tamerlano a Baghdad (1401), Qara Qoyunlu e Aq Qoyunlu.
+            // In lotta con la Rus’ (non belligeranza da rompere). Voci FISSE (docs/CICLO5_RICERCA.md, rev. utente 2026-12-13).
+            { ciclo: 5, epoca: '1400-1499', tema: 'La Persia contro la Rus’', voci: [
+                { id: 'ab5-1', tipo: 'espansione', titolo: 'Le steppe del Caspio', fisso: true,
+                  tmpl: 'province', arg: { ids: ['Khiva', 'Uralsk', 'Astrakhan'] },
+                  n: { avanzare: 0 },
+                  testo: n => `Ricaccia la Rus’ dal Caspio: conquista Khiva, Uralsk e Astrakhan.`,
+                  check: n => `Khiva, Uralsk e Astrakhan possedute` },
+                { id: 'ab5-2', tipo: 'crescita', titolo: 'Baghdad risorge', fisso: true,
+                  tmpl: 'citta', arg: { at: 'Baghdad' },
+                  n: { avanzare: 3 },
+                  testo: n => `Dopo Tamerlano: costruisci una Città a Baghdad e difendila con almeno ${n} uomini.`,
+                  check: n => `una Città a Baghdad con soldati ≥ ${n}` },
+                { id: 'ab5-3', tipo: 'crescita', titolo: 'Le bombarde del Califfo', fisso: true,
+                  tmpl: 'cannoni', arg: {},
+                  n: { avanzare: 2 },
+                  testo: n => `Chiudi il ciclo con ${n} cannoni nel tuo esercito.`,
+                  check: n => `cannoni ≥ ${n}` }
             ] },
             // Ciclo VI — i Safavidi (1501, Shah Ismail impone la fede sciita):
             // ricomporre la Persia attorno alla nuova confessione. Il secondario
@@ -2459,6 +2418,28 @@
                   n: { avanzare: 2 },
                   testo: n => `Costruisci un Mercato e concludi ${n} scambi commerciali nel ciclo.`,
                   check: n => `un Mercato e scambi nel ciclo ≥ ${n}` }
+            ] },
+            // Ciclo V — Engelbrekt (1434), Sten Sture, la guerra russo-svedese per Viborg (1495).
+            // Alleata della Danimarca: nessun Primario fra le due. Voci FISSE (docs/CICLO5_RICERCA.md, rev. utente 2026-12-13).
+            { ciclo: 5, epoca: '1400-1499', tema: 'Engelbrekt e il castello di Viborg', voci: [
+                { id: 'sv5-1', tipo: 'espansione', titolo: 'Il castello di Viborg', fisso: true,
+                  tmpl: 'tutti', arg: {
+                      capo: { tmpl: 'provincia', arg: { id: 'West_Karelia' } },
+                      altri: [{ tmpl: 'provincia', arg: { id: 'Kuopio' }, soglia: 0 }]
+                  },
+                  n: { avanzare: 4 },
+                  testo: n => `Porta la frontiera in Carelia: conquista Kuopio e la Carelia occidentale, questa con almeno ${n} uomini.`,
+                  check: n => `Kuopio posseduta, West_Karelia con soldati ≥ ${n}` },
+                { id: 'sv5-2', tipo: 'crescita', titolo: 'Il rame di Falun', fisso: true,
+                  tmpl: 'cittaCount', arg: {},
+                  n: { avanzare: 1 },
+                  testo: n => `Costruisci una Città.`,
+                  check: n => `Città ≥ ${n}` },
+                { id: 'sv5-3', tipo: 'crescita', titolo: 'La libertà dei contadini', fisso: true,
+                  tmpl: 'sicurezza', arg: {},
+                  n: { avanzare: 5 },
+                  testo: n => `Porta la Sicurezza del regno al livello ${n}.`,
+                  check: n => `Sicurezza ≥ ${n}` }
             ] }
         ],
 
@@ -2499,6 +2480,25 @@
                   n: { avanzare: 5 },
                   testo: n => `Conserva ${n} scorte di legno.`,
                   check: n => `scorte di legno ≥ ${n}` }
+            ] },
+            // Ciclo V — Copenaghen capitale (1443) e il pedaggio del Sund (1429).
+            // Alleata della Svezia: nessun Primario fra le due. Voci FISSE (docs/CICLO5_RICERCA.md, rev. utente 2026-12-13).
+            { ciclo: 5, epoca: '1400-1499', tema: 'Copenaghen e il Sund', voci: [
+                { id: 'da5-1', tipo: 'navale', titolo: 'Copenaghen capitale', fisso: true,
+                  tmpl: 'provincia', arg: { id: 'Zealand' },
+                  n: { avanzare: 0 },
+                  testo: n => `Riprendi la Selandia, la terra di Copenaghen: conquistala via mare.`,
+                  check: n => `possiedi Zealand` },
+                { id: 'da5-2', tipo: 'economia', titolo: 'I pedaggi del Sund', fisso: true,
+                  tmpl: 'rottaCommerciale', arg: {},
+                  n: { avanzare: 5 },
+                  testo: n => `Concludi ${n} scambi commerciali nel ciclo.`,
+                  check: n => `scambi nel ciclo ≥ ${n}` },
+                { id: 'da5-3', tipo: 'crescita', titolo: 'Il re del Nord', fisso: true,
+                  tmpl: 'benessere', arg: {},
+                  n: { avanzare: 3 },
+                  testo: n => `Porta il Benessere del regno al livello ${n}.`,
+                  check: n => `Benessere ≥ ${n}` }
             ] }
         ],
 
@@ -2532,6 +2532,25 @@
                   n: { avanzare: 4 },
                   testo: n => `Porta la Sanità della Capitale a ${n} migliorie (lebbrosario o macelleria).`,
                   check: n => `migliorie di Sanità sulla Capitale ≥ ${n}` }
+            ] },
+            // Ciclo V — in lotta con la Rus’ sul Caucaso e sul Volga (non belligeranza da rompere).
+            // Voci FISSE (docs/CICLO5_RICERCA.md, rev. utente 2026-12-13).
+            { ciclo: 5, epoca: '1400-1499', tema: 'Le steppe del Volga', voci: [
+                { id: 'se5-1', tipo: 'espansione', titolo: 'Verso il Volga', fisso: true,
+                  tmpl: 'province', arg: { ids: ['Stavropol', 'Kalmykia'] },
+                  n: { avanzare: 0 },
+                  testo: n => `Strappa le steppe alla Rus’: conquista Stavropol e Calmucchia.`,
+                  check: n => `Stavropol e Kalmykia possedute` },
+                { id: 'se5-2', tipo: 'crescita', titolo: 'Le città dei beylik', fisso: true,
+                  tmpl: 'cittaCount', arg: {},
+                  n: { avanzare: 3 },
+                  testo: n => `Fai di ${n} province delle Città.`,
+                  check: n => `Città ≥ ${n}` },
+                { id: 'se5-3', tipo: 'crescita', titolo: 'La pace armata', fisso: true,
+                  tmpl: 'sicurezza', arg: {},
+                  n: { avanzare: 4 },
+                  testo: n => `Porta la Sicurezza del regno al livello ${n}.`,
+                  check: n => `Sicurezza ≥ ${n}` }
             ] }
         ],
 
@@ -2566,6 +2585,25 @@
                   n: { avanzare: 10 },
                   testo: n => `Raggiungi ${n} province in tutto.`,
                   check: n => `province possedute ≥ ${n}` }
+            ] },
+            // Ciclo V — dopo Tamerlano (1398): i Sayyid (1414) e i Lodi (1451).
+            // Indipendenza di risorse e città (regola dell’utente). Voci FISSE (docs/CICLO5_RICERCA.md, rev. utente 2026-12-13).
+            { ciclo: 5, epoca: '1400-1499', tema: 'Sayyid e Lodi', voci: [
+                { id: 'de5-1', tipo: 'economia', titolo: 'Un regno che basta a sé', fisso: true,
+                  tmpl: 'tipiCollegati', arg: {},
+                  n: { avanzare: 5 },
+                  testo: n => `Collega alla Capitale ${n} tipi di risorsa.`,
+                  check: n => `tipi di risorsa collegati ≥ ${n}` },
+                { id: 'de5-2', tipo: 'crescita', titolo: 'La Delhi dei Sayyid', fisso: true,
+                  tmpl: 'citta', arg: { at: 'Delhi' },
+                  n: { avanzare: 3 },
+                  testo: n => `Fai di Delhi una Città e difendila con almeno ${n} uomini.`,
+                  check: n => `una Città a Delhi con soldati ≥ ${n}` },
+                { id: 'de5-3', tipo: 'economia', titolo: 'I granai del Doab', fisso: true,
+                  tmpl: 'scorteTutte', arg: {},
+                  n: { avanzare: 2 },
+                  testo: n => `Conserva almeno ${n} scorte di ogni tipo di risorsa.`,
+                  check: n => `scorte ≥ ${n} per ciascuno dei 5 tipi` }
             ] }
         ],
 
@@ -2591,6 +2629,25 @@
                   n: { avanzare: 3 },
                   testo: () => 'Sbarca in Corea: conquista Busan, Yangho e Seoul.',
                   check: n => `province fra Busan, Yangho e Seoul possedute ≥ ${n}` }
+            ] },
+            // Ciclo V — gli Ashikaga e la guerra di Ōnin (1467); conquiste sul continente.
+            // Voci FISSE (docs/CICLO5_RICERCA.md, rev. utente 2026-12-13).
+            { ciclo: 5, epoca: '1400-1499', tema: 'Le campagne di Corea', voci: [
+                { id: 'gi5-1', tipo: 'espansione', titolo: 'Oltre Tsushima', fisso: true,
+                  tmpl: 'province', arg: { ids: ['Busan', 'Sariwon', 'Pyongyang'] },
+                  n: { avanzare: 0 },
+                  testo: n => `Porta la guerra sul continente: conquista Busan, Sariwon e Pyongyang.`,
+                  check: n => `Busan, Sariwon e Pyongyang possedute` },
+                { id: 'gi5-2', tipo: 'crescita', titolo: 'Kyoto risorge', fisso: true,
+                  tmpl: 'citta', arg: { at: 'Kansai' },
+                  n: { avanzare: 3 },
+                  testo: n => `Dopo Ōnin: costruisci una Città nel Kansai e difendila con almeno ${n} uomini.`,
+                  check: n => `una Città a Kansai con soldati ≥ ${n}` },
+                { id: 'gi5-3', tipo: 'economia', titolo: 'Il mercato di Sakai', fisso: true,
+                  tmpl: 'mercato', arg: {},
+                  n: { avanzare: 1 },
+                  testo: n => `Costruisci un Mercato.`,
+                  check: n => `possiedi un Mercato` }
             ] }
         ],
 
@@ -2618,9 +2675,31 @@
                   check: n => `Sicurezza ≥ ${n}` },
                 { id: 'ci4-b', tipo: 'espansione', titolo: 'L’Impero di Mezzo', fisso: true, bonus: true, punti: 5,
                   tmpl: 'provCount', arg: {},
-                  n: { avanzare: 6 },
+                  n: { avanzare: 12 },
                   testo: n => `Raggiungi ${n} province in tutto.`,
                   check: n => `province possedute ≥ ${n}` }
+            ] },
+            // Ciclo V — Yongle (1402-24) e le campagne contro i Mongoli; Tumu (1449).
+            // Voci FISSE (docs/CICLO5_RICERCA.md, rev. utente 2026-12-13).
+            { ciclo: 5, epoca: '1400-1499', tema: 'Yongle contro i Mongoli', voci: [
+                { id: 'ci5-1', tipo: 'espansione', titolo: 'La Grande Muraglia', fisso: true,
+                  tmpl: 'tutti', arg: {
+                      capo: { tmpl: 'provincia', arg: { id: 'Ningxia' } },
+                      altri: [{ tmpl: 'provincia', arg: { id: 'Alxa' }, soglia: 0 }]
+                  },
+                  n: { avanzare: 4 },
+                  testo: n => `Ricaccia i Mongoli oltre la Muraglia: conquista Ningxia e Alxa, Ningxia con almeno ${n} uomini.`,
+                  check: n => `Alxa posseduta, Ningxia con soldati ≥ ${n}` },
+                { id: 'ci5-2', tipo: 'espansione', titolo: 'Yongle riunisce la Cina', fisso: true,
+                  tmpl: 'regione', arg: { set: 'CINA_CENTRO' },
+                  n: { avanzare: 4 },
+                  testo: n => `Conquista ${n} province fra Shandong, Jiangsu, Suzhou, Zhejiang e Hubei.`,
+                  check: n => `province di CINA_CENTRO possedute ≥ ${n}` },
+                { id: 'ci5-3', tipo: 'economia', titolo: 'Il Gran Canale', fisso: true,
+                  tmpl: 'mercato', arg: {},
+                  n: { avanzare: 1 },
+                  testo: n => `Costruisci un Mercato.`,
+                  check: n => `possiedi un Mercato` }
             ] }
         ],
 
@@ -2642,6 +2721,124 @@
                   testo: () => 'Costruisci un Mercato.',
                   check: () => 'possiedi un Mercato' },
                 { id: 'ay4-b', tipo: 'espansione', titolo: 'Il regno del Siam', fisso: true, bonus: true, punti: 5,
+                  tmpl: 'provCount', arg: {},
+                  n: { avanzare: 10 },
+                  testo: n => `Raggiungi ${n} province in tutto.`,
+                  check: n => `province possedute ≥ ${n}` }
+            ] },
+            // Ciclo V — Angkor presa (1431), il Sakdi Na di Borommatrailokanat (1448).
+            // Voci FISSE (docs/CICLO5_RICERCA.md, rev. utente 2026-12-13).
+            { ciclo: 5, epoca: '1400-1499', tema: 'Borommatrailokanat', voci: [
+                { id: 'ay5-1', tipo: 'espansione', titolo: 'Angkor, 1431', fisso: true,
+                  tmpl: 'province', arg: { ids: ['Cambodia', 'Mekong', 'Nakhon_Ratchasima'] },
+                  n: { avanzare: 0 },
+                  testo: n => `Scendi sui Khmer: conquista Cambogia, Mekong e Nakhon Ratchasima.`,
+                  check: n => `Cambodia, Mekong e Nakhon_Ratchasima possedute` },
+                { id: 'ay5-2', tipo: 'espansione', titolo: 'Il Siam dei mandala', fisso: true,
+                  tmpl: 'provCount', arg: {},
+                  n: { avanzare: 14 },
+                  testo: n => `Raggiungi ${n} province in tutto.`,
+                  check: n => `province possedute ≥ ${n}` },
+                { id: 'ay5-3', tipo: 'economia', titolo: 'Il mercato del riso', fisso: true,
+                  tmpl: 'mercato', arg: {},
+                  n: { avanzare: 1 },
+                  testo: n => `Costruisci un Mercato.`,
+                  check: n => `possiedi un Mercato` }
+            ] }
+        ],
+
+        'Regno di Portogallo': [
+            // Ciclo V — Ceuta (1415), Enrico il Navigatore, Elmina (1482), Dias (1488).
+            // Voci FISSE (docs/CICLO5_RICERCA.md, rev. utente 2026-12-13).
+            { ciclo: 5, epoca: '1400-1499', tema: 'Enrico il Navigatore', voci: [
+                { id: 'pt5-1', tipo: 'espansione', titolo: 'La Costa dell’Oro', fisso: true,
+                  tmpl: 'province', arg: { ids: ['Windward_Coast', 'Ivory_Coast', 'Ghana'] },
+                  n: { avanzare: 0 },
+                  testo: n => `Scendi lungo l’Africa: conquista Windward Coast, Costa d’Avorio e Ghana.`,
+                  check: n => `Windward_Coast, Ivory_Coast e Ghana possedute` },
+                { id: 'pt5-2', tipo: 'navale', titolo: 'La caravella di Dias', fisso: true,
+                  tmpl: 'naviTipo', arg: { tipo: 'vascello' },
+                  n: { avanzare: 1 },
+                  testo: n => `Vara un Veliero per l’oceano.`,
+                  check: n => `Velieri posseduti ≥ ${n}` },
+                { id: 'pt5-3', tipo: 'economia', titolo: 'Le spezie di Lisbona', fisso: true,
+                  tmpl: 'rottaCommerciale', arg: {},
+                  n: { avanzare: 4 },
+                  testo: n => `Concludi ${n} scambi commerciali nel ciclo.`,
+                  check: n => `scambi nel ciclo ≥ ${n}` }
+            ] }
+        ],
+
+        'Impero del Mali': [
+            // Ciclo V — Sunni Ali prende Timbuktu (1468): qui il Mali la riprende ai Mori.
+            // Voci FISSE (docs/CICLO5_RICERCA.md, rev. utente 2026-12-13).
+            { ciclo: 5, epoca: '1400-1499', tema: 'Sunni Ali e Timbuktu', voci: [
+                { id: 'ml5-1', tipo: 'espansione', titolo: 'Il Niger e Timbuktu', fisso: true,
+                  tmpl: 'tutti', arg: {
+                      capo: { tmpl: 'provincia', arg: { id: 'Timbuktu' } },
+                      altri: [{ tmpl: 'provincia', arg: { id: 'Niger' }, soglia: 0 }]
+                  },
+                  n: { avanzare: 4 },
+                  testo: n => `Riprendi la via del Niger: conquista Timbuktu e il Niger, Timbuktu con almeno ${n} uomini.`,
+                  check: n => `Niger posseduta, Timbuktu con soldati ≥ ${n}` },
+                { id: 'ml5-2', tipo: 'crescita', titolo: 'Le moschee di Djenné', fisso: true,
+                  tmpl: 'cittaCount', arg: {},
+                  n: { avanzare: 1 },
+                  testo: n => `Costruisci una Città.`,
+                  check: n => `Città ≥ ${n}` },
+                { id: 'ml5-3', tipo: 'crescita', titolo: 'I Mansa', fisso: true,
+                  tmpl: 'sicurezza', arg: {},
+                  n: { avanzare: 4 },
+                  testo: n => `Porta la Sicurezza del regno al livello ${n}.`,
+                  check: n => `Sicurezza ≥ ${n}` }
+            ] }
+        ],
+
+        'Mongoli': [
+            // Ciclo V — gli Oirati di Esen Taishi e Tumu (1449). Primario difensivo: bot Chiuso.
+            // Voci FISSE (docs/CICLO5_RICERCA.md, rev. utente 2026-12-13).
+            { ciclo: 5, epoca: '1400-1499', tema: 'Esen Taishi e Tumu', voci: [
+                { id: 'mo5-1', tipo: 'espansione', titolo: 'Le marche di Alxa', fisso: true,
+                  tmpl: 'province', arg: { ids: ['Ningxia', 'Gansu', 'Alxa', 'Uliastai'] },
+                  n: { avanzare: 5 },
+                  testo: n => `Tieni il confine coi Ming: Ningxia, Gansu, Alxa e Uliastai con almeno ${n} uomini ciascuna.`,
+                  check: n => `Ningxia, Gansu, Alxa e Uliastai possedute, ognuna con soldati ≥ ${n}` },
+                { id: 'mo5-2', tipo: 'economia', titolo: 'Karakorum, via della seta', fisso: true,
+                  tmpl: 'mercato', arg: {},
+                  n: { avanzare: 1 },
+                  testo: n => `Costruisci un Mercato.`,
+                  check: n => `possiedi un Mercato` },
+                { id: 'mo5-3', tipo: 'crescita', titolo: 'Il popolo delle steppe', fisso: true,
+                  tmpl: 'benessere', arg: {},
+                  n: { avanzare: 3 },
+                  testo: n => `Porta il Benessere del regno al livello ${n}.`,
+                  check: n => `Benessere ≥ ${n}` }
+            ] }
+        ],
+
+        // Nato al turno 39 (commit d1910c9), a un turno dalla fine del ciclo IV:
+        // primo capitolo al ciclo V, obiettivi facili più il bonus dei regni
+        // nati tardi (come Cina e Ayutthaya).
+        'Impero d\'Etiopia': [
+            // Ciclo V — Zara Yaqob (1434-68), la vittoria di Gomit su Adal (1445),
+            // Debre Berhan capitale (1456). Voci FISSE (docs/CICLO5_RICERCA.md, rev. utente 2026-12-13).
+            { ciclo: 5, epoca: '1400-1499', tema: 'Zara Yaqob e Adal', voci: [
+                { id: 'et5-1', tipo: 'espansione', titolo: 'Gomit, 1445', fisso: true,
+                  tmpl: 'province', arg: { ids: ['Eritrea', 'Somaliland'] },
+                  n: { avanzare: 3 },
+                  testo: n => `Respingi Adal dal Corno d’Africa: conquista Eritrea e Somaliland e difendile con almeno ${n} uomini ciascuna.`,
+                  check: n => `Eritrea e Somaliland possedute, ognuna con soldati ≥ ${n}` },
+                { id: 'et5-2', tipo: 'crescita', titolo: 'Debre Berhan', fisso: true,
+                  tmpl: 'cittaCount', arg: {},
+                  n: { avanzare: 1 },
+                  testo: n => `La città della luce di Zara Yaqob: costruisci una Città.`,
+                  check: n => `Città ≥ ${n}` },
+                { id: 'et5-3', tipo: 'economia', titolo: 'Il mercato di Massaua', fisso: true,
+                  tmpl: 'mercato', arg: {},
+                  n: { avanzare: 1 },
+                  testo: n => `Costruisci un Mercato.`,
+                  check: n => `possiedi un Mercato` },
+                { id: 'et5-b', tipo: 'espansione', titolo: 'Il regno del Prete Gianni', fisso: true, bonus: true, punti: 5,
                   tmpl: 'provCount', arg: {},
                   n: { avanzare: 10 },
                   testo: n => `Raggiungi ${n} province in tutto.`,
@@ -2737,6 +2934,11 @@
     // dal ciclo III col capitolo 1, e il vecchio `min(ciclo, capitoli)` la
     // spingeva al capitolo del ciclo IV appena ne veniva scritto un secondo,
     // rigenerandole gli obiettivi a metà ciclo (2026-11-25).
+    // Il binario ha almeno un capitolo per questo ciclo (o per uno prima)?
+    function hasChapterFor(name, cyc) {
+        return (BINARI[name] || []).some((cap, i) => (cap.ciclo || i + 1) <= cyc);
+    }
+
     function chapterForCycle(name, cyc) {
         const rail = BINARI[name] || [];
         let idx = 0;
@@ -2920,6 +3122,11 @@
             const sa = root.ObiettiviSolo.generate(name, ctx, opts);
             if (sa) return sa;
         }
+        // Un regno il cui binario comincia DOPO questo ciclo (Portogallo, Mali,
+        // Mongoli: primo capitolo al ciclo V) non ha obiettivi prima: senza la
+        // guardia `chapter()` ripiegava sul capitolo V già nei turni del IV, e
+        // la ricostruzione dei cicli vecchi gli avrebbe regalato prestigio.
+        if (opts.ciclo && !hasChapterFor(name, opts.ciclo)) return null;
         const cap = chapter(name, opts.capitolo || opts.ciclo || 1);
         if (!cap) return null;
         const intensita = INTENSITA.indexOf(opts.intensita) >= 0 ? opts.intensita : 'avanzare';
@@ -3005,7 +3212,7 @@
         BINARI, TEMPLATES, SETS, TIERS, INTENSITA, FRENO, CROLLO_PROV, K_TIER,
         LEVA_PER_PUNTO, leva,
         cycleOfTurn, leaderboardCycle, leaderboard, TABELLONE_OGNI, TABELLONE_TURNI,
-        chapter, chapterCount, chapterForCycle, soglia, ritmoDa, passo, withOverflow,
+        chapter, chapterCount, chapterForCycle, hasChapterFor, soglia, ritmoDa, passo, withOverflow,
         generate, evaluate
     };
 
