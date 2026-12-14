@@ -7756,7 +7756,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // Mini mappa: il riquadro che contiene tutte le terre dei regni schierati,
     // con le province dei due lati in rosso e in blu (gli alleati più chiari),
     // le altre in color pergamena e il mare sotto.
-    function warMiniMap(w) {
+    function warMiniMap(w, player) {
         const lato = {};
         (w.membri || []).forEach(m => {
             const p = warPlayer(m.id);
@@ -7765,7 +7765,20 @@ document.addEventListener('DOMContentLoaded', () => {
         // NEBBIA DI GUERRA: la mini mappa mostra solo quel che il regno vede
         // sulla mappa grande. Le terre dei contendenti in nebbia restano grigie
         // e non allargano nemmeno il riquadro (ne tradirebbero l'estensione).
-        const vede = id => !R.visibleProvinces || !R.visibleProvinces() || !R.isVisible || R.isVisible(id);
+        // Degli ALLEATI (il proprio schieramento) si vede almeno la provincia
+        // della Capitale, anche in nebbia: si sa dove stanno, non quanto sono estesi.
+        const capAlleati = new Set();
+        const mio = player ? window.Wars.memberOf(w, player.id) : null;
+        if (mio && R.getCapitalPathFor) {
+            window.Wars.members(w, mio.lato).forEach(m => {
+                if (m.ritiro != null || String(m.id) === String(player.id)) return;
+                const p = warPlayer(m.id);
+                const cap = p ? R.getCapitalPathFor(p) : null;
+                if (cap) capAlleati.add(cap.id);
+            });
+        }
+        const vede = id => capAlleati.has(id) ||
+            !R.visibleProvinces || !R.visibleProvinces() || !R.isVisible || R.isVisible(id);
         let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
         Object.keys(lato).forEach(n => R.ownedPaths(n).forEach(pt => {
             if (!vede(pt.id)) return;
@@ -7860,7 +7873,7 @@ document.addEventListener('DOMContentLoaded', () => {
             '<div class="bp-war-sub">Dichiarata nel ' + warYear(w.dal) + ' · turno ' + turni + ' di guerra</div>';
         box.querySelector('.bp-war-vs').textContent = (a ? a.name : '?') + ' ⚔ ' + (b ? b.name : '?');
 
-        const mappa = warMiniMap(w);
+        const mappa = warMiniMap(w, player);
         if (mappa) box.appendChild(mappa);
 
         const sides = document.createElement('div');
