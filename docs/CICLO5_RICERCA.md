@@ -83,103 +83,81 @@ Nessun obiettivo per ora sulla Fedeltà: non c'è un template (vedi §4, nodi).
 
 ---
 
-## 3. Gli obiettivi del ciclo V — revisione dell'utente (2026-12-13)
+## 3. Gli obiettivi del ciclo V — scelti dall'utente (2026-12-14)
 
-Indicazioni dell'utente:
-- **Inghilterra e Francia**: ancora la guerra dei Cent'Anni;
-- **Polonia e Rus'**: si scontrano;
-- **Ungheria e Impero**: si contendono l'Austria;
-- **Svezia e Danimarca**: alleate, nessun Primario fra le due;
-- **Bizantini**: mire sul Mediterraneo e sull'Egeo;
-- **Castiglia**: sbarca nelle Americhe;
-- **Cina**: lotta ai Mongoli ed espansione;
-- **Delhi**: indipendenza di risorse e di Città;
-- **Ayutthaya**: espansione;
-- **Giappone**: conquiste sul continente;
-- **Abbasidi e Selgiuchidi**: in lotta con la Rus';
-- **Portogallo**: lo gioca l'utente;
-- **Cina**: il bonus del ciclo IV è a 12 province (corretto nel codice).
+La proposta mia è stata sostituita dalle scelte dell'utente. Il metodo che ne esce è in
+`.claude/skills/obiettivi-ciclo/SKILL.md`, alla sezione «Il metodo dell'utente».
 
-Mori ed Etiopia sono proposte mie, da confermare.
+Verificato sullo stato vivo del turno 39: nessuna voce nasce compiuta.
 
-Numeri **fissi** (`fisso: true`). Verificato sullo stato vivo: **nessuna voce nasce compiuta**.
+| Regno | P (5) | S (3) | T (2) |
+|---|---|---|---|
+| Abbasidi | **Le steppe del Caspio** — Turkmenia, Khiva, Uralsk e Merv (Merz), con una Città fra esse | **Oltre Bab el-Mandeb** — una provincia del Corno d'Africa ⚠ | **Le bombarde del Califfo** — 2 cannoni |
+| Sacro Impero | **L'ascesa degli Asburgo** — Fiandra, Olanda e Gheldria | **La corona di San Venceslao** — Boemia e Moravia, 8 uomini ciascuna | **Wiener Neustadt** — una Fortezza |
+| Castiglia | **Le guerre d'Italia** — Toscana, Emilia e Romagna, 3 uomini ciascuna | **Colombo, 1492** — 2 province dei Caraibi | **Il regno di Isabella** — Benessere 4 |
+| Polonia | **Vitoldo sul Dnepr** — Kiev, Smolensk e Mogilev | **Gli ussari alati** — 10 cavalieri | **Le vie della Vistola** — 4 tipi di risorsa collegati |
+| Bizantini | **Il mare dei Paleologi** — Creta con 10 uomini, Cipro, e una fra Libia, Matruh e Basso Egitto | **I dynatoi** — Sicurezza 4, politica verso la Nobiltà | **I granai di Tessalonica** — 3 scorte di ogni risorsa |
+| Rus' | **Il Gran Principato** — Novgorod, Tobolsk, Surgut, Ob, Alto Enisej | **La reggia di Ivan III** — 4 Città (2 nuove) e Popolarità 4 | **Le fiere di Novgorod** — 4 scambi |
+| Ungheria | **Mattia Corvino a Vienna** — Austria | **L'Esercito Nero** — 4 uomini su ogni provincia di confine con regni non alleati | **Il rinascimento di Mattia** — Benessere 4 |
+| Inghilterra | **Azincourt** — Bassi Paesi francesi, e 2 province sul continente in tutto | **Le Due Rose** — Popolarità 4, politica verso il Popolo | **Cabot a Terranova** — Terranova con 10 uomini |
+| Francia | **Giovanna d'Arco** — nessuna provincia inglese in Francia, Paesi Bassi e Germania | **Le compagnie d'ordinanza** — 10 cavalieri e 2 cannoni | **L'universale ragno** — Popolarità 4, politica verso il Popolo |
+| Mori | **La porta della Nubia** — Dongola (4 uomini), Kordofan, Waddai | **I mamelucchi di Barsbay** — 10 cavalieri | **Le carovane del Cairo** — 7 scambi |
+| Portogallo | **La caravella di Dias** — un Veliero, **10 punti**, voce unica | — | — |
+| Danimarca | **Copenaghen capitale** — la Selandia (oggi polacca) | **I pedaggi del Sund** — 5 scambi | **Il re del Nord** — Benessere 3 |
+| Svezia | **Il castello di Viborg** — Kuopio, Carelia occidentale, Ostrobotnia | **Il rame di Falun** — una Città | **La libertà dei contadini** — Sicurezza 5 |
+| Delhi | **Un regno autonomo** — 5 tipi di risorsa collegati | **La Delhi dei Sayyid** — Città a Delhi con 5 uomini | **I granai del Doab** — 2 scorte di ogni tipo |
+| Giappone | **Oltre Tsushima** — Busan, Sariwon, Pyongyang con 4 uomini ciascuna | **Ōta Dōkan fonda Edo** — Città nel Kanto con 5 uomini | **Il mercato di Sakai** — un Mercato |
+| Ayutthaya | **Angkor, 1431** — Bangkok, Nakhon Ratchasima, Cambogia, Mekong, Annam, Tenasserim ⚠ | **I granai del Menam** — 3 scorte di ogni risorsa | **Il mercato del riso** — un Mercato |
+| Cina | **La Grande Muraglia** — Ningxia, Hinggan, Sichuan con 4 uomini ciascuna | **La pace dei Ming** — Sicurezza 4 e Benessere 2 | **Il Gran Canale** — un Mercato |
+| Selgiuchidi | *(non rivisti dall'utente)* Stavropol e Calmucchia | 3 Città | Sicurezza 4 |
+| Mali, Mongoli, Etiopia | nessun obiettivo (antagonisti) | | |
 
-| Regno *(intensità)* | tema | P (5) | S (3) | T (2) |
-|---|---|---|---|---|
-| Inghilterra *(avanzare)* | Azincourt e Calais | **Azincourt** — possiedi una provincia fra Normandia, Piccardia, Bassi Paesi francesi e Vallonia, con 6 uomini | **Le lane di Calais** — un Mercato in Fiandra | **La pace dei Tudor** — Sicurezza 5 |
-| Francia *(equilibrato)* | Giovanna d'Arco e Castillon | **Calais** — conquista la Fiandra e difendila con 8 uomini | **La gendarmeria di Carlo VII** — 12 cavalieri | **I cannoni dei Bureau** — 2 cannoni |
-| Castiglia *(avanzare)* | Colombo e Napoli | **Colombo, 1492** — possiedi 2 province dei Caraibi (Cuba, Haiti, Santo Domingo, Indie occidentali) | **Alfonso il Magnanimo** — conquista Apulia, Abruzzo e Calabria | **Il regno di Isabella** — Benessere 4 |
-| Sacro Impero *(avanzare)* | Gli Asburgo | **Federico III a Vienna** — tieni Austria, Stiria e Boemia con 10 uomini ciascuna | **Wiener Neustadt** — una Fortezza | **La pace perpetua di Worms** — Popolarità 4 |
-| Ungheria *(equilibrato)* | Hunyadi e Mattia Corvino | **Mattia Corvino a Vienna** — conquista l'Austria | **L'Esercito Nero** — 8 province con almeno 3 uomini | **Il rinascimento di Mattia** — Benessere 4 |
-| Polonia *(equilibrato)* | Grunwald e Vitoldo | **Vitoldo a Smolensk** — conquista Smolensk e Mogilev, con 3 uomini ciascuna | **Gli ussari alati** — 10 cavalieri | **Il legname di Danzica** — 15 scorte di legno |
-| Rus' *(equilibrato)* | Ivan III | **Novgorod** — conquista Novgorod e Pskov, Novgorod con 3 uomini | **Le città del Gran Principe** — 3 Città | **Le fiere di Novgorod** — 4 scambi nel ciclo |
-| Abbasidi *(avanzare)* | La Persia contro la Rus' | **Le steppe del Caspio** — conquista Khiva, Uralsk e Astrakhan | **Baghdad risorge** — una Città a Baghdad, con 3 uomini | **Le bombarde del Califfo** — 2 cannoni |
-| Selgiuchidi *(difendere)* | Le steppe del Volga | **Verso il Volga** — conquista Stavropol e Calmucchia | **Le città dei beylik** — 3 Città | **La pace armata** — Sicurezza 4 |
-| Bizantini *(avanzare)* | Il mare dei Paleologi | **Cipro e Candia** — conquista Cipro con 3 uomini e tieni Creta con 4 | **I granai di Tessalonica** — collega alla Capitale 5 tipi di risorsa | **La guardia varega** — Sicurezza 4 |
-| Mori *(equilibrato)* — **proposta** | I Mamelucchi e la Nubia | **La porta della Nubia** — conquista Dongola, Kordofan e Waddai, Dongola con 4 uomini | **I mamelucchi di Barsbay** — 10 cavalieri | **Le carovane del Cairo** — 5 scambi nel ciclo |
-| Portogallo *(nuovo)* | Enrico il Navigatore | **La Costa dell'Oro** — conquista Windward Coast, Costa d'Avorio e Ghana | **La caravella di Dias** — un Veliero | **Le spezie di Lisbona** — 4 scambi nel ciclo |
-| Mali *(nuovo)* | Sunni Ali e Timbuktu | **Il Niger e Timbuktu** — conquista Timbuktu e Niger, Timbuktu con 4 uomini | **Le moschee di Djenné** — una Città | **I Mansa** — Sicurezza 4 |
-| Mongoli *(nuovo)* | Esen Taishi e Tumu | **Le marche di Alxa** — tieni Ningxia, Gansu, Alxa e Uliastai con 5 uomini ciascuna | **Karakorum, via della seta** — un Mercato | **Il popolo delle steppe** — Benessere 3 |
-| Etiopia *(nuovo, turno 39)* — **proposta** | Zara Yaqob e Adal | **Gomit, 1445** — conquista Eritrea e Somaliland, con 3 uomini ciascuna | **Debre Berhan** — una Città | **Il mercato di Massaua** — un Mercato · **Bonus** 10 province (5) |
-| Danimarca *(fisso)* | Copenaghen e il Sund | **Copenaghen capitale** — conquista la Selandia (via mare) | **I pedaggi del Sund** — 5 scambi nel ciclo | **Il re del Nord** — Benessere 3 |
-| Svezia *(fisso)* | Engelbrekt e Viborg | **Il castello di Viborg** — conquista Kuopio e la Carelia occidentale, questa con 4 uomini | **Il rame di Falun** — una Città | **La libertà dei contadini** — Sicurezza 5 |
-| Delhi *(difendere)* | Sayyid e Lodi | **Un regno che basta a sé** — collega alla Capitale 5 tipi di risorsa | **La Delhi dei Sayyid** — una Città a Delhi, con 3 uomini | **I granai del Doab** — 2 scorte di ogni tipo |
-| Giappone *(difendere)* | Le campagne di Corea | **Oltre Tsushima** — conquista Busan, Sariwon e Pyongyang | **Kyoto risorge** — una Città nel Kansai, con 3 uomini | **Il mercato di Sakai** — un Mercato |
-| Ayutthaya *(equilibrato)* | Borommatrailokanat | **Angkor, 1431** — conquista Cambogia, Mekong e Nakhon Ratchasima | **Il Siam dei mandala** — 14 province | **Il mercato del riso** — un Mercato |
-| Cina *(avanzare)* | Yongle contro i Mongoli | **La Grande Muraglia** — conquista Ningxia e Alxa, Ningxia con 4 uomini | **Yongle riunisce la Cina** — 4 province fra Shandong, Jiangsu, Suzhou, Zhejiang e Hubei | **Il Gran Canale** — un Mercato |
-
-### Note per regno (stato al turno 39)
-
-- **Castiglia** — 3250 oro, 9 legno: il Veliero (1800 + 10 legno) c'è quasi, poi servono uomini sul Veliero
-  per due sbarchi su neutrali da 2. Napoli: Bisanzio ha 1 uomo per provincia; **non belligeranza da rompere**.
-- **Impero e Ungheria** — l'Austria ha 9 uomini; l'Impero deve portare Austria, Stiria (9) e Boemia (7) a 10,
-  l'Ungheria (56 uomini, 0 oro) deve prenderla. Nessun patto fra i due.
-- **Rus'** — tre fronti voluti: Polonia (Novgorod/Pskov contro Smolensk/Mogilev), Abbasidi (Khiva 5, Uralsk 3,
-  Astrakhan 2), Selgiuchidi (Stavropol 4, Calmucchia 4). Patti da rompere: Rus'↔Polonia, Abbasidi→Rus'
-  (non belligeranza + visibilità), Selgiuchidi→Rus' (non belligeranza).
-- **Bizantini** — Cipro è neutrale con 5 uomini e si prende solo via mare: serve una nave (3 legno, ne
-  ha 1). Creta ha 1 uomo e una Città.
-- **Mori** — Dongola 3, Kordofan 2, Waddai 3, neutrali accanto a Darfur/Alto Egitto. Dongola e Kordofan
-  toccano anche l'**Etiopia**: le due proposte si contendono la Nubia.
-- **Etiopia** — 6 province da 5 uomini, 1500 oro, nessun Mercato. Eritrea e Somaliland sono neutrali da 2.
-  Nato al turno 39: niente obiettivi nel ciclo IV, primo capitolo al V con il bonus dei regni nati tardi.
-- **Danimarca** — la Selandia è dell'Impero con 1 uomo (e una Città); si arriva solo per mare dalla
-  Norvegia (5 legno: basta per una nave). Nessun patto con l'Impero.
-- **Svezia** — Kuopio 1 e Carelia occidentale 1, polacche; dall'Oulu (5). Nessun patto con la Polonia.
-- **Delhi** — oggi collega 3 tipi di risorsa alla Capitale; Città a Delhi: 800 oro, ne ha 200.
-- **Giappone** — Busan, Sariwon e Pyongyang sono neutrali da 2, accanto a Seoul (4). Busan è anche il
-  bonus del ciclo IV: se cade il turno 40, il Primario ne chiede ancora due.
-- **Cina** — 16 uomini e 1100 oro; Ningxia (3) e Alxa (3) sono dei Mongoli, che hanno il Primario di
-  difenderle: è lo scontro voluto. CINA_CENTRO: neutrali da 2.
-- **Portogallo** — lo gioca l'utente: non serve cambiare il carattere del bot. Patto da rompere: non
-  belligeranza con il Mali.
+⚠ Interpretazioni mie, da confermare:
+- **Abbasidi**: l'utente ha scritto «Africa occidentale», ma gli Abbasidi confinano solo
+  col Corno d'Africa (Yemen–Eritrea).
+- **Ayutthaya**: «le 6 province del Sud-Est asiatico» sono le neutrali della penisola;
+  la Malesia è rimasta fuori.
 
 ---
 
-## 4. Implementazione (fatta il 2026-12-13, non ancora pubblicata)
+## 4. Implementazione (2026-12-14, non ancora pubblicata)
 
-1. **Capitolo `ciclo: 5`** a voci fisse per tutti i regni tranne la Bulgaria (estinta):
-   - i dieci grandi: sostituisce la vecchia bozza calibrata (`ca5-*`, `fr5-*`, …);
-   - Svezia, Danimarca, Selgiuchidi, Delhi, Giappone, Ayutthaya, Cina: accodato al ciclo IV;
-   - **binari nuovi**: Portogallo, Mali, Mongoli, Impero d'Etiopia.
-2. **Nuovi SET**: `CANALE_FR` (Normandy, Picardy, French_Low_Countries, Wallonia) e `CINA_CENTRO`
-   (Shandong, Jiangsu, Suzhou, Zhejiang, Eastern_Hubei, Western_Hubei). Id verificati sulla mappa.
-3. **`Objectives.hasChapterFor(nome, ciclo)`** e una guardia in `generate`: un regno il cui binario comincia
-   dopo il ciclo in corso non ha obiettivi. Senza, Portogallo, Mali, Mongoli ed Etiopia avrebbero ricevuto
-   gli obiettivi del V già nei turni 39-40 (`chapter()` ripiega sull'ultimo capitolo scritto).
-4. **Leva di dottrina** (`game-actions.js`, `closeCycle`): si guarda il binario del ciclo che si chiude, non
-   la sua esistenza. Il Portogallo chiude il ciclo IV ancora con le sue 5 reclute di dottrina; dal V prende
-   la leva degli obiettivi.
-5. **Cina**: bonus del ciclo IV `ci4-b` da 6 a 12 province, come nel vivo.
-6. Nessun template nuovo.
-7. Deploy **prima** del `closeCycle` di fine turno 40: gli obiettivi si congelano in `obiettiviCiclo`.
+1. **Capitolo `ciclo: 5`** a voci fisse:
+   - per i dieci grandi e per Svezia, Danimarca, Selgiuchidi, Delhi, Giappone, Ayutthaya, Cina;
+   - un binario nuovo per il **Portogallo**, con una voce sola da 10 punti: la voce può
+     avere `punti` anche fuori dal Bonus.
+   - Mali, Mongoli ed Etiopia non hanno binario: restano sulla leva di dottrina.
+2. **Nuovi SET**:
+   - `STEPPE_CASPIO`: Turkmenia, Khiva, Uralsk, Merz;
+   - `CONTINENTE`: Francia, Paesi Bassi e Germania occidentale, 36 province.
+3. **Nuovo template `regioneSenzaRegno`**: nessuna provincia della regione è di quel regno.
+   Serve alla Francia.
+4. **`guarnigioniConfine` con `nonAlleati`**: `borderIds(true)` in `app.js` salta i
+   confini con gli alleati firmati. Serve all'Ungheria.
+5. **`Objectives.hasChapterFor`**: c'è la guardia in `generate` e nella leva di dottrina di
+   `closeCycle`. Il Portogallo chiude il IV con la dottrina e riceve gli obiettivi solo dal V.
+6. **Cina**: bonus del ciclo IV `ci4-b` a 12 province.
+7. Deploy **prima** del `closeCycle` di fine turno 40.
 
-## 5. Nodi rimasti
+## 5. Il Benessere dal ciclo V (domanda dell'utente)
 
-- **Mori ed Etiopia** sono proposte mie, e si contendono la Nubia (Dongola, Kordofan).
-- **Tabellone del prestigio**: l'Etiopia non è fra gli esclusi (`TABELLONE_ESCLUSI`). Il prossimo
-  tabellone è al ciclo VII.
-- **Fedeltà delle città** (modello dal turno 41): nessun obiettivo, non c'è un template.
+**Dove si misura.** L'obiettivo Benessere legge la **Capitale**, non la media delle città.
+Dal turno 41 però la Capitale conta solo le province collegate **entro 3 passi** (stima
+fatta coi confini di terra).
+
+**Il calcolo.** Benessere = (tipi di risorsa + cibo + Sanità + Felicità) / 4. Si arrotonda
+per difetto, salvo i decimali sopra lo 0,8. Per avere 4 serve una somma di **16**.
+
+| Regno | oggi (rete intera) | entro 3 passi |
+|---|---|---|
+| Castiglia | 3 (3 tipi, 3 cibo) | 2 tipi, 1 cibo → scende a **2** |
+| Ungheria | 3 (5 tipi, 2 cibo) | invariato: le servono +3/4 di Sanità o Felicità |
+| Danimarca | 1 (1 tipo, 0 cibo) | 3 è molto difficile |
+| Cina | 0 (2 tipi, 0 cibo) | 2 si fa con 4 punti di migliorie |
+
+**La Popolarità 4** (Rus', Inghilterra, Francia) è invece la **media** delle città, con la
+Capitale contata doppia: le città lontane e senza migliorie la abbassano. Le città nuove
+hanno +2 di grazia per 3 turni.
 
 ---
 

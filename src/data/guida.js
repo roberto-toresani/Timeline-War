@@ -404,11 +404,26 @@ const GUIDA = [
 <tr><td>5</td><td>+2</td><td>+2</td></tr></table>
 <ul>
 <li><b>Difesa</b>: poche province non tue attorno alla Capitale, molti soldati in Capitale (ogni uomo oltre il 5° conta, fino a 10), Generale in Capitale.</li>
-<li><b>Benessere</b>: tipi diversi di risorse collegate, province di Grano e Bestiame, Sanità, Felicità.</li>
+<li><b>Benessere</b>: tipi diversi di risorse collegate, province di Grano e Bestiame, Sanità, Felicità. Dal ciclo V (turno 41) si conta <b>per città</b>: risorse e cibo valgono entro 3 passi dalla città (vedi <i>Città</i>).</li>
 <li><b>Tassa</b>: leggera 5, normale 3, dura 1.</li>
 </ul>
 <p>Nei primi 5 turni c'è un bonus d'avvio (+2 fino al turno 3, +1 fino al 5).</p>`,
   vedi: ['tasse', 'migliorie', 'generale'] },
+
+{ id: 'citta', cat: 'Popolarità e politica', titolo: 'Città: Popolarità e Fedeltà (dal ciclo V)',
+  tag: 'citta fedelta rivolta donativi sussidio concessione specializzazione demolire benessere cibo',
+  testo: `<p>Dal <b>ciclo V (turno 41)</b> ogni Città ha la <b>sua</b> Popolarità e la sua <b>Fedeltà</b>. La Popolarità del regno è la media delle città, la <b>Capitale vale doppio</b>. Clicca l'icona di una città sulla mappa per la sua scheda.</p>
+<ul>
+<li><b>Benessere locale</b>: varietà di risorse e cibo si contano solo entro <b>3 passi</b> dalla città (strada 1, nave 2, Veliero 4). Una <b>Concessione di Grano o Bestiame</b> vale una provincia di cibo in più finché dura il donativo.</li>
+<li><b>Tassa</b>: si sceglie per ogni città, parte da Normale.</li>
+<li><b>Fedeltà</b> (1–5): parte dalla distanza dalla Capitale (vicina 4, lontana o scollegata 1), poi cambia con Popolarità della città, Generale presente, donativi e politica. A Fedeltà 1 le tasse si dimezzano e si perde la specializzazione.</li>
+<li><b>Rivolta</b>: Fedeltà 1 o 2 per <b>3 turni di fila</b> e la città diventa neutrale, con uomini e migliorie dentro. La Capitale non si ribella.</li>
+<li><b>Donativi</b>: Sussidio (monete) o Concessione (risorse, serve il collegamento) danno <b>+1 Fedeltà per 5 turni</b>, al massimo +2. Costano di più con la distanza.</li>
+<li><b>Specializzazione</b>: una città può dare <b>+1</b> a turno di una risorsa della sua zona. Un cambio a ciclo.</li>
+<li><b>Demolizione</b>: una Città (non la Capitale) si demolisce per <b>+300 monete e +2 Argille</b>; la provincia e gli uomini restano.</li>
+</ul>`,
+  vedi: ['popolarita', 'tasse', 'migliorie'] },
+
 
 { id: 'politica', cat: 'Popolarità e politica', titolo: 'Politica: nobiltà o popolo',
   tag: 'nobilta popolo ceti decreti feudo politica del regno',

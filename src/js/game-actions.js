@@ -3464,6 +3464,32 @@
         return { report: rep, ribelli };
     }
 
+    // BENESSERE LOCALE (docs/regole/CITTA.md): per ogni polo (Capitale e Città) la
+    // sua ZONA — le province entro SPEC_RADIUS passi, per strada o per mare — dove
+    // si contano varietà e cibo; più il CIBO IMPORTATO: ogni Concessione di grano o
+    // bestiame ancora attiva vale una provincia di cibo in più. null a modello spento.
+    // { id: { zone: Set<id>, cibo: n } }
+    function cityZones(player) {
+        if (!cityModelOn()) return null;
+        const paths = E().ownedPaths(player.name);
+        const owned = paths.map(p => p.id);
+        const hubs = paths.filter(p => E().countPiece(p, 'capitale') > 0 || E().countPiece(p, 'citta') > 0);
+        const roads = E().roads();
+        const links = seaLinksAll(paths, hubs.map(p => p.id));
+        const turn = R().turn();
+        const out = {};
+        hubs.forEach(h => {
+            const d = CT().distances(owned, roads, links, h.id);
+            const zone = new Set();
+            d.forEach((steps, id) => { if (steps <= CT().SPEC_RADIUS) zone.add(id); });
+            zone.add(h.id);
+            const cs = (player.citta && player.citta[h.id]) || null;
+            const cibo = cs ? (cs.donativi || []).filter(x => x && x.cibo && x.fino >= turn).length : 0;
+            out[h.id] = { zone, cibo };
+        });
+        return out;
+    }
+
     // Tassa per città per turnProduction: { id: { tassa, factor } } (solo non Capitale).
     function cityTaxMap(rep) {
         const out = {};
@@ -3569,6 +3595,11 @@
             player.monete -= costo.monete;
         }
         st.donativi = dono.donativi;
+        // Grano o bestiame concessi sfamano la città: contano come cibo locale per
+        // tutta la durata del donativo (cityZones).
+        if (kind === 'concessione' && (risorsa === 'grano' || risorsa === 'bestiame')) {
+            st.donativi[st.donativi.length - 1].cibo = true;
+        }
         E().refresh();
         E().save();
         return done('Donativo a ' + R().provinceLabel(path) + ': +1 Fedeltà per ' + CT().DONATIVO_TURNS + ' turni.',
@@ -8001,7 +8032,7 @@
         sendSpy, spyTargets, spiesOf,
         hasMarket, marketPath, tradeWithBank, setTax, issueDecree, councilIssued,
         // CITTÀ (docs/regole/CITTA.md): lettura + mutatori del modello città.
-        cityReport, cityModelOn, setCityTax, demolishCity, specializeCity, donateCity,
+        cityReport, cityZones, cityModelOn, setCityTax, demolishCity, specializeCity, donateCity,
         canTradeWith, alreadyInContact, queueChatRequest, takeChatRequests,
         proposeTrade, acceptTrade, refuseTrade, cancelTrade,
         tradeInbox, tradeOutbox, expireTrades, tradeHistory,

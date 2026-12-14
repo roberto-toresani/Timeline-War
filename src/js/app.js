@@ -5840,10 +5840,18 @@ document.addEventListener('DOMContentLoaded', () => {
             ((typeof GameActions !== 'undefined' && GameActions.connectedOf)
                 ? GameActions.connectedOf(player)
                 : new Set());
+        // Dal ciclo V il Benessere è LOCALE: si contano solo le province collegate
+        // entro 3 passi dal polo (Capitale o Città), più il cibo importato con le
+        // Concessioni (GameActions.cityZones). Prima, tutta la rete del regno.
+        const zones = (typeof Cities !== 'undefined' && currentTurn >= Cities.FROM_TURN &&
+            typeof GameActions !== 'undefined' && GameActions.cityZones)
+            ? GameActions.cityZones(player) : null;
+        const zoneOf = zones && zones[capitalPath.id];
         const kinds = {};
-        let foodProv = 0;
+        let foodProv = zoneOf ? zoneOf.cibo : 0;
         ownedPaths(player.name).forEach(p => {
             if (!connSet.has(p.id)) return;
+            if (zoneOf && !zoneOf.zone.has(p.id)) return;
             const k = resourceKeyOf(p);
             if (!k) return;
             kinds[k] = true;
@@ -6006,13 +6014,20 @@ document.addEventListener('DOMContentLoaded', () => {
             // di NESSUNO non contano (regola dell'utente): è un obiettivo contro
             // i nemici, non contro le neutrali — un vicino senza proprietario
             // (`data-owner` vuoto/assente) viene ignorato.
-            borderIds: () => ids.filter(id => {
+            // `nonAlleati` (Ungheria C5, regola dell'utente): gli alleati firmati
+            // non sono un fronte, i loro confini non vanno presidiati.
+            borderIds: (nonAlleati) => ids.filter(id => {
                 const ns = NEIGHBORS_LAND[id];
                 if (!ns || !ns.size) return false;
                 for (const n of ns) {
                     const el = document.getElementById(n);
                     const ow = el && el.getAttribute('data-owner');
-                    if (ow && ow !== player.name) return true;
+                    if (!ow || ow === player.name) continue;
+                    if (nonAlleati && typeof Diplomacy !== 'undefined') {
+                        const altro = PLAYERS.find(q => q.name === ow);
+                        if (altro && Diplomacy.areAllied(player, altro)) continue;
+                    }
+                    return true;
                 }
                 return false;
             }),

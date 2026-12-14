@@ -3102,6 +3102,7 @@ document.addEventListener('DOMContentLoaded', () => {
             why || (pieno ? 'Già al massimo' : (c.collegata ? null : 'Serve il collegamento')),
             () => run(GA().donateCity(player, path.id, 'concessione', sel.value))));
         B.appendChild(row);
+        B.insertAdjacentHTML('beforeend', '<div class="cc-sub">Grano o Bestiame concessi contano anche come cibo della città (Benessere) finché dura il donativo.</div>');
         g.appendChild(B);
 
         // ---- piede: demolizione ----

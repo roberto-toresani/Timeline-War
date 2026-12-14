@@ -117,6 +117,76 @@ confine, con DIFENDERE si tengono le proprie province.
   si sceglie l'interpretazione che non nasce già compiuta e la si chiede in chiaro.
 - Verifica ogni id di provincia sulla mappa (`d.pieces[id]` esiste).
 
+### Il metodo dell'utente (revisione del ciclo V, 2026-12-14) — DA SEGUIRE
+Confronto fra la mia proposta e le sue scelte: questo è il ragionamento da rifare da solo.
+
+**1. Prima la mappa delle rivalità, poi i regni uno per uno.** Si parte da chi si scontra
+con chi in questo secolo (Inghilterra↔Francia, Polonia↔Rus', Ungheria↔Impero sull'Austria,
+Abbasidi↔Rus'/Mongoli sul Caspio, Cina↔Mongoli, Svezia+Danimarca alleate). I Primari si
+incastrano: le stesse province compaiono in più obiettivi, apposta.
+- Fiandra, Olanda e Gheldria: l'Impero le vuole, la Francia vuole l'inglese fuori dal
+  continente, l'Inghilterra vuole i Bassi Paesi francesi.
+- Moravia: l'Impero la vuole, ed è ungherese.
+- Ningxia: la vuole la Cina, ed è mongola.
+
+**2. Il Primario è un pezzo di storia in grande, non una mossa sola.**
+- Regni forti: 3-5 province nominate, anche lontane (Rus': Novgorod più 4 province della
+  Siberia; Abbasidi: 4 province del Caspio più una Città fra esse).
+- Spesso combinato: «conquista X e Y, difendi Z con N uomini», oppure «una fra A, B e C».
+- Un'espulsione si scrive come stato: «nessuna provincia del regno X nella regione»
+  (`regioneSenzaRegno`).
+- Il mio errore: Primari troppo piccoli e calibrati («1 provincia con 6 uomini») o troppo
+  costosi in guarnigione («Austria, Stiria e Boemia con 10 uomini ciascuna»).
+
+**3. Secondario e Terziario: spesso due condizioni insieme** (template `tutti`):
+- cavalieri + cannoni;
+- Popolarità 4 + politica orientata (al Popolo o alla Nobiltà);
+- Sicurezza 4 + politica;
+- N Città nuove + Popolarità;
+- Sicurezza + Benessere.
+La politica è una leva che usa volentieri. Le scorte le chiede come «3 di ogni risorsa»,
+non una sola.
+
+**4. I numeri che usa:**
+| Voce | Numeri |
+|---|---|
+| Guarnigioni di conquista | 3-5 |
+| Guarnigioni dei punti chiave da difendere | 8-10 (Creta, Terranova, Boemia e Moravia) |
+| Città con guarnigione | 5 uomini |
+| Cavalieri | 10 |
+| Cannoni | 2 |
+| Scambi | 4-7 |
+| Popolarità | 4 |
+| Sicurezza | 4-5 |
+| Benessere | 4 (2-3 per i regni poveri) |
+| Tipi di risorsa collegati | 4-5 |
+| Scorte | 2-3 di ogni tipo |
+| Mercato | il Terziario dei regni piccoli e nuovi |
+
+**5. Chi NON riceve obiettivi:**
+- i regni bot nati per evento che fanno da antagonisti (Mali, Mongoli, Etiopia);
+- i regni estinti (Bulgaria).
+Restano bersagli per gli altri.
+
+**6. Il regno giocato dall'utente** (Portogallo): una voce sola, chiara, che vale di più
+(Veliero = 10 punti, `punti` sulla voce).
+
+**7. Cosa ha tenuto della mia proposta:**
+- le voci storiche precise: Colombo e i Caraibi, Mattia Corvino a Vienna, gli ussari, la Nubia;
+- i Terziari semplici: Mercato, Fortezza, cannoni, Benessere;
+- tutto il capitolo della Danimarca.
+
+**Cosa ha buttato:**
+- i Secondari «tecnici» (5 tipi collegati per Bisanzio, 3 Città secche, un Mercato in una
+  provincia da conquistare);
+- i Primari di sola guarnigione.
+
+**8. I titoli** li do io, sul fatto storico del secolo; il testo dice la storia in mezza riga.
+
+**9. Il Benessere dal ciclo V si legge sulla Capitale**, con le sole province collegate
+entro 3 passi. Va controllato quanto vale lì, non sulla rete intera, prima di chiedere
+Benessere 4.
+
 ## 5b. I regni nati per evento
 Svezia, Danimarca, Delhi e Giappone (e ogni regno futuro) non hanno il binario lungo dei
 dieci grandi: hanno solo i capitoli scritti a mano. Se manca il capitolo del ciclo

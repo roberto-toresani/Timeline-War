@@ -9,7 +9,7 @@ Oggi la Popolarità è un numero per regno, misurato quasi tutto sulla Capitale 
 ## 1. Popolarità per città
 - **Sicurezza, Benessere e Tassa** si calcolano per ogni città (Capitale compresa), con la formula §8 di oggi: `(Difesa + Benessere + Tassa)/3 + grazia`, clamp 1-5, `roundRule`.
   - Difesa: nemici confinanti con *quella* città, soldati oltre i 5 *lì*, generale *lì*.
-  - Benessere: Sanità e Felicità (§6.1) costruite *su quella città*; varietà e cibo da definire in fase di implementazione (rete del regno o locale).
+  - Benessere: Sanità e Felicità (§6.1) costruite *su quella città*; varietà e cibo **locali**: contano le province collegate entro 3 passi dal polo (`cityZones`); una Concessione di Grano/Bestiame vale una provincia di cibo in più per la durata del donativo.
   - Tassa: Leggera/Normale/Dura **per città**, parte da **Normale**.
 - **Popolarità del regno** = media delle città con la **Capitale ×2**, arrotondata con `roundRule`. Decide reclute e risorse come oggi.
 - **Grazia di insediamento** per ogni città nuova: stessa dei regni nuovi (`graceBonus`, `nato` = turno di fondazione): +2 turni 1-3, +1 turni 4-5, poi 0.
