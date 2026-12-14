@@ -109,7 +109,7 @@ Verificato sullo stato vivo del turno 39: nessuna voce nasce compiuta.
 | Giappone | **Oltre Tsushima** — Busan, Sariwon, Pyongyang con 4 uomini ciascuna | **Ōta Dōkan fonda Edo** — Città nel Kanto con 5 uomini | **Il mercato di Sakai** — un Mercato |
 | Ayutthaya | **Angkor, 1431** — Bangkok, Nakhon Ratchasima, Cambogia, Mekong, Annam, Tenasserim ⚠ | **I granai del Menam** — 3 scorte di ogni risorsa | **Il mercato del riso** — un Mercato |
 | Cina | **La Grande Muraglia** — Ningxia, Hinggan, Sichuan con 4 uomini ciascuna | **La pace dei Ming** — Sicurezza 4 e Benessere 2 | **Il Gran Canale** — un Mercato |
-| Selgiuchidi | *(non rivisti dall'utente)* Stavropol e Calmucchia | 3 Città | Sicurezza 4 |
+| Selgiuchidi | **I beylik d'Anatolia** — 6 province dell'Anatolia (oggi 3 su 9) | **Le città dei beylik** — 3 Città (oggi 1) | **La pace armata** — Sicurezza 4 e un cannone |
 | Mali, Mongoli, Etiopia | nessun obiettivo (antagonisti) | | |
 
 ⚠ Interpretazioni mie, da confermare:

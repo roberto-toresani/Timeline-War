@@ -2562,24 +2562,26 @@
                   testo: n => `Porta la Sanità della Capitale a ${n} migliorie (lebbrosario o macelleria).`,
                   check: n => `migliorie di Sanità sulla Capitale ≥ ${n}` }
             ] },
-            // Ciclo V — in lotta con la Rus’ sul Caucaso e sul Volga (non belligeranza da rompere).
-            // Voci FISSE (docs/CICLO5_RICERCA.md, rev. utente 2026-12-13).
-            { ciclo: 5, epoca: '1400-1499', tema: 'Le steppe del Volga', voci: [
-                { id: 'se5-1', tipo: 'espansione', titolo: 'Verso il Volga', fisso: true,
-                  tmpl: 'province', arg: { ids: ['Stavropol', 'Kalmykia'] },
-                  n: { avanzare: 0 },
-                  testo: n => `Strappa le steppe alla Rus’: conquista Stavropol e Calmucchia.`,
-                  check: n => `Stavropol e Kalmykia possedute` },
+            // Ciclo V — l'avanzata in Anatolia: dai beylik all'impero (scelta dell'utente 2026-12-14).
+            // Oggi ne tiene 3 su 9 (Trabzon, Erzurum, Diyarbakir); il resto è bizantino e abbaside.
+            // Voci FISSE (docs/CICLO5_RICERCA.md).
+            { ciclo: 5, epoca: '1400-1499', tema: 'La conquista dell’Anatolia', voci: [
+                { id: 'se5-1', tipo: 'espansione', titolo: 'I beylik d’Anatolia', fisso: true,
+                  tmpl: 'regione', arg: { set: 'ANATOLIA' },
+                  n: { avanzare: 6 },
+                  testo: n => `Avanza in Turchia: possiedi almeno ${n} province dell’Anatolia.`,
+                  check: n => `province di ANATOLIA possedute ≥ ${n}` },
                 { id: 'se5-2', tipo: 'crescita', titolo: 'Le città dei beylik', fisso: true,
                   tmpl: 'cittaCount', arg: {},
                   n: { avanzare: 3 },
                   testo: n => `Fai di ${n} province delle Città.`,
                   check: n => `Città ≥ ${n}` },
                 { id: 'se5-3', tipo: 'crescita', titolo: 'La pace armata', fisso: true,
-                  tmpl: 'sicurezza', arg: {},
+                  tmpl: 'tutti', arg: { capo: { tmpl: 'sicurezza', arg: {} },
+                                        altri: [{ tmpl: 'cannoni', arg: {}, soglia: 1 }] },
                   n: { avanzare: 4 },
-                  testo: n => `Porta la Sicurezza del regno al livello ${n}.`,
-                  check: n => `Sicurezza ≥ ${n}` }
+                  testo: n => `Porta la Sicurezza del regno al livello ${n} e chiudi il ciclo con un cannone.`,
+                  check: n => `Sicurezza ≥ ${n}, cannoni ≥ 1` }
             ] }
         ],
 
