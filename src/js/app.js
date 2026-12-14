@@ -2317,6 +2317,19 @@ document.addEventListener('DOMContentLoaded', () => {
         const a = MapAnchors.landAnchor(path) || { x: bb.x + bb.w / 2, y: bb.y + bb.h / 2, r: bb.w / 2 };
         const base = Math.max(PIECE_SIZE_MIN, Math.min(Math.min(bb.w, bb.h) * PIECE_FIT, PIECE_SIZE));
         const colorOf = new Map(PLAYERS.map(p => [p.name, p.color]));
+        // Ogni corpo si scompone nei suoi REPARTI, come la guarnigione: fanti,
+        // cavalieri e cannoni con la loro sagoma e il loro numero (un corpo di
+        // soli cavalieri si vede come cavalieri, non come fanti).
+        corpi = corpi.reduce((out, entry) => {
+            const c = entry.corpo, tot = c.soldati || 0;
+            const cav = Math.min(c.cav || 0, tot), cann = Math.min(c.cann || 0, tot - cav);
+            const fanti = tot - cav - cann;
+            if (fanti > 0) out.push({ owner: entry.owner, type: 'soldato', count: fanti });
+            if (cav > 0) out.push({ owner: entry.owner, type: 'cavaliere', count: cav });
+            if (cann > 0) out.push({ owner: entry.owner, type: 'cannone', count: cann });
+            return out;
+        }, []);
+        if (!corpi.length) return;
         const gapR = 0.25, n = corpi.length;
         const spot = corpsSpot(svg, path, bb, a, base, n, gapR);
         const size = spot.size;
@@ -2336,8 +2349,8 @@ document.addEventListener('DOMContentLoaded', () => {
             // Niente coccarda (richiesta dell'utente): la pedina del corpo resta
             // normale, distinta solo dal COLORE del mittente e dalla fila a parte.
             const use = document.createElementNS(SVG_NS, 'use');
-            use.setAttribute('href', '#pc-soldato');
-            use.setAttributeNS(XLINK_NS, 'href', '#pc-soldato');
+            use.setAttribute('href', '#pc-' + entry.type);
+            use.setAttributeNS(XLINK_NS, 'href', '#pc-' + entry.type);
             use.setAttribute('x', x); use.setAttribute('y', y);
             use.setAttribute('width', size); use.setAttribute('height', size);
             add(use);
@@ -2356,7 +2369,7 @@ document.addEventListener('DOMContentLoaded', () => {
             t.setAttribute('font-weight', 'bold');
             t.setAttribute('font-family', 'sans-serif');
             t.setAttribute('fill', 'currentColor');
-            t.textContent = entry.corpo.soldati;
+            t.textContent = entry.count;
             add(t);
         });
     }
