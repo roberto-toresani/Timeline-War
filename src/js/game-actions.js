@@ -5391,11 +5391,11 @@
     //      proposte di patto (sul record di chi la riceve) e si spegne da sé
     //      quando i rinforzi arrivano o dopo HELP_TTL turni. Dove sta cedendo il
     //      fronte lo sa il difensore, non chi lo guarda da lontano.
-    //   2. MANDARE, in FASE D'ATTACCO. `sendReinforcements` è l'altra cosa che si
-    //      può fare da una provincia di confine oltre a caricare: invece di
-    //      colpire l'alleato, gli si marcia in aiuto. Non consuma lo spostamento
-    //      di fine turno (che resta per la propria manovra) e non ha un tetto di
-    //      volte: il tetto è che quegli uomini DIVENTANO SUOI e non tornano.
+    //   2. MANDARE, in FASE SPOSTA (regola dell'utente 2026-12-14). In fase
+    //      d'attacco si attacca e basta. Il rinforzo a una provincia alleata
+    //      confinante (o via nave) è uno spostamento Tipo A (`finalMove`, fino a
+    //      3 da 5 uomini); il corpo di spedizione sul fronte dell'alleato è il
+    //      Tipo B. Gli uomini del rinforzo DIVENTANO SUOI e non tornano.
     //
     // Chi riceve segna l'aiuto in `aiuti`, che Diplomacy.standing legge come il
     // fatto positivo più caro: sono uomini, non merce.
@@ -5471,62 +5471,29 @@
         return scadute;
     }
 
-    // MARCIARE IN AIUTO invece che addosso (fase 'attacca'). Gli uomini passano
-    // all'alleato: entrano nella sua provincia senza cambiarne proprietario né
-    // colore, esattamente come nel rinforzo di fine turno (finalMove) — la regola
-    // è la stessa, e quindi anche la ventura (§5.3) viaggia con la sua quota.
-    function sendReinforcements(player, fromId, toId, n) {
-        const turnErr = requirePhase(player, 'attacca'); if (turnErr) return turnErr;
-        const from = E().path(fromId), to = E().path(toId);
-        if (!from || !to) return fail('Provincia sconosciuta.');
-        if (E().owner(from) !== player.name) return fail('I rinforzi partono da una tua provincia.');
-        const altro = R().players().find(p => p.name === E().owner(to));
-        if (!altro || String(altro.id) === String(player.id)) {
-            return fail('I rinforzi si mandano a un ALTRO regno: fra province tue c\'è lo spostamento.');
-        }
-        if (!D().allowsReinforce(player, altro)) {
-            return fail('Puoi marciare in aiuto solo di un alleato (o di chi ti ha concesso i rinforzi).');
-        }
-        if (!E().areLandAdjacent(fromId, toId)) {
-            return fail('I rinforzi passano solo per un confine di terra: ' + R().provinceLabel(to) +
-                ' non tocca ' + R().provinceLabel(from) + '.');
-        }
-        const mobili = spare(from);
-        const ordR = troopOrder(n);
-        n = ordR.n;
-        if (!(n > 0)) return fail('Indica quanti soldati mandare.');
-        const ordErrR = orderFail(from, ordR); if (ordErrR) return ordErrR;
-        if (!mobili) return garrisonFail(from);
-        if (n > mobili) {
-            return fail('Da ' + R().provinceLabel(from) + ' possono partire al massimo ' + mobili +
-                ': uno resta sempre a presidiare.');
-        }
-        const room = roomFor(to);
-        if (n > room) return fail(R().provinceLabel(to) + ' regge solo altri ' + room + ' soldati.');
+    // MARCIARE IN AIUTO in fase d'attacco: TOLTO (regola dell'utente 2026-12-14).
+    // In fase d'attacco si attacca e basta; i rinforzi a un alleato si mandano
+    // in fase sposta (finalMove: Tipo A se confinante o via nave; il corpo di
+    // spedizione sul fronte dell'alleato è Tipo B). La funzione resta per chi la
+    // chiama ancora (driver, vecchi client) e rifiuta sempre.
+    function sendReinforcements(player) {
+        const turnErr = requireTurn(player); if (turnErr) return turnErr;
+        return fail('In fase d\'attacco si può solo attaccare: i rinforzi a un alleato si mandano nella fase di spostamento.');
+    }
 
-        const g = groupLeaving(from, n, ordR.cav, ordR.cann);
-        takeGroup(from, g);
-        consumePlaced(player, fromId, n);
-        putGroup(to, g);
-        E().redrawProvince(from);
-        E().redrawProvince(to);
-
-        // Il fatto diplomatico: chi riceve se lo segna (Diplomacy.standing lo
-        // legge come il credito più caro) e lo scopre a inizio turno con la
-        // pergamena, come ogni altra notizia d'araldo.
+    // Il fatto diplomatico di un rinforzo ricevuto: chi riceve se lo segna
+    // (Diplomacy.standing lo legge come il credito più caro) e lo scopre a
+    // inizio turno con la pergamena; se l'aveva chiesto proprio lì, la
+    // richiesta è esaudita.
+    function recordHelp(player, altro, toId, n) {
         if (!Array.isArray(altro.aiuti)) altro.aiuti = [];
         altro.aiuti.push({ chi: player.name, prov: toId, uomini: n, turno: R().turn() });
         while (altro.aiuti.length > HELP_MAX * 2) altro.aiuti.shift();
         pushPactNotice(altro, { tipo: 'rinforzi', prov: toId, conNome: player.name, uomini: n });
-        // Se erano stati chiesti proprio lì, la richiesta è esaudita.
         const inbox = helpInbox(player);
         for (let i = inbox.length - 1; i >= 0; i--) {
             if (String(inbox[i].da) === String(altro.id) && String(inbox[i].prov) === String(toId)) inbox.splice(i, 1);
         }
-
-        E().refresh(); E().save();
-        return done(n + (n === 1 ? ' soldato marcia' : ' soldati marciano') + ' in aiuto di ' + altro.name +
-            ' a ' + R().provinceLabel(to) + ': ora sono suoi.', { fromId, toId });
     }
 
     // Un'alleanza a tempo scaduta si scioglie da sé — GRATIS (niente prestigio):
@@ -5597,7 +5564,10 @@
             // ACCESSO MILITARE (§Diplomazia): su questa provincia si può marciare
             // in AIUTO invece che addosso. Viaggia col bersaglio come il terreno,
             // così la plancia offre il secondo bottone senza rifare il conto.
-            rinforzabile: !!(difP && D().allowsReinforce(player, difP) && !viaMare),
+            // Regola dell'utente 2026-12-14: in fase d'attacco si attacca e basta,
+            // niente marcia in aiuto — i rinforzi all'alleato si mandano in
+            // fase sposta. Il campo resta (sempre falso) per la plancia.
+            rinforzabile: false,
             consenso: pattoNonAgg && difP ? (consentIndex(difP, player.id, p.id) >= 0 || !!(primo && primo.consenso)) : false,
             troops: E().countPiece(p, 'soldato'),
             // Quanti di quei difensori sono di ventura (§5.3): viaggia col
@@ -6937,6 +6907,9 @@
             && ownReachable(player, fromId).has(toId);
         // Tipo A: adiacente di terra o via nave; massimo 5 uomini dal ciclo III,
         // senza tetto se parte anche il Generale.
+        // Il RINFORZO a una provincia alleata confinante (o via nave) è uno
+        // spostamento di Tipo A come gli altri (regola dell'utente 2026-12-14);
+        // è il corpo di spedizione sul fronte dell'alleato a essere Tipo B.
         if (!_viaCatena) {
             if (player.tipoSpostamento === 'B')
                 return fail('Hai già usato lo spostamento a catena (Tipo B) questo turno.');
@@ -7009,6 +6982,7 @@
             // Rinforzo a un alleato: i soldati (ventura e cavalieri compresi)
             // diventano SUOI. Si aggiungono senza toccare proprietario né colore.
             putGroup(to, g);
+            recordHelp(player, allyTo, toId, g.n);
         } else {
             putGroup(to, g);
             E().setArmyColor(to, player.color);

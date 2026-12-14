@@ -176,6 +176,8 @@ La provincia resta di A. Il corpo **non entra in `data-pieces`** della provincia
 
 ### Ciclo di vita
 
+**Rinforzo che si fonde = tipo A** (regola utente 2026-12-14): mandare uomini che diventano dell'alleato si fa solo in fase **sposta**, verso una provincia alleata confinante con una tua (o via nave), ed è uno spostamento di tipo A (fino a 3, max 5 uomini). In fase **attacca** si attacca soltanto: niente *marcia in aiuto*. Le richieste d'aiuto si esaudiscono con questo rinforzo.
+
 **Invio** (fase **sposta**, movimento tipo B): l'invio di un corpo di spedizione **è** il movimento di tipo B — l'unica grande mossa che attraversa più province. Usarlo esclude qualsiasi altro spostamento quel turno (sia il tipo B normale, sia i 3 spostamenti tipo A). Serve un **patto di alleanza o rinforzi** con l'ospite A, **e** che A ti abbia **aperto il fronte** con il nemico su quella provincia (vedi *Mostra fronte*): senza fronte aperto l'invio è rifiutato. Il corpo arriva al turno 1, è usabile dal turno 2.
 
 **Ospitalità / difesa**: il corpo difende **sempre insieme** alla guarnigione di A (anche nel turno di A). Non conta per il presidio minimo di A né per la sua produzione/§8.
@@ -188,7 +190,7 @@ La provincia resta di A. Il corpo **non entra in `data-pieces`** della provincia
 
 **Conquista**: la provincia presa **va a B** (testa di ponte sua), con la ripartizione conquista di B.
 
-**Ritiro (richiamo immediato)**: il corpo rientra nella provincia di B **più vicina** e si rifonde nella guarnigione. Costa come la **modalità B dello spostamento di fine turno** (l'unica grande mossa): quel turno occupa tutto il movimento ed è **esclusivo con i 3 spostamenti modalità A**. L'invio non ha questo vincolo; solo il ritiro è prezzato come modalità B.
+**Ritiro (richiamo immediato)**: il corpo rientra nella provincia di B **più vicina** e si rifonde nella guarnigione. Costa come la **modalità B dello spostamento di fine turno** (l'unica grande mossa): quel turno occupa tutto il movimento ed è **esclusivo con i 3 spostamenti modalità A**. Anche l'invio è modalità B (vedi *Invio*).
 
 **Fine del patto (rientro automatico)**: il corpo sta su suolo di A solo finché fra A e B c'è un patto che concede l'accesso militare (alleanza, alleanza a tempo o rinforzi). Quando l'ultimo di questi patti **scade o viene rotto** (anche per tradimento), i corpi di B presso A — e quelli di A presso B — **rientrano da soli**, gratis, nella provincia del proprio regno più vicina (via terra; altrimenti nella Capitale) e si rifondono nella guarnigione. Non consuma lo spostamento. Senza più province il corpo si scioglie. Il proprietario del corpo riceve un avviso (`pattiAvvisi`, tipo `corpoRientrato`); chi rompe il patto lo legge nel messaggio. Se resta un altro patto che concede l'accesso (es. scade l'alleanza a tempo ma c'è ancora "rinforzi"), il corpo resta dov'è. Nel tradimento durante un attacco il rientro avviene **a battaglia applicata**, non prima.
 

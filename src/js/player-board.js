@@ -3690,34 +3690,6 @@ document.addEventListener('DOMContentLoaded', () => {
         const cavFor = () => pick.cav();
         const cannFor = () => pick.cann();
 
-        // ---- GLI ALLEATI A TIRO (§Diplomazia) ----
-        // Sulla mappa il cursore d'ordine offre già "Marcia in aiuto" quando si
-        // clicca la provincia di un alleato; qui l'elenco lo dice a parole,
-        // perché quel bottone nessuno lo indovina se non prova a cliccare un
-        // regno amico. Solo via terra e solo con l'accesso militare: il motore
-        // (sendReinforcements) rifiuta tutto il resto.
-        const alleate = targets.filter(t => t.rinforzabile);
-        if (alleate.length && partenti) {
-            const af = document.createElement('details');
-            af.className = 'bp-fold bp-ally-fold';
-            af.innerHTML = '<summary>🛡 Alleati da rinforzare <span class="bp-fold-hint">' +
-                alleate.length + (alleate.length === 1 ? ' provincia' : ' province') +
-                ' · gli uomini diventano suoi</span></summary>';
-            const ab = document.createElement('div');
-            ab.className = 'bp-fold-body';
-            ab.insertAdjacentHTML('beforeend',
-                '<div class="bp-hint">Marciare in aiuto <b>non consuma</b> lo spostamento di fine turno ' +
-                'e si può fare quante volte vuoi: quel che spendi sono gli uomini, che passano ' +
-                'sotto le sue insegne e non tornano.</div>');
-            alleate.forEach(t => {
-                ab.appendChild(actionButton('🛡 ' + t.label,
-                    t.owner + ' · ' + t.troops + ' di presidio', null,
-                    () => askReinforce(player, path, t, engagedFor(), cavFor(), cannFor())));
-            });
-            af.appendChild(ab);
-            g.appendChild(af);
-        }
-
         // ---- L'ELENCO È LA STRADA LUNGA ----
         // Da quando si comanda dalla mappa, l'elenco dei bersagli serve in due
         // casi: gli SBARCHI (un Veliero tocca coste dall'altra parte del mondo,
@@ -4053,22 +4025,6 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // MARCIARE IN AIUTO DI UN ALLEATO (§Diplomazia, regola dell'utente): in fase
-    // d'attacco, sulla provincia di un alleato, al posto di caricare. La conferma
-    // sta qui perché ci si arriva da due strade (il cursore sulla mappa e
-    // l'elenco degli alleati nel pannello) e devono dire le stesse parole, come
-    // askAttack.
-    function askReinforce(player, path, t, n, cav, cann) {
-        R.confirm({
-            title: 'Mandare rinforzi a ' + t.label + '?',
-            text: squadText(n, cav, cann, ' soldato', ' soldati') + (n === 1 ? ' lascia ' : ' lasciano ') + R.provinceLabel(path) +
-                ' e passano sotto le insegne di ' + t.owner + ': da quel momento sono SUOI, ' +
-                'e non tornano indietro. La provincia resta sua — è un aiuto, non una conquista. ' +
-                'Non consuma lo spostamento di fine turno.',
-            ok: '🛡 Marcia in aiuto'
-        }, () => { closeOrder(); run(GA().sendReinforcements(player, path.id, t.id, troopArg(n, cav, cann))); });
-    }
-
     // La conferma dello SPOSTAMENTO, gemella di askAttack: la chiamano sia i
     // bottoni dell'elenco sia il cursore d'ordine sulla mappa, e il giocatore deve
     // leggere le stesse parole comunque ci arrivi. Le due cose che non può dedurre
@@ -4097,6 +4053,7 @@ document.addEventListener('DOMContentLoaded', () => {
         // QUANTI SPOSTAMENTI RESTANO (regola dell'utente): coerente col tipo.
         // Tipo B (a catena, fra province non confinanti) chiude il movimento del
         // turno; Tipo A ne lascia gli altri.
+        // Il rinforzo a un alleato confinante è un Tipo A come gli altri.
         const dopo = t.viaCatena ? 0 : Math.max(0, (player.spostamentiRimasti || 1) - 1);
         const testoResto = dopo > 0
             ? ' Ne hai altri ' + dopo + '.'
@@ -5769,7 +5726,6 @@ document.addEventListener('DOMContentLoaded', () => {
             squadRowsHtml() +
             (attacco ? '<div class="moh-odds"></div>' : '') +
             '<div class="moh-acts">' +
-                (aiuto ? '<button type="button" class="moh-help">🛡 Marcia in aiuto</button>' : '') +
                 // Con tre bottoni l'annulla resta la sola icona: "Lascia stare"
                 // per esteso spingerebbe il bottone d'azione a capo, e il cursore
                 // diventerebbe una colonna di tre righe alta mezza mappa.
@@ -5809,8 +5765,6 @@ document.addEventListener('DOMContentLoaded', () => {
         });
         orderHud.querySelector('.moh-no').addEventListener('click', () => { closeOrder(); render(); });
         orderHud.querySelector('.moh-go').addEventListener('click', () => confirmOrder(player, path));
-        const help = orderHud.querySelector('.moh-help');
-        if (help) help.addEventListener('click', () => askReinforce(player, path, order.target, order.n, squadCav(), squadCann()));
     }
 
     // I cursori dei reparti. Senza cavalieri né cannoni alla partenza resta il
@@ -8370,7 +8324,7 @@ document.addEventListener('DOMContentLoaded', () => {
             look.type = 'button'; look.className = 'bp-mini';
             look.textContent = '🔍 Guarda il fronte';
             look.title = 'Chiude il foglio e inquadra la provincia: da una tua confinante, ' +
-                'in fase d\'attacco, potrai marciare in aiuto';
+                'nella fase di spostamento potrai mandargli rinforzi';
             look.addEventListener('click', () => { showSheet(null); R.fitToProvinces([h.prov]); });
             acts.appendChild(look);
             item.appendChild(acts);
@@ -8506,7 +8460,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 case 'scaduto': return 'L\'accordo con ' + a.conNome + ' (' + patto.toLowerCase() + ') è giunto a scadenza.';
                 case 'consenso': return a.conNome + ' ti concede di attaccare ' + provLabel(a.prov) + ' senza rompere il patto.';
                 case 'aiuto': return a.conNome + ' chiede rinforzi a ' + provLabel(a.prov) +
-                    ': marcia in aiuto da una tua provincia confinante, in fase d\'attacco.';
+                    ': mandagli rinforzi da una tua provincia confinante, nella fase di spostamento.';
                 case 'rinforzi': return a.conNome + ' ha mandato ' + (a.uomini || 0) +
                     (a.uomini === 1 ? ' uomo' : ' uomini') + ' in tuo aiuto a ' + provLabel(a.prov) +
                     ': sono tuoi.';

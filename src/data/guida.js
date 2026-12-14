@@ -99,8 +99,9 @@ const GUIDA = [
 <li><b>Tipo A</b>: fino a <b>3 spostamenti</b>, ognuno verso una provincia confinante (o via nave), <b>massimo 5 uomini</b> ciascuno.</li>
 <li><b>Tipo B</b>: <b>1 solo spostamento a catena</b>, verso una tua provincia lontana collegata via terra, <b>senza limite</b> di uomini. Esclude i Tipo A.</li>
 </ul>
-<p>Con il <b>Generale</b> uno spostamento Tipo A non ha il tetto di 5 uomini.</p>`,
-  vedi: ['generale', 'presidio', 'nave'] },
+<p>Con il <b>Generale</b> uno spostamento Tipo A non ha il tetto di 5 uomini.</p>
+<p><b>Truppe a un alleato</b>: i <b>rinforzi</b> a una sua provincia confinante con le tue sono uno spostamento <b>Tipo A</b>; il <b>corpo di spedizione</b> sul suo fronte è lo spostamento <b>Tipo B</b>. In fase d'attacco si attacca soltanto.</p>`,
+  vedi: ['generale', 'presidio', 'nave', 'corpi'] },
 
 { id: 'generale', cat: 'Truppe', titolo: 'Generale',
   tag: 'comandante difesa capitano',

@@ -3626,16 +3626,20 @@
             st = popState(player, s, og);      // una conquista cambia confini e risorse
         }
 
-        // Quel che avanza DOPO gli attacchi marcia in aiuto di un alleato che
-        // l'ha chiesto (§Diplomazia). Va in coda alla fase apposta: prima si
-        // combatte la propria guerra, poi si regalano gli uomini che restano — e
-        // questo non consuma lo spostamento di fine turno, che resta per sé.
-        if (GA().phaseOf(player) === 'attacca') {
-            const aiuto = helpSendPlan(player);
-            if (aiuto) yield GA().sendReinforcements(player, aiuto.fromId, aiuto.toId, aiuto.n);
-        }
-
         yield* advanceTo(player, 'sposta');
+
+        // Quel che avanza DOPO gli attacchi va in aiuto di un alleato che l'ha
+        // chiesto (§Diplomazia). Regola dell'utente 2026-12-14: in fase d'attacco
+        // si attacca soltanto; il rinforzo a una provincia alleata confinante è
+        // uno spostamento di Tipo A (dal ciclo III max 5 uomini), e gli altri
+        // restano per la propria manovra.
+        if (GA().phaseOf(player) === 'sposta' && (player.spostamentiRimasti || 0) > 0) {
+            const aiuto = helpSendPlan(player);
+            if (aiuto) {
+                const capAiuto = Math.floor((R().turn() - 1) / 10) >= 2 ? MOVE_A_CAP : Infinity;
+                yield GA().finalMove(player, aiuto.fromId, aiuto.toId, Math.min(aiuto.n, capAiuto));
+            }
+        }
 
         // --- FASE 4 · spostamento ---
         // Tante mosse quante ne concede il motore (una prima del ciclo III, poi
