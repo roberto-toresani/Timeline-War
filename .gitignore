@@ -24,3 +24,8 @@ src/_diag-*
 
 # Salvataggi turno per turno (scritti da scripts/serve.ps1, rotte /_saves)
 salvataggi/
+
+# Cloudflare Worker della chat IA
+worker/*/node_modules/
+worker/*/.wrangler/
+worker/*/.dev.vars

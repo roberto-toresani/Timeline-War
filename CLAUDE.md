@@ -41,6 +41,7 @@ src/
 │  ├─ save-slots.js      archivio partite: salva/carica/nuova, slot locali
 │  ├─ solo.js            single player (?solo=N): locale, slot sul dispositivo, partita nuova
 │  ├─ pope-chat.js       console del Papa: chat admin verso regni
+│  ├─ ai-chat.js         chat IA dei bot (solo): scheda → Cloudflare Worker, ripiego sulla frase fissa
 │  ├─ kingdom-stats.js   calcoli puri cruscotto (province, truppe, entrate)
 │  ├─ chronicle.js       calendario (1 turno = 1 decennio) e fondazione città — puro
 │  ├─ map-anchors.js     dove si posano pedine e navi — puro
@@ -66,6 +67,7 @@ src/
 firebase/firestore.rules  regole di sicurezza Firestore
 scripts/serve.ps1        server locale dependency-free
 driver/                  motore headless Node+Puppeteer per turni bot
+worker/chat-ia/           Cloudflare Worker: custodisce la chiave dell'API di Claude
 docs/                    documentazione per topic (non auto-caricata)
 salvataggi/              partite salvate JSON (git-ignored)
 ```
@@ -131,6 +133,7 @@ Per ogni domanda su meccaniche, simulazioni, nuove funzionalità: carica sempre 
 | Numeri esatti obiettivi per regno | `docs/BINARI_STORICI.md` |
 | Obiettivi generati del single player (traccia) | `docs/regole/OBIETTIVI_SOLO.md` |
 | IA Difficile del single player (modello, 30 regole) | `docs/regole/AI_DIFFICILE.md` |
+| Chat IA dei bot (Cloudflare Worker, scheda, promesse) | `docs/regole/CHAT_IA.md` |
 | Vendibilità, roadmap verso app/store, nome del prodotto | `docs/ANALISI_COMMERCIALE.md` |
 
 ---

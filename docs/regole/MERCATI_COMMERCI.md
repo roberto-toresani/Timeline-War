@@ -22,6 +22,7 @@
 - Max `TRADE_MAX_PENDING` carovane pendenti per volta.
 - Non si manda una seconda carovana a chi non ha ancora risposto.
 - Prezzo: eccedenze o oro a prezzo di mercato + sovrapprezzo (`goodValue`).
+- **Tetto in oro per risorsa** (regola dell'utente, 2026-12-16; `prezzoMax` in bot.js): **50** monete se il bot quella risorsa ce l'ha già, **100** di norma, **150** al massimo se gli serve davvero (bisogno alto e meno di 2 in magazzino). Vale per l'oro che il bot offre e per quello che accetta di pagare in una carovana altrui.
 
 ## Festa §6.1
 - `joyTier(player)` 0-3: livello festa (produzione abbondante + popolarità alta).

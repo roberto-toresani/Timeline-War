@@ -1730,6 +1730,27 @@
     // risorsa vale COIN_PER_RES (le risorse sono più scarse del denaro, quindi
     // valgono più di 100). Serve a confrontare offerte in oro e in risorse.
     const COIN_PER_RES = 150;
+    // IL PREZZO DI MERCATO (regola dell'utente, 2026-12-16): "normalmente si
+    // scambia una risorsa per 100 monete, non di più; se già possiedi quella
+    // risorsa anche per 50, se proprio ti serve max 150". È il MASSIMO che un bot
+    // offre o accetta di pagare per una risorsa.
+    const PREZZO_RISORSA = { possiede: 50, normale: 100, serve: 150 };
+    function prezzoMax(player, tipo, need) {
+        const ha = (player && player.scorte && player.scorte[tipo]) || 0;
+        const voglia = need ? (need[tipo] || 0) : 0;
+        if (voglia > 0.6 && ha < 2) return PREZZO_RISORSA.serve;
+        if (ha >= 1) return PREZZO_RISORSA.possiede;
+        return PREZZO_RISORSA.normale;
+    }
+    // Solo nelle partite in solitaria: la partita online con gli amici resta coi
+    // prezzi di prima (memoria "fase A: partita live intatta").
+    function prezziNuovi() { return !!(R().solo && R().solo()); }
+    // Il prezzo di una proposta in oro: il massimo, a multipli di GOLD_UNIT.
+    function prezzoOfferta(player, chiedo, need) {
+        const u = GR().GOLD_UNIT;
+        if (!prezziNuovi()) return Math.ceil(chiedo.n * COIN_PER_RES * 1.4 / u) * u;
+        return Math.max(u, Math.floor(chiedo.n * prezzoMax(player, chiedo.tipo, need) / u) * u);
+    }
 
     // QUANTO SERVE ciascuna risorsa, adesso, a QUESTO regno. È il numero che
     // mancava: senza, "2 Argilla" valeva come "2 Legno" anche per un regno che ha
@@ -1872,7 +1893,10 @@
         GR().RES.forEach(k => { cassa[k] = (player.scorte || {})[k] || 0; });
 
         GA().tradeInbox(player).forEach(o => {
-            const conviene = goodValue(o.offro, need) >= goodValue(o.chiedo, need) * soglia;
+            // Oltre 100 monete a risorsa non si paga, anche se la merce servirebbe.
+            const caro = prezziNuovi() && o.chiedo.tipo === 'monete' && o.offro.tipo !== 'monete' &&
+                o.chiedo.n > o.offro.n * prezzoMax(player, o.offro.tipo, need);
+            const conviene = !caro && goodValue(o.offro, need) >= goodValue(o.chiedo, need) * soglia;
             const posso = (cassa[o.chiedo.tipo] || 0) >= o.chiedo.n;
             if (conviene && posso) {
                 cassa[o.chiedo.tipo] -= o.chiedo.n;
@@ -1961,7 +1985,7 @@
                     // In oro si paga il PREZZO DI MERCATO più il sovrapprezzo di
                     // chi ha fretta: chi vende deve guadagnarci, se no rifiuta e
                     // la carovana torna indietro con le mani vuote.
-                    const prezzo = Math.ceil(chiedo.n * COIN_PER_RES * 1.4 / GR().GOLD_UNIT) * GR().GOLD_UNIT;
+                    const prezzo = prezzoOfferta(player, chiedo, need);
                     if (cassa.monete - riserva >= prezzo) { offro = { tipo: 'monete', n: prezzo }; cassa.monete -= prezzo; }
                 }
                 if (offro) proposte.push({ toId: chi.id, offro, chiedo });
@@ -2014,7 +2038,7 @@
             const chiedo = { tipo: bisogno, n: 2 };
             const merce = avanza();
             if (merce) return { offro: { tipo: merce, n: 3 }, chiedo };
-            const prezzo = Math.ceil(chiedo.n * COIN_PER_RES * 1.4 / GR().GOLD_UNIT) * GR().GOLD_UNIT;
+            const prezzo = prezzoOfferta(player, chiedo, need);
             if (cassa.monete - riserva >= prezzo) return { offro: { tipo: 'monete', n: prezzo }, chiedo };
         }
 
@@ -4235,6 +4259,20 @@
         // province): la stessa che pesa sui patti, riusata dalla chat del Papa.
         faithFamilyOf,
         warPlan,
+        // Chat (player-board.js): lo scambio che il bot proporrebbe DAVVERO a
+        // `altro` adesso, con lo stesso calcolo del suo turno (chatTradeOffer);
+        // null = niente che gli convenga. Le tendenze del Difficile (carovane di
+        // sua iniziativa dal terzo ciclo) non c'entrano: una richiesta si valuta
+        // nel merito.
+        chatTradeIdea(player, altro) {
+            try {
+                let s = hardProfile(player, gracePush(player, strategyOf(player)));
+                if (!s || !altro) return null;
+                const og = hardObjectives(player, s, objectiveState(player));
+                s = hardLateProfile(s, og);
+                return chatTradeOffer(player, altro, s, popState(player, s, og), og);
+            } catch (e) { return null; }
+        },
         isRunning: () => active,
         speed(ms) { if (ms > 0) velocita = ms; return velocita; },
         onEvent: null

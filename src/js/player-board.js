@@ -7537,39 +7537,129 @@ document.addEventListener('DOMContentLoaded', () => {
     // scorciatoie, stesso canTradeWith/alreadyInContact di chiunque altro).
     const GROUNDED_INTENTS = new Set(['mercato', 'alleanza', 'nonbelligeranza', 'rinforzi']);
     const PATTO_DI_INTENT = { alleanza: 'alleanza', nonbelligeranza: 'nonBelligeranza', rinforzi: 'rinforzi' };
+    // ---------- FATTI PER LA CHAT IA (js/ai-chat.js) ----------
+    // Il motore scrive i fatti che l'IA può usare: le merci vere in magazzino, chi
+    // ha attaccato chi. L'IA li dice con parole sue, non li inventa.
+    const POPOLI = {
+        "Kievan Ru's": ['russ', 'rus', 'kiev', 'rutên', 'ruten'],
+        'Regno di Francia': ['franc', 'franch'],
+        'Regno di Inghilterra': ['ingles', 'inghil', 'angl'],
+        'Regno di Castiglia': ['castigl', 'spagn'],
+        'Ducato di Polonia': ['polac', 'polon'],
+        'Impero Bizantino': ['bizant', 'greci', 'costantinop'],
+        'Ducato di Ungheria': ['ungher', 'magiar'],
+        'Emirato dei Mori': ['mori', 'moro', 'saracen'],
+        'Califfato Abbaside': ['abbasid', 'arab', 'califf', 'bagdad', 'baghdad'],
+        "Impero d'Etiopia": ['etiop', 'abissin'],
+        'Sacro Romano Impero': ['tedesc', 'imperial', 'germani'],
+        'Sultanato Selgiuchide': ['selgiuchid', 'turch'],
+        'Regno di Portogallo': ['portog'],
+        'Regno di Bulgaria': ['bulgar'],
+        'Mongoli': ['mongol', 'tartar']
+    };
+    // I regni nominati nel testo (a inizio parola, per non prendere "mori" in "memoria").
+    function kingdomsInText(text, escludi) {
+        const t = (text || '').toLowerCase();
+        return R.players().filter(p => escludi.indexOf(p.name) < 0 && R.ownedPaths(p.name).length).filter(p => {
+            const stems = (POPOLI[p.name] || []).concat(BOT_ALIASES[p.name] || [], nameStems(p.name));
+            return stems.some(a => a && new RegExp('(^|[^a-zàèéìòù])' + a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).test(t));
+        });
+    }
+    function bordersKingdom(a, b) {
+        const E = R.engine;
+        return R.ownedPaths(a.name).some(pt => E.landNeighbors(pt.id).some(n => { const q = E.path(n); return q && E.owner(q) === b.name; }));
+    }
+    function recentAttacks(vittima, da, turni) {
+        const oggi = R.turn();
+        return (vittima.aggressioni || []).filter(a => a && a.chi === da.name && oggi - (a.turno || 0) <= turni);
+    }
+    // Solo fatti del magazzino e dello scambio pensato: mai le tendenze di gioco
+    // del bot (regola dell'utente, 2026-12-16: le risposte strategiche sono
+    // inclinazioni, non regole, e non si dicono in chat).
+    function merciFatti(player, mitt, idea) {
+        const G = GR(), L = G.RES_LABEL, sc = player.scorte || {};
+        const nome = k => (L[k] || k).toLowerCase();
+        const fatti = [];
+        if (idea) {
+            fatti.push('Lo scambio che vi proporremo: noi diamo ' + idea.offro.n + ' ' + nome(idea.offro.tipo) +
+                ', voi date ' + idea.chiedo.n + ' ' + nome(idea.chiedo.tipo) + '.');
+        }
+        const avanzo = G.RES.filter(k => (sc[k] || 0) >= 3).sort((a, b) => (sc[b] || 0) - (sc[a] || 0)).slice(0, 3);
+        if (avanzo.length) fatti.push('Merci che abbiamo in abbondanza: ' + avanzo.map(k => L[k] + ' (' + sc[k] + ')').join(', ') + '.');
+        fatti.push('Se ci mandate voi una carovana, la valuteremo nel merito al nostro turno.');
+        return fatti;
+    }
+    function rinforziFatti(player, mitt, testo) {
+        const fatti = ['Il patto di rinforzi permette ai due regni di mandarsi truppe e di ospitare un corpo di spedizione: le truppe partono solo dopo il patto, non subito.'];
+        const D = window.Diplomacy;
+        kingdomsInText(testo, [player.name, mitt.name]).slice(0, 2).forEach(x => {
+            const att = recentAttacks(mitt, x, 3);
+            fatti.push(att.length
+                ? x.name + ' ha davvero attaccato ' + mitt.name + ' ' + att.length + (att.length === 1 ? ' volta' : ' volte') + ' negli ultimi 3 turni.'
+                : 'Non ci risulta che ' + x.name + ' abbia attaccato ' + mitt.name + ' negli ultimi 3 turni.');
+            fatti.push(bordersKingdom(player, x) ? 'Noi confiniamo con ' + x.name + '.' : 'Noi non confiniamo con ' + x.name + '.');
+            if (D && D.pactsWith(player, x.id).length) fatti.push('Abbiamo un patto in vigore con ' + x.name + ' (' + D.pactsWith(player, x.id).map(q => q.tipo).join(', ') + ').');
+            const nostri = R.ownedPaths(player.name).length, loro = R.ownedPaths(x.name).length;
+            fatti.push('Province: noi ' + nostri + ', ' + x.name + ' ' + loro + '.');
+        });
+        return fatti;
+    }
+
+    // Ritorna { testo, promesse }: `promesse` sono gli impegni che il motore ha
+    // DAVVERO messo in coda (queueChatRequest) — gli unici che la chat IA può
+    // far dire al bot (js/ai-chat.js).
     function groundedReplyLine(player, m, intent) {
+        const d = groundedDecision(player, m, intent);
+        return d ? d.testo : null;
+    }
+    function groundedDecision(player, m, intent) {
+        const T = (testo, promesse, fatti) => ({ testo, promesse: promesse || [], fatti: fatti || [] });
         const mitt = R.players().find(p => p.name === m.regno);
         if (!mitt || !player) return null;
         const nome = m.regno || 'straniero';
         const D = window.Diplomacy;
         if (intent === 'mercato') {
             if (!GA().hasMarket(player)) {
-                return 'Non abbiamo ancora un Mercato, ' + nome + ': senza, non si commercia.';
+                return T('Non abbiamo ancora un Mercato, ' + nome + ': senza, non si commercia.');
             }
             if (!GA().canTradeWith(player, mitt)) {
-                return 'Il nostro Mercato è aperto, ' + nome + ', ma non trattiamo con chi non confina con noi né ha un patto con noi.';
+                return T('Il nostro Mercato è aperto, ' + nome + ', ma non trattiamo con chi non confina con noi né ha un patto con noi.');
             }
+            // La risposta segue il calcolo vero: se oggi c'è uno scambio che al bot
+            // conviene, lo proporrà al suo turno; se no, porta aperta per il futuro.
             GA().queueChatRequest(player, mitt.id, 'scambio');
-            return 'Sì, abbiamo un Mercato attivo, ' + nome +
-                '. Se avremo qualcosa da scambiare con voi ve lo faremo sapere al nostro turno.';
+            // Online (partita con gli amici) la risposta resta quella di prima.
+            if (!(R.solo && R.solo())) {
+                return T('Sì, abbiamo un Mercato attivo, ' + nome +
+                    '. Se avremo qualcosa da scambiare con voi ve lo faremo sapere al nostro turno.', ['proposta_scambio']);
+            }
+            const idea = window.Bot && Bot.chatTradeIdea ? Bot.chatTradeIdea(player, mitt) : null;
+            if (idea) {
+                return T('Sì, abbiamo un Mercato attivo, ' + nome +
+                    '. Al nostro turno vi manderemo una proposta di scambio.', ['proposta_scambio'], merciFatti(player, mitt, idea));
+            }
+            return T('Non siamo interessati per ora, ' + nome + ', magari in futuro.', [], merciFatti(player, mitt, null));
         }
         const tipo = PATTO_DI_INTENT[intent];
         if (!tipo || !D) return null;
         if (D.hasPactType(player, mitt.id, tipo)) {
-            return 'Lo abbiamo già, ' + nome + ': controlla i patti attivi.';
+            return T('Lo abbiamo già, ' + nome + ': controlla i patti attivi.');
         }
         if (D.pactsWith(player, mitt.id).some(p => D.costsPrestige(p.tipo))) {
-            return 'Siamo già alleati, ' + nome + ': l\'alleanza vale più di quello che chiedi.';
+            return T('Siamo già alleati, ' + nome + ': l\'alleanza vale più di quello che chiedi.');
         }
         if (!GA().alreadyInContact(player, mitt)) {
-            return 'Non siamo nemmeno in contatto, ' + nome + ': ci serve un confine di terra (anche di recente) o una nave in ambasceria.';
+            return T('Non siamo nemmeno in contatto, ' + nome + ': ci serve un confine di terra (anche di recente) o una nave in ambasceria.');
         }
         GA().queueChatRequest(player, mitt.id, tipo);
         const s = window.Bot && window.Bot.strategyOf(player);
         const incline = s && window.Bot.wouldAcceptPact(player, s, mitt, tipo);
+        const solo = !!(R.solo && R.solo());
+        const fatti = solo && intent === 'rinforzi' ? rinforziFatti(player, mitt, m.testo) : [];
         return incline
-            ? 'Ne parliamo volentieri, ' + nome + '. Al nostro turno vi manderemo l\'araldo.'
-            : 'Lo valuteremo con calma, ' + nome + ': non prometto nulla.';
+            ? T('Ne parliamo volentieri, ' + nome + '. Al nostro turno vi manderemo l\'araldo' +
+                (solo ? ' per un patto di ' + (tipo === 'nonBelligeranza' ? 'non belligeranza' : tipo) : '') + '.', ['araldo_patto'], fatti)
+            : T('Lo valuteremo con calma, ' + nome + ': non prometto nulla.', [], fatti);
     }
 
     // Il regno-bot nominato in un messaggio (o null). L'Orda è esclusa: tace.
@@ -7591,10 +7681,17 @@ document.addEventListener('DOMContentLoaded', () => {
     // `risposte` per intento (veleno speciale se a parlare è il nemico
     // dichiarato), o il ripiego generico.
     function botReplyLine(doctrine, m, player) {
+        const d = botReplyDecision(doctrine, m, player);
+        return d ? d.testo : null;
+    }
+    // La DECISIONE del bot su un messaggio: { testo (la frase preimpostata),
+    // promesse (impegni veri messi in coda), intento }. La chat IA la riveste
+    // di parole (js/ai-chat.js); senza IA si invia il testo così com'è.
+    function botReplyDecision(doctrine, m, player) {
         const intent = classifyMessage(m.testo);
         if (GROUNDED_INTENTS.has(intent)) {
-            const grounded = groundedReplyLine(player, m, intent);
-            if (grounded) return grounded;
+            const grounded = groundedDecision(player, m, intent);
+            if (grounded) return Object.assign({ intento: intent }, grounded);
         }
         const risposte = doctrine && doctrine.chat && doctrine.chat.risposte;
         let pool = null;
@@ -7619,7 +7716,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const enemy = doctrineEnemyInPlay(doctrine) || 'i nostri nemici';
             line = line.split('{nemico}').join(enemy);
         }
-        return line;
+        return { testo: line, promesse: [], intento: intent };
     }
 
     function handleIncomingChat(msgs) {
@@ -7669,9 +7766,22 @@ document.addEventListener('DOMContentLoaded', () => {
         const now = Date.now();
         if (now - lastBotReplyAt < 4000) return;
         lastBotReplyAt = now;
-        const line = botReplyLine(d, m, target);
-        if (!line) return;
-        setTimeout(() => botEmit(target, line, m.regno, m.aid, 'bot-re-' + m.id), 700 + Math.random() * 1500);
+        const dec = botReplyDecision(d, m, target);
+        if (!dec || !dec.testo) return;
+        // CHAT IA (single player): le stesse decisioni, dette con parole vive.
+        // Il ripiego è la frase preimpostata, quindi una risposta arriva sempre.
+        if (window.AiChat && AiChat.enabled()) {
+            const mitt = R.players().find(p => p.name === m.regno);
+            const filo = chatMessages.filter(x => x && x.id !== m.id &&
+                ((x.regno === m.regno && x.to === target.name) || (x.regno === target.name && x.to === m.regno)));
+            const t0 = Date.now();
+            AiChat.reply(target, mitt, m, dec, filo).then(testo => {
+                const attesa = Math.max(0, 900 - (Date.now() - t0));
+                setTimeout(() => botEmit(target, testo || dec.testo, m.regno, m.aid, 'bot-re-' + m.id), attesa);
+            });
+            return;
+        }
+        setTimeout(() => botEmit(target, dec.testo, m.regno, m.aid, 'bot-re-' + m.id), 700 + Math.random() * 1500);
     }
 
     function renderDiplomacy(player) {
