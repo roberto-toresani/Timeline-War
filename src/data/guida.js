@@ -47,6 +47,16 @@ const GUIDA = [
 <p>Quando tocca a te arriva una <b>mail</b>. Hai qualche ora per giocare. Se non giochi in tempo, il turno viene giocato in automatico in modo <b>difensivo</b> (produzione sì, attacchi mai). Non si viene mai eliminati per assenza.</p>`,
   vedi: ['fasi'] },
 
+{ id: 'livello-ia', cat: 'Primi passi', titolo: 'Livello degli avversari (partita in solitaria)',
+  tag: 'difficolta difficile normale ia bot computer avversari solitaria single player',
+  testo: `<p>Nella partita in solitaria scegli all'inizio come giocano i regni guidati dall'IA:</p>
+<ul>
+<li><b>🛡 Normale</b>: ogni regno segue il suo carattere.</li>
+<li><b>🔥 Difficile</b>: l'IA ragiona come un giocatore esperto. Attacca solo a colpo sicuro, tiene la Popolarità alta, cerca la pace con i vicini prima di aprire un fronte, si vendica di chi la colpisce e tradisce solo per un colpo grosso.</li>
+</ul>
+<p>In entrambi i livelli l'IA rispetta le stesse regole tue: niente risorse in più, niente sguardo oltre la nebbia.</p>`,
+  vedi: ['scopo', 'inizio'] },
+
 /* ---------------- IL TURNO ---------------- */
 { id: 'fasi', cat: 'Il turno', titolo: 'Le quattro fasi del turno',
   tag: 'schiera costruisci attacca sposta ordine fase',

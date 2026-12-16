@@ -113,6 +113,15 @@
                     <b>⚔ Conquista</b><small>Vince chi resta l'unico regno in piedi.</small>
                 </button>
             </div>
+            <h2>Avversari</h2>
+            <div class="modi" id="livelli">
+                <button type="button" class="modo" data-l="normale" aria-pressed="true">
+                    <b>🛡 Normale</b><small>L'IA gioca secondo il carattere del suo regno.</small>
+                </button>
+                <button type="button" class="modo" data-l="difficile" aria-pressed="false">
+                    <b>🔥 Difficile</b><small>L'IA ragiona come un giocatore esperto. Nessun vantaggio nascosto.</small>
+                </button>
+            </div>
             <h2>Il tuo regno</h2>
             <div class="regni" id="regni"></div>
             <p class="nota">Gli altri regni li guida l'IA; altri tre nascono a partita in corso (Turchi, Portogallo, Bulgaria). Si parte senza Capitale: è la prima cosa da costruire. Allo scadere del 1799 vince chi è in testa.</p>
@@ -131,7 +140,7 @@
         </div>
     </div>
 
-    <script src="js/solo.js?v=4"></script>
+    <script src="js/solo.js?v=5"></script>
     <script>
     (function () {
         'use strict';
@@ -143,6 +152,13 @@
             b.onclick = () => {
                 vittoria = b.dataset.v;
                 document.querySelectorAll('#modi .modo').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+            };
+        });
+        let livello = 'normale';
+        document.querySelectorAll('#livelli .modo').forEach(b => {
+            b.onclick = () => {
+                livello = b.dataset.l;
+                document.querySelectorAll('#livelli .modo').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
             };
         });
 
@@ -180,7 +196,8 @@
                     info.appendChild(el('div', 'nome', meta.regno));
                     const modo = meta.vittoria === 'conquista' ? 'conquista' : 'obiettivi';
                     const esito = meta.esito === 'vittoria' ? ' · 🏆 vinta' : (meta.esito === 'sconfitta' ? ' · ✝ persa' : '');
-                    info.appendChild(el('div', 'det', 'Turno ' + meta.turno + ' · anno ' + meta.anno + ' · a ' + modo + esito +
+                    info.appendChild(el('div', 'det', 'Turno ' + meta.turno + ' · anno ' + meta.anno + ' · a ' + modo +
+                        (meta.livello === 'difficile' ? ' · 🔥 difficile' : '') + esito +
                         (meta.quando ? ' · ' + quando(meta.quando) : '')));
                 } else {
                     info.appendChild(el('div', 'nome', 'Slot ' + n + ' libero'));
@@ -241,7 +258,7 @@
                     t.appendChild(el('small', '', r.province + (r.province === 1 ? ' provincia' : ' province')));
                     b.appendChild(t);
                     b.onclick = () => {
-                        location.href = 'play.html?solo=' + slotScelto + '&nuova=1&regno=' + r.id + '&vittoria=' + vittoria;
+                        location.href = 'play.html?solo=' + slotScelto + '&nuova=1&regno=' + r.id + '&vittoria=' + vittoria + '&livello=' + livello;
                     };
                     box.appendChild(b);
                 });

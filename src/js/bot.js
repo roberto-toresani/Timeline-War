@@ -418,6 +418,8 @@
     const GUARD_FLOOR = 5;
     function guardWanted(st, s) {
         if (s && s._grazia) return s.guardiaCapitale;     // single player, grazia: vedi gracePush
+        // DIFFICILE (risposta 9): prima 10 uomini fissi in Capitale, poi i confini.
+        if (s && s._hard) return Math.max(HARD.GUARDIA, st ? st.piano.soldiers : 0);
         return Math.max(GUARD_FLOOR, st ? st.piano.soldiers : (s.guardiaCapitale || 6));
     }
     // La guardia che la Capitale vuole DAVVERO: quella che ottimizza la Popolarità
@@ -597,11 +599,19 @@
     // contro quel regno si attacca solo con un margine in più. Una conquista,
     // invece, è la spinta a continuare — il giro d'attacchi va avanti da sé.
     const REPELLED_MARGIN = 0.12;
-    let turnMemo = { respintiProv: new Set(), respintiRegno: new Map() };
-    function resetTurnMemo() { turnMemo = { respintiProv: new Set(), respintiRegno: new Map() }; }
+    // `prese` (province conquistate in questo turno), `fermo` (dopo una grossa
+    // sconfitta) e `azzardo` servono solo al livello Difficile (hardTarget).
+    function freshTurnMemo() {
+        return { respintiProv: new Set(), respintiRegno: new Map(), prese: new Set(), fermo: false, azzardo: false };
+    }
+    let turnMemo = freshTurnMemo();
+    function resetTurnMemo() { turnMemo = freshTurnMemo(); }
     function noteAttack(esito) {
         if (!esito || !esito.battle || esito.intermedio) return;
-        if (esito.conquistata) return;
+        if (esito.conquistata) { if (esito.toId) turnMemo.prese.add(esito.toId); return; }
+        // DIFFICILE (risposta 4): nei primi due cicli, dopo una sconfitta che è
+        // costata almeno HARD.SCONFITTA uomini non si attacca più nel turno.
+        if (R().turn() <= HARD.INIZIO && (esito.perditeAttaccante || 0) >= HARD.SCONFITTA) turnMemo.fermo = true;
         if (esito.toId) turnMemo.respintiProv.add(esito.toId);
         const chi = esito.difensore || 'Neutrale';
         turnMemo.respintiRegno.set(chi, (turnMemo.respintiRegno.get(chi) || 0) + 1);
@@ -1598,6 +1608,13 @@
         // compenso costa un decreto in più ogni ciclo.
         const pop = (st && st.piano && st.piano.pop) || null;
         let voluto = POLICY_BY_PROFILE[player.bot] !== undefined ? POLICY_BY_PROFILE[player.bot] : 0;
+        // DIFFICILE (risposta 15): niente decreti prima di avere almeno 6
+        // reclute e 3 risorse a turno; poi in guerra la nobiltà (più soldati,
+        // un cavaliere a turno), in pace il popolo.
+        if (s && s._hard) {
+            if (hardRecruits(player) < HARD.RECLUTE_POLITICA || hardResources(st) < HARD.RISORSE_POLITICA) return null;
+            voluto = hardAtWar(player) ? -1 : 1;
+        }
         if (Math.abs(voluto) === 2 && (!pop || pop < 4)) voluto = voluto > 0 ? 1 : -1;
 
         // Un regno senza risorse collegate non ha un raccolto da favorire: per
@@ -1884,6 +1901,9 @@
     // due volte la stessa Pietra vuol dire vedersi rifiutare la seconda carovana.
     function tradePlan(player, s, st, og) {
         if (!GA().hasMarket(player)) return [];
+        // DIFFICILE (risposta 16): le carovane ai regni solo dopo il secondo
+        // ciclo — prima il Mercato serve a scambiare con la banca.
+        if (s && s._hard && R().turn() < HARD.COMMERCI_DA) return [];
         // Il CARATTERE dice quante carovane tenere in viaggio: il Mercante tutte,
         // il Chiuso e il Guerrafondaio una sola.
         const tetto = Math.min(GR().TRADE_MAX_PENDING, (s && s.commerci) || GR().TRADE_MAX_PENDING);
@@ -2081,8 +2101,14 @@
                 // torna, e contro chi ci ha respinto serve un margine in più.
                 if (turnMemo.respintiProv.has(t.id)) return;
                 const respinto = turnMemo.respintiRegno.get(t.owner || 'Neutrale') || 0;
-                const soglia = Math.min(0.95, s.soglia + respinto * REPELLED_MARGIN);
                 const p100 = winProb(imbarcabili, t, p.id);
+                // DIFFICILE: la soglia si fa per bersaglio (terreno, mura, mare,
+                // colpo decisivo, leva delle 3 province) e alcuni bersagli
+                // sono vietati (stesso esercito due volte, Capitale che non si
+                // tiene, tradimento che non vale la pena). Vedi hardTarget.
+                const hard = s._hard ? hardTarget(player, s, st, p, t, imbarcabili, p100) : null;
+                if (s._hard && !hard) return;
+                const soglia = Math.min(0.95, (hard ? hard.soglia : s.soglia) + respinto * REPELLED_MARGIN);
                 if (p100 < soglia) return;
                 // TRADIMENTO (§Diplomazia): un bersaglio di un partner di non
                 // aggressione si colpisce solo col suo CONSENSO (t.consenso, gratis
@@ -2148,7 +2174,7 @@
                     + popValueOf(st, t.id, t.viaMare) * 6
                     + grudgeAgainst(player, t.id) * 1.5
                     + (t.viaMare ? 0.8 : 0)
-                    + objectiveAttackWeight(og, t.id)
+                    + objectiveAttackWeight(og, t.id) * (s._hard && !(og && og._tardi) ? HARD.OBIETTIVI : 1)
                     + (doc ? DOC().metaWeight(doc, t.id) : 0)
                     // La lezione dei giocatori: prima l'anello della Capitale, poi
                     // le risorse; e chi ci ha strappato una provincia se la vede
@@ -2159,7 +2185,8 @@
                 const peso = ((t.owner === 'Neutrale' || !ownerAt(t.id)) ? s.pesoNeutrali : s.pesoGiocatori)
                     * (doc ? DOC().enemyWeight(doc, t.owner) : 1)
                     * aggressorWeight(player, t.owner)
-                    * (custodia ? (doc.custodia.peso || 1.8) : 1);
+                    * (custodia ? (doc.custodia.peso || 1.8) : 1)
+                    * (hard ? hard.peso : 1);
                 let score = (p100 - soglia + 0.1) * premio * peso;
                 // IL RAPPORTO (§Diplomazia): un vicino con cui si sta bene si
                 // colpisce meno volentieri, uno che ci ha già derubati di più.
@@ -2181,7 +2208,9 @@
                 // rotta, il rancore che ne nasce). Così un partner si attacca solo
                 // se vale MOLTO più di una conquista qualunque, e i fedeli non lo
                 // fanno mai. `consenso` non paga pedaggio: è un attacco autorizzato.
-                if (tradimento) {
+                // Il Difficile tradisce solo per un colpo grosso (hardTarget l'ha
+                // già verificato): lì non si paga il pedaggio ordinario.
+                if (tradimento && !hard) {
                     score = score * (s.tradimento || 0) - BETRAY_RELUCTANCE;
                     if (score <= 0) return;
                 }
@@ -2241,6 +2270,10 @@
         // spendere, non solo da accumulare — negli ultimi turni del ciclo diventa
         // il pavimento vero (objectiveGoldFloor).
         if (og && og.goldFloor) riserva = Math.max(riserva, og.goldFloor);
+        // DIFFICILE (risposta 17): mai tutta la cassa in un turno — resta almeno
+        // un turno di entrate per l'imprevisto. Non in vendetta (risposta 20):
+        // lì le monete servono a mercenari e cavalieri subito.
+        if (s && s._hard && !s._vendetta) riserva = Math.max(riserva, hardIncome(player));
         // DOTTRINA COLONIALE: le 4000 monete del Veliero si mettono da parte solo
         // quando il legname c'è già — stessa regola di sopra ("la prossima
         // costruzione RAGGIUNGIBILE"): tenerle da parte prima vorrebbe dire non
@@ -2367,6 +2400,8 @@
     // Quante truppe impegnare: il minimo che tiene la probabilità sopra soglia,
     // poi corretto dall'aggressività (chi è aggressivo manda tutto e sfonda).
     function engagedFor(best, s) {
+        // DIFFICILE (risposta 7): dal mare si parte con quanti più uomini possibile.
+        if (s._hard && best.target.viaMare) return Math.max(1, best.disponibili);
         const D = best.target.troops + best.target.fort;
         let minimo = 1;
         while (minimo < best.disponibili && winProb(minimo, best.target, best.fromId) < s.soglia) {
@@ -2778,6 +2813,10 @@
         // la pace è necessità, non perdono.
         if (!amico && holdsGrudge(player, mitt) &&
             kingdomStrength(mitt) < kingdomStrength(player) * 1.3) return false;
+        // DIFFICILE (risposta 20): chi ci ha attaccato non ha pace per 5 turni,
+        // o finché non abbiamo ripreso il nostro — salvo che ci schiacci.
+        if (!amico && isHard(player) && hardGrudge(player, mitt) &&
+            kingdomStrength(mitt) < kingdomStrength(player) * 1.5) return false;
         if (amico) return true;
         const preda = isJuicyPrey(player, s, mitt);
         const forte = kingdomStrength(mitt) >= kingdomStrength(player) * 0.6;
@@ -2843,6 +2882,7 @@
                 if (!owner || owner === player.name) return;
                 const other = R().players().find(p => p.name === owner);
                 if (!other) return;   // neutrale: non si tratta
+                if (isHard(player) && hardGrudge(player, other)) return;   // risposta 20: niente araldi a chi ci ha colpito
                 const forza = GR().spendableTroops(E().countPiece(pathOf(n), 'soldato'));
                 const f = fronti.get(other.id) || { minaccia: 0, mia: 0 };
                 f.minaccia = Math.max(f.minaccia, forza);
@@ -3281,6 +3321,282 @@
         return base;
     }
 
+    // ============================================================
+    // IL LIVELLO DIFFICILE (single player, regole dell'utente 2026-12-16)
+    // Le 30 risposte dell'utente su come gioca un bravo giocatore, tradotte in
+    // numeri: docs/regole/AI_DIFFICILE.md (il numero fra parentesi nei commenti
+    // è quello della risposta). Non è un carattere nuovo: è uno strato che si
+    // posa SOPRA il carattere del regno (Equilibrato, Chiuso, Mercante,
+    // Guerrafondaio), così i regni restano diversi fra loro (30). Nessun
+    // vantaggio nascosto (29): stesse regole, stesse azioni, stessa nebbia —
+    // solo decisioni migliori.
+    // Si accende con `solo.livello === 'difficile'` (scelto in gioca.html); la
+    // partita online e il livello Normale non cambiano. `__botDifficile` lo
+    // forza a mano per le prove headless.
+    // ============================================================
+    const HARD = {
+        SOGLIA: 0.72,          // (1) sotto il 72% non si attacca
+        APERTO: -0.03,         // (1) in campo aperto ci si concede un attacco in più
+        CHIUSO: 0.04,          // (1) in terreno chiuso si rifiuta
+        MURA: 0.04,            // (1) Città, Capitale e Fortezza alzano la soglia
+        COLPO: 0.64,           // (1) il colpo decisivo: oltre quella provincia il nemico non ha rinforzi
+        LEVA: 0.65,            // (4) la provincia che fa scattare +1 recluta (multiplo di 3)
+        MARE: 0.78,            // (7) sbarco: almeno 78%
+        SPIANATA: 0.85,        // (3) "strada spianata": il secondo assalto dello stesso esercito
+        SCONFITTA: 3,          // (4) uomini persi in un assalto respinto = grossa sconfitta
+        INIZIO: 20,            // (3)(4) le "prime fasi": i primi due cicli
+        GUARDIA: 10,           // (9) uomini fissi in Capitale
+        POP: 4,                // (14) Popolarità almeno 3, meglio di più
+        COMMERCI_DA: 21,       // (16) carovane dal ciclo III
+        FORTEZZA_DA: 31,       // (11) la Fortezza non è dei primi cicli
+        RECLUTE_POLITICA: 6,   // (15) decreti solo con 6+ reclute a turno…
+        RISORSE_POLITICA: 3,   // (15) …e 3+ risorse collegate
+        RANCORE: 5,            // (20) turni senza patti con chi ci ha attaccato
+        OBIETTIVI: 1.5,        // (24) un bersaglio d'obiettivo pesa di più…
+        TARDI: 7,              // (24) …fino al 7º turno del ciclo: poi si prediligono le conquiste
+        CONQUISTA_TARDI: 1.2,  // (24) quanto pesa in più una conquista a fine ciclo
+        FEDE_STESSA: 0.6,      // (8)(27) un correligionario si attacca meno volentieri…
+        FEDE_ALTRA: 1.15,      // (27) …un infedele un po' di più
+        FRONTE: 1.25,          // (28) il fronte scelto per il ciclo
+        AZZARDO: 0.08,         // (30) probabilità per turno di un assalto azzardato
+        AZZARDO_SCONTO: 0.07,  // (30) di quanto scende la soglia per quell'assalto
+        ESTRO: 0.15            // (30) ±15% sul punteggio: due partite non sono uguali
+    };
+    function isHard(player) {
+        if (root.__botDifficile === true) return true;
+        // Banco di prova: un elenco di NOMI di regno rende Difficili solo quelli.
+        if (Array.isArray(root.__botDifficile)) return !!player && root.__botDifficile.indexOf(player.name) >= 0;
+        if (root.__simBotVecchi) return false;
+        const so = R().solo && R().solo();
+        return !!(so && so.livello === 'difficile');
+    }
+    function playerByName(name) { return R().players().find(p => p.name === name) || null; }
+    function hardIncome(player) {
+        if (typeof KingdomStats === 'undefined') return 0;
+        try {
+            return KingdomStats.income(GA().unitsOf(E().ownedPaths(player.name)), player.tassazione || 'normale').total || 0;
+        } catch (e) { return 0; }
+    }
+    // Reclute a turno, stima: 1 ogni 3 province + Città e Capitale (§5.1).
+    function hardRecruits(player) {
+        const paths = E().ownedPaths(player.name);
+        const u = GA().unitsOf(paths) || {};
+        return Math.floor(paths.length / 3) + (u.citta || 0) + (u.capitale || 0);
+    }
+    // Risorse a turno: le province con una risorsa collegate alla Capitale.
+    function hardResources(st) {
+        if (!st || !st.collegate) return 0;
+        let n = 0;
+        st.collegate.forEach(id => { if (R().resourceKeyOf(pathOf(id))) n++; });
+        return n;
+    }
+    function hardAtWar(player) {
+        if (recentAggressions(player).length) return true;
+        return warsOn() && R().players().some(o => o.id !== player.id && atWarWith(player, o));
+    }
+    // (20) Il rancore del Difficile: chi ci ha attaccato negli ultimi 5 turni, o
+    // tiene ancora una provincia preziosa nostra.
+    function hardGrudge(player, other) {
+        if (!other) return false;
+        const now = R().turn();
+        if ((player.aggressioni || []).some(a => a && a.chi === other.name && now - (a.turno || 0) <= HARD.RANCORE)) return true;
+        return holdsGrudge(player, other);
+    }
+    // (5)(8)(19)(20) Si riesce a TENERE la provincia al giro dopo? I superstiti
+    // stimati contro l'esercito più forte che può riprenderla (più le reclute
+    // fresche del padrone). Sul proprio terreno bastano i tre quarti.
+    function holdable(player, t, forza) {
+        const difesa = (t.troops || 0) + (t.fort || 0);
+        const superstiti = Math.max(1, forza - Math.ceil(difesa * 0.6));
+        let contro = 0;
+        E().landNeighbors(t.id).forEach(n => {
+            const w = ownerAt(n);
+            if (!w || w === player.name) return;
+            const altro = playerByName(w);
+            if (altro && D() && D().grantsNonAggression(player, altro) && w !== t.owner) return;
+            contro = Math.max(contro, GR().spendableTroops(troopsAt(n)));
+        });
+        if (t.owner && t.owner !== 'Neutrale') contro += 3;
+        return superstiti >= contro * 0.75;
+    }
+    // (1) Il colpo decisivo: dietro questa provincia il nemico non ha rinforzi
+    // (i suoi confinanti hanno al più un uomo) e qui c'è il grosso del suo esercito.
+    function lastStand(player, t) {
+        if (!t.owner || t.owner === 'Neutrale') return false;
+        const altro = playerByName(t.owner);
+        if (!altro) return false;
+        const dietro = E().landNeighbors(t.id).filter(n => ownerAt(n) === t.owner);
+        if (dietro.some(n => troopsAt(n) > 1)) return false;
+        const tot = kingdomStrength(altro);
+        return tot > 0 && (t.troops || 0) >= tot * 0.4;
+    }
+    // (8)(19) Il tradimento vale solo per un colpo grosso che si può tenere: una
+    // risorsa che il regno non ha, una Capitale o una Città. Mai contro la
+    // stessa fede.
+    function betrayalWorth(player, st, t, forza) {
+        const altro = playerByName(t.owner);
+        const a = faithFamilyOf(player), b = altro ? faithFamilyOf(altro) : null;
+        if (a && b && a === b) return false;
+        if (!holdable(player, t, forza)) return false;
+        const u = unitsAt(t.id) || {};
+        if (u.capitale || u.citta) return true;
+        const k = R().resourceKeyOf(pathOf(t.id));
+        if (!k) return false;
+        const ho = E().ownedPaths(player.name).some(p => R().resourceKeyOf(p) === k);
+        return !ho;
+    }
+    // (28) Il fronte del ciclo: all'inizio di ogni ciclo il bot sceglie UN regno
+    // confinante su cui spingere (preferibilmente di altra fede, e il più debole
+    // in rapporto a noi), fra quelli con cui non c'è un patto. Senza confinanti
+    // ostili il ciclo è dei neutrali (null).
+    const cycleFronts = new Map();
+    function cycleFront(player) {
+        const ciclo = Math.floor((R().turn() - 1) / 10);
+        const key = player.id + ':' + ciclo;
+        if (cycleFronts.has(key)) return cycleFronts.get(key);
+        const mia = faithFamilyOf(player), forza = kingdomStrength(player);
+        let best = null, bestScore = 0;
+        R().players().forEach(o => {
+            if (o.id === player.id || !E().ownedPaths(o.name).length) return;
+            if (!botBorders(player, o)) return;
+            if (D() && D().grantsNonAggression(player, o)) return;
+            if (isDoctrineFriend(player, o)) return;
+            const fede = faithFamilyOf(o);
+            const score = (mia && fede && mia !== fede ? 1.5 : 1) * (forza + 1) / (kingdomStrength(o) + 1);
+            if (score > bestScore) { bestScore = score; best = o.name; }
+        });
+        cycleFronts.set(key, best);
+        return best;
+    }
+    // (30) Un pizzico di estro, ma STABILE nel turno: lo stesso bersaglio ha lo
+    // stesso estro in tutte le domande del turno (mercenari, cavalieri, attacco).
+    function hardJitter(player, toId) {
+        const str = player.id + '|' + R().turn() + '|' + toId;
+        let h = 2166136261;
+        for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+        const u = ((h >>> 0) % 10000) / 10000;            // 0..1
+        return 1 + (u * 2 - 1) * HARD.ESTRO;
+    }
+
+    // Il verdetto del Difficile su un bersaglio: { soglia, peso } o null (vietato).
+    function hardTarget(player, s, st, p, t, forza, p100) {
+        const u = unitsAt(t.id) || {};
+        const neutrale = !t.owner || t.owner === 'Neutrale';
+        const presto = R().turn() <= HARD.INIZIO;
+        let soglia = s.soglia;
+        // (1) terreno e mura
+        if (t.terreno === 'aperto') soglia += HARD.APERTO;
+        else if (t.terreno === 'chiuso') soglia += HARD.CHIUSO;
+        if (u.citta || u.capitale || u.fortezza || t.fort) soglia += HARD.MURA;
+        // (4) la leva: la provincia neutrale, circondata da neutrali o da noi,
+        // che porta il regno a un multiplo di 3 province (+1 recluta a turno)
+        const mie = E().ownedPaths(player.name).length;
+        const leva = neutrale && !t.viaMare && (mie + 1) % 3 === 0 &&
+            E().landNeighbors(t.id).every(n => { const w = ownerAt(n); return !w || w === player.name; });
+        if (leva) soglia = Math.min(soglia, HARD.LEVA);
+        // (4) dopo una grossa sconfitta, nei primi cicli, si attacca solo la leva
+        if (turnMemo.fermo && !leva) return null;
+        // (3) nei primi cicli lo stesso esercito non fa due conquiste di fila,
+        // salvo strada spianata (neutrale e vittoria quasi certa)
+        if (presto && turnMemo.prese.has(p.id) && !(neutrale && p100 >= HARD.SPIANATA)) return null;
+        // (7) dal mare: solo neutrali o una risorsa sguarnita, e almeno il 78%
+        if (t.viaMare) {
+            const risorsaSguarnita = !!R().resourceKeyOf(pathOf(t.id)) && (t.troops || 0) <= 2;
+            if (!neutrale && !risorsaSguarnita) return null;
+            soglia = Math.max(soglia, HARD.MARE);
+        }
+        // (1) il colpo decisivo
+        if (!neutrale && !t.viaMare && lastStand(player, t)) soglia = Math.min(soglia, HARD.COLPO);
+        // (5) una Capitale nemica solo se poi la si tiene
+        if (!neutrale && u.capitale && !holdable(player, t, forza)) return null;
+        // (20) riprendersi il proprio solo se lo si tiene, se no ci si fortifica
+        if (!neutrale && retakeBonus(player, t) > 0 && !holdable(player, t, forza)) return null;
+        // (8)(19) il tradimento
+        if (t.patto && !t.consenso && !betrayalWorth(player, st, t, forza)) return null;
+        // (30) l'assalto azzardato del turno
+        if (turnMemo.azzardo) soglia -= HARD.AZZARDO_SCONTO;
+        // pesi: fede (27), fronte del ciclo (28), estro (30)
+        let peso = hardJitter(player, t.id);
+        if (!neutrale) {
+            const altro = playerByName(t.owner);
+            const a = faithFamilyOf(player), b = altro ? faithFamilyOf(altro) : null;
+            if (a && b) peso *= (a === b ? HARD.FEDE_STESSA : HARD.FEDE_ALTRA);
+            if (t.owner === cycleFront(player)) peso *= HARD.FRONTE;
+        }
+        return { soglia: Math.max(0.55, Math.min(0.95, soglia)), peso };
+    }
+
+    // (3) Dopo la conquista: si pareggiano gli uomini fra la provincia di
+    // partenza e quella presa; se davanti c'è un nemico numeroso vanno tutti al
+    // confine, se il pericolo è dietro si torna indietro.
+    function hardOccupants(player, pend) {
+        const max = pend.superstiti;
+        const tot = (pend.presidioAttuale || 0) + max;
+        const avanti = enemyThreat(player, pend.toId), dietro = enemyThreat(player, pend.fromId);
+        let n;
+        if (avanti > Math.max(2, dietro * 1.5)) n = max;
+        else if (dietro > Math.max(2, avanti * 1.5)) n = 1;
+        else n = Math.round(tot / 2);
+        n = Math.max(n, Math.min(max, raidFloor(pend.toId)));
+        return Math.max(1, Math.min(max, n));
+    }
+
+    // (24) A FINE CICLO (dal 7º turno) con obiettivi ancora aperti: si
+    // prediligono le conquiste, ma se c'è possibilità si fanno gli obiettivi.
+    // Un bersaglio d'obiettivo resta premiato (lo si attacca solo se è sopra
+    // soglia, quindi solo se è "possibile"), ma senza la spinta in più; il tesoro
+    // che un obiettivo chiede si tiene solo se è ancora raggiungibile con le
+    // entrate dei turni rimasti — altrimenti quell'oro va alle conquiste.
+    function hardObjectives(player, s, og) {
+        if (!s || !s._hard || !og) return og;
+        const pos = ((R().turn() - 1) % 10) + 1;
+        if (pos < HARD.TARDI) return og;
+        const left = 10 - pos + 1;
+        let oro = 0;
+        og.goals.forEach(g => (g.hints || []).forEach(h => { if (h.gold) oro = Math.max(oro, h.gold); }));
+        const o = Object.assign({}, og, { _tardi: true });
+        if (oro && (player.monete || 0) + hardIncome(player) * left < oro) o.goldFloor = 0;
+        return o;
+    }
+    function hardLateProfile(s, og) {
+        if (!s || !s._hard || !og || !og._tardi) return s;
+        return Object.assign({}, s, {
+            maxAttacchi: (s.maxAttacchi || 0) + 1,
+            pesoGiocatori: (s.pesoGiocatori || 1) * HARD.CONQUISTA_TARDI,
+            pesoNeutrali: (s.pesoNeutrali || 1) * HARD.CONQUISTA_TARDI
+        });
+    }
+
+    // Il profilo del turno, col Difficile posato sopra il carattere.
+    function hardProfile(player, s) {
+        if (!s || !isHard(player)) return s;
+        const o = Object.assign({}, s, { _hard: true });
+        // (1) soglia 72%, appena mossa dal carattere (il Guerrafondaio ~70%,
+        // il Chiuso ~74%) — (30) i regni restano diversi
+        o.soglia = Math.max(0.68, Math.min(0.8, HARD.SOGLIA + (s.soglia - 0.65) * 0.25));
+        o.popTarget = Math.max(s.popTarget || 3, HARD.POP);        // (14)
+        o.mercatoDa = 1;                                            // (16)
+        o.mercenari = Math.max(s.mercenari || 0, 3);                // (13)
+        o.cavalieri = Math.max(s.cavalieri || 0, 3);                // (13)
+        o.tradimento = Math.max(s.tradimento || 0, 0.5);            // (19) filtrato da betrayalWorth
+        // (18) un buono stratega si fa amici tutti i vicini; il Guerrafondaio
+        // per necessità, ma non più "mai"
+        o.diplomazia = s.guerra === 'sempre' ? 'bisogno' : 'pace';
+        o.pattiMax = Math.max(s.pattiMax || 0, 3);
+        // (11) la Fortezza dal ciclo IV
+        if (R().turn() >= HARD.FORTEZZA_DA && (s.build || []).indexOf('fortezza') < 0) {
+            o.build = (s.build || []).concat(['fortezza']);
+        }
+        // (20) la vendetta calibrata: si spende, si ammassa sulla punta, si colpisce
+        if (recentAggressions(player).some(a => a.esito === 'presa')) {
+            o._vendetta = true;
+            o.dispiegamento = 'punta';
+            o.maxAttacchi = Math.max(s.maxAttacchi || 0, 3);
+            o.mercenari = Math.max(o.mercenari, 5);
+        }
+        return o;
+    }
+
     // Porta il giocatore fino alla fase richiesta (le fasi vanno solo avanti).
     function* advanceTo(player, fase) {
         const target = GA().PHASES.indexOf(fase);
@@ -3380,22 +3696,27 @@
     }
 
     function* turnScript(player) {
-        let s = gracePush(player, strategyOf(player));
+        let s = hardProfile(player, gracePush(player, strategyOf(player)));
         if (!s) return;
         if (!E().ownedPaths(player.name).length) return;   // regno annientato: niente da fare
         resetTurnMemo();
+        // DIFFICILE (30): ogni tanto un turno con un assalto azzardato.
+        if (s._hard) turnMemo.azzardo = Math.random() < HARD.AZZARDO;
 
         // Gli obiettivi di prestigio (§10) ancora aperti, letti UNA volta per
         // turno: cambiano poco da un'azione all'altra, a differenza di `st` (che
         // una conquista o una strada aggiornano di continuo).
-        const og = objectiveState(player);
+        // DIFFICILE (24): a fine ciclo si prediligono le conquiste.
+        const og = hardObjectives(player, s, objectiveState(player));
+        s = hardLateProfile(s, og);
 
         // Turno ripreso a metà (pagina ricaricata mentre giocava l'IA): prima si
         // chiude la conquista in sospeso, poi si riparte dalla fase in cui è
         // rimasto — non dalla prima, che il motore rifiuterebbe.
         const sospesa = GA().conquestPending(player);
         if (sospesa) {
-            yield GA().resolveConquest(player, Math.max(1, Math.round(sospesa.superstiti * s.avanzata)));
+            yield GA().resolveConquest(player, s._hard ? hardOccupants(player, sospesa)
+                : Math.max(1, Math.round(sospesa.superstiti * s.avanzata)));
         }
 
         // --- LA TASSAZIONE, PRIMA DI TUTTO ---
@@ -3646,6 +3967,8 @@
                 undefined, undefined, best.tradimento);
             yield esito;
             noteAttack(esito);
+            // L'azzardo vale per un assalto solo (30).
+            if (esito && esito.battle && !esito.intermedio) turnMemo.azzardo = false;
             // Il primo attacco (§9) non conta fra quelli del turno: è metà di una
             // battaglia, e costa uomini a ogni colpo, quindi il giro finisce da sé.
             if (esito && esito.intermedio) k--;
@@ -3653,7 +3976,8 @@
             // qualsiasi altra azione (compreso il passaggio di fase).
             const pend = GA().conquestPending(player);
             if (pend) {
-                const occupanti = Math.max(1, Math.round(pend.superstiti * s.avanzata));
+                const occupanti = s._hard ? hardOccupants(player, pend)
+                    : Math.max(1, Math.round(pend.superstiti * s.avanzata));
                 yield GA().resolveConquest(player, occupanti);
             }
             st = popState(player, s, og);      // una conquista cambia confini e risorse

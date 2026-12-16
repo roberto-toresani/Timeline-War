@@ -130,6 +130,7 @@ Per ogni domanda su meccaniche, simulazioni, nuove funzionalità: carica sempre 
 | Regole complete (§1–§11) | `docs/GAME_DESIGN.md` |
 | Numeri esatti obiettivi per regno | `docs/BINARI_STORICI.md` |
 | Obiettivi generati del single player (traccia) | `docs/regole/OBIETTIVI_SOLO.md` |
+| IA Difficile del single player (modello, 30 regole) | `docs/regole/AI_DIFFICILE.md` |
 | Vendibilità, roadmap verso app/store, nome del prodotto | `docs/ANALISI_COMMERCIALE.md` |
 
 ---

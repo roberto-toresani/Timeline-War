@@ -33,6 +33,9 @@
     //  obiettivi = il primo regno a 50 Prestigio vince;
     //  conquista = vince chi resta l'unico regno fra i 13 in gioco.
     const vittoria = nuova ? (q.get('vittoria') === 'conquista' ? 'conquista' : 'obiettivi') : null;
+    // Livello degli avversari (regola dell'utente, 2026-12-16): normale | difficile.
+    // Il Difficile è uno strato sopra il carattere dei bot (bot.js, hardProfile).
+    const livello = nuova ? (q.get('livello') === 'difficile' ? 'difficile' : 'normale') : null;
 
     const PRESTIGIO_VITTORIA = 50;
     const ULTIMO_TURNO = 80;   // ciclo VIII: 1790-1799, poi la partita si chiude
@@ -60,6 +63,7 @@
             turno: snapshot.turn || 1,
             anno: yearOf(snapshot.turn),
             vittoria: snapshot.solo ? snapshot.solo.vittoria : 'obiettivi',
+            livello: (snapshot.solo && snapshot.solo.livello) || 'normale',
             esito: (snapshot.solo && snapshot.solo.esito) ? snapshot.solo.esito.tipo : null,
             quando: Date.now()
         };
@@ -200,7 +204,7 @@
     // `ready` prima di entrare nel regno (vedi boot in player-board.js).
     const listeners = [];
     const api = {
-        active, slot, nuova, regno, vittoria, SLOTS, PRESTIGIO_VITTORIA, ULTIMO_TURNO, REGNI_DOPO,
+        active, slot, nuova, regno, vittoria, livello, SLOTS, PRESTIGIO_VITTORIA, ULTIMO_TURNO, REGNI_DOPO,
         verdetto, checkEnd,
         ready: !nuova,
         saveKey, metaKey, writeMeta, readMeta, hasSave, remove, slots, yearOf,
@@ -230,7 +234,7 @@
                     fireReady();
                     return;
                 }
-                if (R.setSolo) R.setSolo({ vittoria: vittoria, regni: regniInGioco(R), esito: null,
+                if (R.setSolo) R.setSolo({ vittoria: vittoria, livello: livello, regni: regniInGioco(R), esito: null,
                     seme: Math.floor(Math.random() * 1e9) });   // estrazione dei mazzi (objectives-solo.js)
                 root.GameActions.beginMatch();
                 // Un F5 da qui in poi deve RIPRENDERE la partita, non rifarla.
