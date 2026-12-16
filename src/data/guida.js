@@ -630,7 +630,7 @@ const GUIDA = [
 /* ---------------- EVENTI ---------------- */
 { id: 'peste', cat: 'Eventi', titolo: 'Peste Nera',
   tag: 'peste epidemia sanità morti',
-  testo: `<p>Colpisce <b>tutti i regni</b> per diversi turni a metà del Trecento (turni 35–40). Nessuno è immune.</p>
+  testo: `<p>Colpisce i regni per diversi turni a metà del Trecento (turni 35–40). Ne restano fuori, lontani dalla rotta del contagio: <b>Mongoli, Sultanato di Delhi, Impero Giapponese, Regno di Ayutthaya, Impero Cinese, Danimarca, Svezia ed Etiopia</b>.</p>
 <p>Più alta è la <b>Sanità</b> della Capitale, meno uomini muoiono. Con Sanità 0–2 salta anche il raccolto del turno dopo.</p>
 <table><tr><th>Sanità</th><th>Capitale</th><th>ogni Città</th><th>altre province</th><th>raccolto</th></tr>
 <tr><td>0</td><td>3</td><td>2</td><td>2 in tutte</td><td>bloccato</td></tr>

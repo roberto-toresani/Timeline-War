@@ -56,7 +56,7 @@ Province: Tabriz, Urmia, Erzurum, Diyarbakir (6 uomini). Marcia → Terra Santa 
 - **Norvegia+Svezia**: 10 uomini, Danimarca vietata, meta condivisa Finlandia.
 
 ## Peste Nera (turni 35-40 inclusi)
-Colpisce tutti i regni, ogni turno; nessuno è immune. `plagueTier(sanità)` → uomini persi:
+Colpisce ogni regno, ogni turno, tranne gli esenti (`PESTE_ESENTI` in `events.js`: Mongoli, Delhi, Giappone, Ayutthaya, Cina, Danimarca, Svezia, Etiopia — questi ricevono solo la pergamena "risparmiati"). `plagueTier(sanità)` → uomini persi:
 | Sanità | Capitale | ogni Città | province più popolose (no Capitale/Città) | raccolto |
 |---|---|---|---|---|
 | 0 | 3 | 2 | 2 in **tutte** | bloccato |
