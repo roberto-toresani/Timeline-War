@@ -6,7 +6,7 @@ Deciso con l'utente il 2026-12-16. Pubblicazione della Worker: `worker/chat-ia/R
 Come CICERO di Meta (Diplomacy): la decisione la prende il gioco, il modello linguistico la dice soltanto.
 Lasciato libero, un modello rompe le promesse circa una volta su due; qui non può.
 
-1. Un umano scrive in **privato** a un regno-bot.
+1. Un umano scrive a un regno-bot, in **privato** o nella **chat pubblica**. In pubblico risponde il regno nominato (anche col nome del popolo: "bizantini", "russi"); se non ne nomina nessuno, in solitaria risponde un regno-bot confinante col mittente, a caso. La scheda dice il `canale`: in pubblico il bot parla sapendo che ascoltano tutti.
 2. `player-board.js` → `botReplyDecision`: la decisione di sempre (stato vero, azioni in coda con `queueChatRequest`) → `{ testo, promesse, intento }`. `testo` è la frase preimpostata.
 3. Se la chat IA è accesa (`AiChat.enabled()`: single player + indirizzo della Worker), `js/ai-chat.js` compone la **scheda** e la manda alla Worker.
 4. La Worker chiede a Claude `{ testo, promesse }` in uno schema fisso.
@@ -30,7 +30,7 @@ La Worker taglia una risposta troppo lunga alla fine dell'ultima frase intera (4
 Promesse possibili oggi: `araldo_patto` (alleanza, non belligeranza o rinforzi messi in coda), `proposta_scambio` (mercato).
 
 ## Stato del prototipo
-- ✅ Chat privata coi bot, solo in single player
+- ✅ Chat privata e pubblica coi bot, solo in single player
 - ✅ Ripiego sulla frase preimpostata (provato: risposta buona, promessa non consentita, rete giù)
 - ⏳ Worker da pubblicare (account Cloudflare + chiave della Claude Console)
-- ❌ Chat pubblica, messaggi spontanei dei bot, promesse a parole oltre ai due tipi, voce propria per ogni regno (oggi: carattere + fede)
+- ❌ Messaggi spontanei dei bot, promesse a parole oltre ai due tipi, voce propria per ogni regno (oggi: carattere + fede)

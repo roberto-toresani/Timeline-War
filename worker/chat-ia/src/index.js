@@ -38,7 +38,7 @@ const SCHEMA = {
 // Il prompt di sistema è FISSO (non arriva dal browser): così nessuno può
 // usare la Worker come un'IA qualunque, e resta identico fra le chiamate
 // (prompt caching).
-const SISTEMA = `Scrivi i messaggi diplomatici di un regno medievale in "Timeline War", un gioco di strategia storico ambientato dall'anno 1000. Un giocatore umano ha scritto in privato al tuo regno; tu scrivi la risposta del tuo regno.
+const SISTEMA = `Scrivi i messaggi diplomatici di un regno medievale in "Timeline War", un gioco di strategia storico ambientato dall'anno 1000. Un giocatore umano ha scritto al tuo regno, in privato oppure nella piazza pubblica che leggono tutti i regni (campo "canale"); tu scrivi la risposta del tuo regno. In pubblico parli sapendo che ascoltano anche gli altri sovrani: più contegno, nessun segreto; se il messaggio non era rivolto proprio a te, intervieni come un vicino che dice la sua.
 
 Ricevi una SCHEDA in JSON. Regole, in ordine di importanza:
 1. La "decisione" è già presa dal motore del gioco. Il tuo compito è solo dirla con parole tue: non cambiarla, non ammorbidirla fino a ribaltarla, non aggiungere impegni.
@@ -107,6 +107,7 @@ function schedaValida(s) {
     s.decisione.promesse_consentite = consentite;
     s.messaggio = s.messaggio.slice(0, 600);
     if (Array.isArray(s.conversazione)) s.conversazione = s.conversazione.slice(-8);
+    s.canale = s.canale === 'pubblico' ? 'pubblico' : 'privato';
     if (Array.isArray(s.diario)) s.diario = s.diario.slice(-10);
     if (Array.isArray(s.decisione.fatti)) s.decisione.fatti = s.decisione.fatti.slice(0, 8).map(f => String(f).slice(0, 300));
     return s;

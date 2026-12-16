@@ -7638,7 +7638,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 return T('Sì, abbiamo un Mercato attivo, ' + nome +
                     '. Al nostro turno vi manderemo una proposta di scambio.', ['proposta_scambio'], merciFatti(player, mitt, idea));
             }
-            return T('Non siamo interessati per ora, ' + nome + ', magari in futuro.', [], merciFatti(player, mitt, null));
+            return T('Il nostro Mercato è aperto, ' + nome + ', ma per ora non ci interessa uno scambio con voi: magari in futuro.', [], merciFatti(player, mitt, null));
         }
         const tipo = PATTO_DI_INTENT[intent];
         if (!tipo || !D) return null;
@@ -7672,6 +7672,9 @@ document.addEventListener('DOMContentLoaded', () => {
             if (d && Doctrines.faithless && Doctrines.faithless(p)) continue;   // l'Orda tace
             const aliases = BOT_ALIASES[p.name] || nameStems(p.name);
             if (aliases.some(a => a && t.indexOf(a) >= 0)) return { player: p, doctrine: d };
+            // In solitaria anche i nomi dei popoli ("bizantini", "russi", "mori"),
+            // a inizio parola per non pescare "mori" dentro "memoria".
+            if (R.solo && R.solo() && kingdomsInText(text, []).some(x => x.name === p.name)) return { player: p, doctrine: d };
         }
         return null;
     }
@@ -7742,16 +7745,41 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // PUBBLICA: chi viene nominato ribatte a tutti.
+    // In SOLITARIA, un messaggio pubblico che non nomina nessuno lo raccoglie un
+    // regno-bot confinante col mittente (a caso), così la piazza non resta muta.
+    function neighborBotFor(m) {
+        const mitt = R.players().find(p => p.name === m.regno);
+        if (!mitt || !window.Bot) return null;
+        const vicini = R.players().filter(p => window.Bot.isBot(p) && R.ownedPaths(p.name).length &&
+            !(window.Doctrines && Doctrines.faithless && Doctrines.faithless(p)) && bordersKingdom(p, mitt));
+        if (!vicini.length) return null;
+        const p = vicini[Math.floor(Math.random() * vicini.length)];
+        return { player: p, doctrine: (window.Doctrines && Doctrines.of) ? Doctrines.of(p) : null };
+    }
+
     function maybeBotReply(m) {
-        const target = mentionedBot(m.testo);
+        const solo = !!(R.solo && R.solo());
+        const target = mentionedBot(m.testo) || (solo ? neighborBotFor(m) : null);
         if (!target) return;
         const now = Date.now();
         if (now - lastBotReplyAt < 4000) return;   // freno anti-spam
         lastBotReplyAt = now;
-        const line = botReplyLine(target.doctrine, m, target.player);
-        if (!line) return;
+        const dec = botReplyDecision(target.doctrine, m, target.player);
+        if (!dec || !dec.testo) return;
+        // CHAT IA (single player): la stessa decisione, detta con parole vive,
+        // davanti a tutti. Ripiego: la frase preimpostata.
+        if (window.AiChat && AiChat.enabled()) {
+            const mitt = R.players().find(p => p.name === m.regno);
+            const piazza = chatMessages.filter(x => x && x.id !== m.id && !x.to && !x.papa && !x.gruppo);
+            const t0 = Date.now();
+            AiChat.reply(target.player, mitt, m, dec, piazza, 'pubblico').then(testo => {
+                const attesa = Math.max(0, 900 - (Date.now() - t0));
+                setTimeout(() => botEmit(target.player, testo || dec.testo, null, null, 'bot-re-' + m.id), attesa);
+            });
+            return;
+        }
         // Un attimo di ritardo perché sembri una risposta, non un'eco.
-        setTimeout(() => botEmit(target.player, line, null, null, 'bot-re-' + m.id), 700 + Math.random() * 1500);
+        setTimeout(() => botEmit(target.player, dec.testo, null, null, 'bot-re-' + m.id), 700 + Math.random() * 1500);
     }
 
     // PRIVATA: un umano scrive in privato a un regno-bot (il canale si sblocca come
@@ -7775,7 +7803,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const filo = chatMessages.filter(x => x && x.id !== m.id &&
                 ((x.regno === m.regno && x.to === target.name) || (x.regno === target.name && x.to === m.regno)));
             const t0 = Date.now();
-            AiChat.reply(target, mitt, m, dec, filo).then(testo => {
+            AiChat.reply(target, mitt, m, dec, filo, 'privato').then(testo => {
                 const attesa = Math.max(0, 900 - (Date.now() - t0));
                 setTimeout(() => botEmit(target, testo || dec.testo, m.regno, m.aid, 'bot-re-' + m.id), attesa);
             });

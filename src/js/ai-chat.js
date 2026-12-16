@@ -93,13 +93,14 @@
 
     // `decisione` = { testo, promesse, intento } dalla plancia; `storia` = i
     // messaggi del filo privato fra i due regni (già in ordine).
-    function buildScheda(bot, mitt, m, decisione, storia) {
+    function buildScheda(bot, mitt, m, decisione, storia, canale) {
         const S = root.Bot && root.Bot.strategyOf ? root.Bot.strategyOf(bot) : null;
         const pb = provinceDi(bot), pm = provinceDi(mitt);
         const forza = pb > pm * 1.3 ? 'più forte di lui' : (pm > pb * 1.3 ? 'più debole di lui' : 'alla pari');
         const so = R().solo && R().solo();
         return {
             anno: annoDi(R().turn()),
+            canale: canale === 'pubblico' ? 'pubblico' : 'privato',
             regno: {
                 nome: bot.name,
                 carattere: S ? S.nome : 'Equilibrato',
@@ -138,11 +139,11 @@
 
     // Promise<string>: il testo da inviare — dell'IA se tutto va, altrimenti
     // la frase preimpostata. Non rifiuta mai.
-    function reply(bot, mitt, m, decisione, storia) {
+    function reply(bot, mitt, m, decisione, storia, canale) {
         const ripiego = decisione && decisione.testo;
         if (!enabled() || !bot || !mitt || !decisione || !ripiego) return Promise.resolve(ripiego || null);
         let scheda;
-        try { scheda = buildScheda(bot, mitt, m, decisione, storia); }
+        try { scheda = buildScheda(bot, mitt, m, decisione, storia, canale); }
         catch (e) { console.error('[chat-ia] scheda', e); return Promise.resolve(ripiego); }
         return Promise.resolve()
             .then(() => transport(endpoint(), scheda))
