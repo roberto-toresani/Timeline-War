@@ -970,7 +970,7 @@ document.addEventListener('DOMContentLoaded', () => {
             NEIGHBORS_LAND = g.land;
             neighborsReady = true;
             renderResourceMarkers(svg);
-            renderPieceMarkers(svg);
+            renderPieceMarkers(svg, true);
             renderRoads(svg);
             refreshMapDisplay();
         }, 50);
@@ -1413,6 +1413,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // Ridisegna tutti i marker dall'attributo data-resource di ogni provincia.
     function renderResourceMarkers(svg) {
         if (typeof RESOURCES === 'undefined') return;
+        svg.__resDrawn = true;
         injectResourceDefs(svg);
         svg.querySelectorAll('.resource-marker').forEach(m => m.remove());
         provincePaths(svg).forEach(path => renderMarkerForPath(svg, path));
@@ -1436,12 +1437,18 @@ document.addEventListener('DOMContentLoaded', () => {
     function applyResourceState(map) {
         const svg = mapSvg();
         if (!svg || !map || typeof map !== 'object') return;
+        // Le risorse non cambiano quasi mai: se lo stato ricevuto è identico a
+        // quello già disegnato, niente ridisegno (~275 ms risparmiati a snapshot).
+        let changed = !svg.__resDrawn;
         provincePaths(svg).forEach(p => {
             const k = map[p.id];
-            if (k && typeof RESOURCES !== 'undefined' && RESOURCES[k]) p.setAttribute('data-resource', k);
+            const want = (k && typeof RESOURCES !== 'undefined' && RESOURCES[k]) ? k : null;
+            if (p.getAttribute('data-resource') === want) return;
+            changed = true;
+            if (want) p.setAttribute('data-resource', want);
             else p.removeAttribute('data-resource');
         });
-        renderResourceMarkers(svg);
+        if (changed) renderResourceMarkers(svg);
     }
 
     // ====================== RELIGIONE ======================
@@ -1887,8 +1894,19 @@ document.addEventListener('DOMContentLoaded', () => {
     // Il centro del bounding box NON va bene come ancora: su Messico, Norvegia o
     // Cile cade fuori dalla provincia. Le ancore le calcola map-anchors.js, che
     // restituisce anche il raggio libero: la fila non deve sbordare da lì.
-    function renderPiecesForPath(svg, path) {
-        svg.querySelectorAll(`.piece-marker[data-prov="${CSS.escape(path.id)}"]`).forEach(m => m.remove());
+    // FIRMA di quel che si vede delle pedine di una provincia: tutto ciò che
+    // renderPiecesForPath legge dal path. Si salva a ogni disegno, così
+    // renderPieceMarkers (incrementale) ridisegna solo le province cambiate.
+    function pieceSig(path) {
+        return (path.getAttribute('data-pieces') || '') + '|' + (path.getAttribute('data-ships') || '') + '|' +
+            (path.getAttribute('data-cav') || '') + '|' + (path.getAttribute('data-cann') || '') + '|' +
+            (path.getAttribute('data-merc') || '') + '|' + (path.getAttribute('data-welfare') || '') + '|' +
+            pieceColorOf(path) + '|' + (path.classList.contains('fog') ? 1 : 0);
+    }
+
+    function renderPiecesForPath(svg, path, noQuery) {
+        if (!noQuery) svg.querySelectorAll(`.piece-marker[data-prov="${CSS.escape(path.id)}"]`).forEach(m => m.remove());
+        path.__pcSig = pieceSig(path);
         const arr = piecesOf(path);
         if (!arr.length) return;
         const bb = mainBodyBBox(path);
@@ -2160,11 +2178,31 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // Ridisegna tutte le figure dall'attributo data-pieces di ogni provincia.
-    function renderPieceMarkers(svg) {
+    // RIDISEGNO INCREMENTALE (lentezza segnalata dai giocatori, 2026-12-18): ogni
+    // stato ricevuto dal cloud ridisegnava le pedine di TUTTE le 628 province,
+    // ~850 ms su PC (secondi sul telefono) anche se era cambiata una provincia
+    // sola. Ora si ridisegnano solo quelle la cui firma (pieceSig) è cambiata.
+    // `force` = tutto da capo (mappa appena pronta, intervento admin).
+    function renderPieceMarkers(svg, force) {
         if (typeof PIECES === 'undefined') return;
         injectPieceDefs(svg);
-        svg.querySelectorAll('.piece-marker').forEach(m => m.remove());
-        provincePaths(svg).forEach(path => renderPiecesForPath(svg, path));
+        if (force) {
+            svg.querySelectorAll('.piece-marker').forEach(m => m.remove());
+            provincePaths(svg).forEach(path => renderPiecesForPath(svg, path, true));
+        } else {
+            const byProv = new Map();
+            svg.querySelectorAll('.piece-marker').forEach(m => {
+                const k = m.getAttribute('data-prov'); if (!k) return;
+                let arr = byProv.get(k); if (!arr) { arr = []; byProv.set(k, arr); }
+                arr.push(m);
+            });
+            provincePaths(svg).forEach(path => {
+                if (path.__pcSig !== undefined && path.__pcSig === pieceSig(path)) return;
+                const old = byProv.get(path.id);
+                if (old) old.forEach(m => m.remove());
+                renderPiecesForPath(svg, path, true);
+            });
+        }
         renderExpeditions(svg);
     }
 
@@ -3605,7 +3643,8 @@ const OFF_MAP = '#board-rail, #map-leaderboard, #map-order-hud, #map-deploy-hud,
         if (data.turn !== undefined) {
             currentTurn = data.turn;
             updateTurnUI();
-            loadTurnFromHistory();
+            deferMapRefresh = true;
+            try { loadTurnFromHistory(); } finally { deferMapRefresh = false; }
         }
 
         if ('resources' in data) applyResourceState(data.resources || {});
@@ -3843,7 +3882,7 @@ const OFF_MAP = '#board-rail, #map-leaderboard, #map-order-hud, #map-deploy-hud,
         renderPlayerTabs();
         renderDecreeControls();
         renderResourceMarkers(svg);   // ridisegna anche le strade (renderRoads in coda)
-        renderPieceMarkers(svg);
+        renderPieceMarkers(svg, true);
         refreshMapDisplay();
     }
 
@@ -5283,6 +5322,7 @@ const OFF_MAP = '#board-rail, #map-leaderboard, #map-order-hud, #map-deploy-hud,
 
         try {
             applySnapshot(JSON.parse(json));
+            refreshMapDisplay();   // applySnapshot non ridipinge più a metà strada
         } catch (e) {
             console.error("Failed to load auto-save", e);
         }
@@ -5304,7 +5344,8 @@ const OFF_MAP = '#board-rail, #map-leaderboard, #map-order-hud, #map-deploy-hud,
         if (data.turn !== undefined) {
             currentTurn = data.turn;
             updateTurnUI();
-            loadTurnFromHistory();
+            deferMapRefresh = true;
+            try { loadTurnFromHistory(); } finally { deferMapRefresh = false; }
         } else if (data.provinces) {
             internalApplyMapData(data.provinces);
         }
@@ -5664,6 +5705,8 @@ const OFF_MAP = '#board-rail, #map-leaderboard, #map-order-hud, #map-deploy-hud,
         return { visible, haze, spie };
     }
 
+    // `var` e non `let`: internalApplyMapData gira già da initMap, in cima alla closure.
+    var deferMapRefresh = false;
     function internalApplyMapData(saveData) {
         const svg = mapSvg();
         if (!svg) return 0;
@@ -5679,7 +5722,9 @@ const OFF_MAP = '#board-rail, #map-leaderboard, #map-order-hud, #map-deploy-hud,
             }
         }
 
-        refreshMapDisplay();
+        // Dentro applySnapshot/applyCloudState il ridisegno arriva comunque alla
+        // fine, dopo pedine e risorse: farlo anche qui era lavoro buttato.
+        if (!deferMapRefresh) refreshMapDisplay();
         return count;
     }
 
