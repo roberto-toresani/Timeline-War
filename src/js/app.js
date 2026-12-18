@@ -3330,7 +3330,8 @@ document.addEventListener('DOMContentLoaded', () => {
         // classifica, cursori d'ordine) tengono per sé dito e rotella: lì si
         // scorre la lista o si tira il cursore, non si sposta la mappa.
         // (bug segnalato dall'utente: da telefono gli Aggiornamenti non scorrevano)
-        const OFF_MAP = '#board-rail, #map-leaderboard, #map-order-hud, #map-deploy-hud';
+        // #city-modal: la scheda della città vive nella mappa ma scorre da sé (rotella, dito).
+const OFF_MAP = '#board-rail, #map-leaderboard, #map-order-hud, #map-deploy-hud, #city-modal';
         function offMap(e) {
             const t = e.target;
             return !!(t && t.closest && t.closest(OFF_MAP));
