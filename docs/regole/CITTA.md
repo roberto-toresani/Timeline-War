@@ -18,22 +18,22 @@ Oggi la Popolarità è un numero per regno, misurato quasi tutto sulla Capitale 
 Quanto una città si sente parte del regno. Distinta dalla Popolarità (benessere del popolo).
 
 - Scala 1-5. **Capitale sempre 5**.
-- **Base per distanza** in passi sulla rete strade+rotte dalla Capitale (da tarare):
+- **Base per distanza GEOGRAFICA** dalla Capitale, in passi, come per le spie: un confine di terra = 1 passo (anche su province altrui), un tratto di mare = **4 passi**. Non conta se la città è collegata da strade o navi (da tarare):
   | Passi | Base |
   |---|---|
   | 1-2 | 4 |
   | 3-4 | 3 |
   | 5-7 | 2 |
-  | 8+ o non collegata | 1 |
-- **La distanza è solo la base, non l'unico fattore**: una città scollegata (base 1) può restare fedele coi modificatori (es. Generale + miglioria di governo = 3, sopra la soglia di rivolta). Perdere una nave non fa crollare la Fedeltà, ne cambia solo la base.
+  | 8+ | 1 |
+- **La distanza è solo la base, non l'unico fattore**: una città lontana (base 1) può restare fedele coi modificatori (es. Generale + miglioria di governo = 3, sopra la soglia di rivolta). Strade e navi non cambiano la base: perdere una nave non fa crollare la Fedeltà.
 - **Modificatori**: Popolarità della città (4-5 → +1, 1-2 → −1); migliorie di governo (da definire: Palazzo/Tribunale); Generale presente; donativi; Politica (Nobiltà forte: +1 alle città lontane, −1 alle vicine; Popolo forte il contrario).
 - **Donativi**: pagati una volta, danno **+1 Fedeltà per 5 turni**. *Sussidio* (monete, costo crescente con la distanza: 100 a 2 passi, 300 a 8) o *Concessione* (**sempre 2 unità di una risorsa**, serve il collegamento). La Concessione, per i 5 turni, **vale come una provincia di quella risorsa nel Benessere della città** (porta il tipo nella varietà; se è Grano/Bestiame conta anche come cibo). Non si impilano oltre **+2**.
-- **UI Fedeltà**: nella scheda della città il riquadro FEDELTÀ sta in alto, con stato (Salda / Stabile / A rischio / In rivolta fra N turni), ripartizione del punteggio e l'elenco "Come migliorarla" con le sole leve ancora aperte (collegamento/distanza, Popolarità della città, Generale, donativi).
+- **UI Fedeltà**: nella scheda della città il riquadro FEDELTÀ sta in alto, con stato (Salda / Stabile / A rischio / In rivolta fra N turni), ripartizione del punteggio e l'elenco "Come migliorarla" con le sole leve ancora aperte (Popolarità della città, Generale, donativi; la distanza è un dato, non una leva).
 - **Effetti**: Fedeltà 1 → tasse dimezzate e specializzazione persa.
 
 ### Città oltremare e colonie
 - La nave è già un arco della rete (`seaLinks`, `GameRules.connected`): **Nave** per i mari (portata 12/18), **Veliero** per gli oceani (170/120). Ancorata, non porta carichi, se dormiente non collega.
-- **Distanza in passi**: arco via mare con Nave = **2 passi**; arco oceanico con Veliero = **4 passi**. Una colonia collegata col Veliero parte da base 2-3, non da 4.
+- **Distanza in passi**: terra 1 per confine, mare 4 (geografia, `GameActions.geoSteps`). Il collegamento a strade/navi serve a specializzazione e Concessione, non alla Fedeltà.
 - **Senza collegamento**: base 1, ma recuperabile con i modificatori (Popolarità, Generale, miglioria di governo, donativi, Politica). Nessuna grazia speciale sul taglio della rete.
 - **Raccolto**: la Città è un hub, quindi la colonia raccoglie in autonomia la sua zona anche senza collegamento con la Capitale.
 - **Specializzazione**: solo se la colonia è nella rete della Capitale (Veliero ancorato); il raggio di 3 passi conta l'arco oceanico 4, quindi una colonia lontana si specializza solo in risorse della sua stessa costa/isola.

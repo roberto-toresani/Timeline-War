@@ -8098,6 +8098,10 @@ const OFF_MAP = '#board-rail, #map-leaderboard, #map-order-hud, #map-deploy-hud,
             shipRange: (tipo) => (typeof SeaRoutes !== 'undefined' ? SeaRoutes.rangeOf(tipo) : 0),
             // Che cosa raggiunge via mare una provincia con quel raggio (§9.2).
             // Vuoto finché la griglia non è pronta: la portata non si inventa.
+            seaReady() {
+                const svg = mapSvg();
+                return !!(svg && typeof SeaRoutes !== 'undefined' && SeaRoutes.isReady(svg));
+            },
             seaReach(provId, radius) {
                 const svg = mapSvg();
                 if (!svg || typeof SeaRoutes === 'undefined' || !SeaRoutes.isReady(svg)) return new Set();

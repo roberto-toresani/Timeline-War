@@ -3006,7 +3006,7 @@ document.addEventListener('DOMContentLoaded', () => {
             : (c.basso > 0 ? 'In rivolta fra ' + Math.max(0, resto) + (resto === 1 ? ' turno' : ' turni')
             : (f.totale <= Cities.REVOLT_MAX_LOYALTY ? 'A rischio rivolta' : (f.totale === 3 ? 'Stabile' : 'Salda')));
         const modi = Object.keys(f.mod || {}).filter(k => f.mod[k]).map(k => CITY_MOD_LABEL[k] + ' ' + signed(f.mod[k]));
-        const dist = c.collegata ? c.steps + ' passi dalla Capitale' : 'non collegata alla Capitale';
+        const dist = isFinite(c.steps) ? c.steps + (c.steps === 1 ? ' passo' : ' passi') + ' dalla Capitale' : 'oltre ' + Cities.LOYALTY_FAR + ' passi dalla Capitale';
         let h = '<div class="cc-loy-head"><span class="cc-loy-t">❤ Fedeltà</span>' +
             '<span class="cc-loy-dots">' + dots(f.totale) + '</span>' +
             '<span class="cc-loy-v">' + f.totale + '/5</span>' +
@@ -3019,8 +3019,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         // Come migliorarla: solo le leve ancora aperte.
         const tips = [];
-        if (!c.collegata) tips.push('🛣 <b>Collegala alla Capitale</b> con strade o navi: oggi la base è 1; entro 2 passi sale a 4.');
-        else if (c.steps > 2) tips.push('🛣 <b>Accorcia il percorso</b> dalla Capitale: base 4 entro 2 passi, 3 entro 4, 2 entro 7 (ora ' + c.steps + ').');
+        if (f.base < 4) tips.push('📍 <b>La distanza pesa</b>: base 4 entro 2 passi dalla Capitale, 3 entro 4, 2 entro 7, poi 1 (un tratto di mare vale 4 passi). Non si cambia: si compensa con le leve qui sotto.');
         if (c.popolarita <= 2) tips.push('📈 <b>Alza la Popolarità della città</b> (tassa leggera, cibo, Sanità e Felicità): a 1-2 toglie 1 Fedeltà, da 3 la penalità sparisce, a 4-5 dà +1.');
         else if (c.popolarita === 3) tips.push('📈 Con <b>Popolarità 4</b> la città guadagna +1 Fedeltà.');
         if (!(f.mod && f.mod.generale)) tips.push('⚔ <b>Un Generale in città</b> dà +1.');

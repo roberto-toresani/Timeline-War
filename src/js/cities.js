@@ -21,6 +21,7 @@
     // collegata: 1. La distanza è solo la BASE: i modificatori la correggono.
     const LOYALTY_TABLE = [[2, 4], [4, 3], [7, 2]];
     const LOYALTY_MIN = 1, LOYALTY_MAX = 5;
+    const LOYALTY_FAR = 7;               // oltre questi passi la base è già 1
     const LOYALTY_SETTLE_TURNS = 2;      // città appena conquistata: Fedeltà 1
     const REVOLT_MAX_LOYALTY = 2;        // Fedeltà 1 o 2...
     const REVOLT_TURNS = 3;              // ...per 3 turni di fila → rivolta
@@ -216,7 +217,7 @@
         CAPITAL_WEIGHT, STEP_ROAD, STEP_SEA, STEP_OCEAN, LOYALTY_TABLE, LOYALTY_MIN, LOYALTY_MAX,
         LOYALTY_SETTLE_TURNS, REVOLT_MAX_LOYALTY, REVOLT_TURNS, DONATIVO_TURNS, DONATIVO_BONUS,
         DONATIVO_CAP, DEMOLISH_REFUND, SPEC_RADIUS, SPEC_YIELD, CYCLE_TURNS, FROM_TURN, CONCESSIONE_UNITA,
-        cycleOf, distances, kingdomPopularity, loyaltyBase, donativoBonus, loyalty, taxFactor,
+        cycleOf, LOYALTY_FAR, distances, kingdomPopularity, loyaltyBase, donativoBonus, loyalty, taxFactor,
         donativoCost, giveDonativo, revoltStep, demolish,
         specializationOptions, specializationChange, specializationYield
     };

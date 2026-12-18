@@ -3398,6 +3398,39 @@
         return player.citta[id];
     }
 
+    // DISTANZA GEOGRAFICA dalla Capitale, in passi (stesso modello delle spie):
+    // un confine di terra = 1 passo, anche su province altrui; un tratto di mare
+    // (portata del Veliero) = 4 passi. Non dipende da strade, navi o proprietà:
+    // misura quanto è lontana la città, non se è collegata. Oltre GEO_MAX passi la
+    // base della Fedeltà è già al minimo, quindi non si va oltre. La geografia non
+    // cambia: si memoizza per Capitale (solo a griglia del mare pronta).
+    const GEO_MAX = 7, GEO_SEA = 4;
+    const geoCache = {};
+    function geoSteps(capitalId) {
+        if (geoCache[capitalId]) return geoCache[capitalId];
+        const dist = new Map([[capitalId, 0]]);
+        const seaOk = !!(E().seaReady && E().seaReady());
+        const radius = E().shipRange ? (E().shipRange('vascello') || 0) : 0;
+        const open = [capitalId];
+        while (open.length) {
+            let bi = 0;
+            for (let i = 1; i < open.length; i++) if (dist.get(open[i]) < dist.get(open[bi])) bi = i;
+            const cur = open.splice(bi, 1)[0];
+            const d = dist.get(cur);
+            const relax = (id, w) => {
+                const nd = d + w;
+                if (nd > GEO_MAX) return;
+                if (!dist.has(id) || nd < dist.get(id)) { dist.set(id, nd); if (open.indexOf(id) < 0) open.push(id); }
+            };
+            (E().landNeighbors(cur) || []).forEach(n => { if (n) relax(n, 1); });
+            if (seaOk && radius > 0 && d + GEO_SEA <= GEO_MAX) {
+                E().seaReach(cur, radius).forEach(id => relax(id, GEO_SEA));
+            }
+        }
+        if (seaOk) geoCache[capitalId] = dist;
+        return dist;
+    }
+
     // Fotografia delle città del regno: popolarità, passi dalla Capitale, Fedeltà,
     // scelte di specializzazione e resa del turno. null senza Capitale o senza modello.
     function cityReport(player) {
@@ -3410,6 +3443,7 @@
         const roads = E().roads();
         const links = seaLinksAll(paths, hubs);
         const capDist = CT().distances(owned, roads, links, capital.id);
+        const geo = geoSteps(capital.id);
         const resourceOf = {};
         paths.forEach(p => { const k = R().resourceKeyOf(p); if (k) resourceOf[p.id] = k; });
         const turn = R().turn();
@@ -3419,7 +3453,9 @@
         const list = pops.map(c => {
             const path = byId[c.id];
             const st = c.capitale ? null : cityState(player, c.id);
-            const steps = capDist.has(c.id) ? capDist.get(c.id) : undefined;
+            // Fedeltà e costo dei donativi seguono la DISTANZA geografica; il
+            // collegamento (rete di strade e navi) serve a specializzazione e Concessione.
+            const steps = geo.has(c.id) ? geo.get(c.id) : Infinity;
             const loy = CT().loyalty({
                 capitale: c.capitale, steps, popolarita: c.totale,
                 generale: E().countPiece(path, 'generale') > 0,
@@ -3446,7 +3482,7 @@
                 tassa: c.capitale ? (player.tassazione || 'normale') : st.tassa,
                 spec: st ? st.spec : null,
                 resa: st ? CT().specializationYield(st.spec, loy.totale, opzioni) : null,
-                collegata: steps !== undefined
+                collegata: capDist.has(c.id)
             };
         });
         return { list, popolarita: CT().kingdomPopularity(list.map(c => ({ capitale: c.capitale, totale: c.popolarita }))) };
