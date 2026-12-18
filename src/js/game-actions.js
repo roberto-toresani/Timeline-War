@@ -3485,7 +3485,9 @@
                 nome: R().provinceLabel(path),
                 // i tre componenti della Popolarità della città (§8) e la grazia
                 sic: c.sicurezza, ben: c.benessere, tassaPunti: c.tassa, grazia: c.grazia,
-                basso: st ? st.basso : 0,
+                // Il contatore si azzera solo a inizio turno: se la Fedeltà è già risalita
+                // sopra la soglia, la città non è più "in rivolta" (bug: Fedeltà 3 + avviso).
+                basso: (st && loy.totale <= CT().REVOLT_MAX_LOYALTY && !loy.assestamento) ? st.basso : 0,
                 donativi: st ? st.donativi.filter(d => d && d.fino >= turn) : [],
                 fedelta: loy, opzioni,
                 tassa: c.capitale ? (player.tassazione || 'normale') : st.tassa,
