@@ -430,8 +430,8 @@ const GUIDA = [
 <li><b>Tassa</b>: si sceglie per ogni città, parte da Normale.</li>
 <li><b>Fedeltà</b> (1–5): parte dalla <b>distanza dalla Capitale</b> in passi (un confine = 1 passo, anche su terre altrui; un tratto di mare = 4): entro 2 passi 4, entro 4 passi 3, entro 7 passi 2, oltre 1. Strade e navi non contano, poi cambia con Popolarità della città, Generale presente, donativi e politica. Per <b>alzarla</b>: alza la sua Popolarità (a 1-2 toglie 1, a 4-5 dà +1), mettici un Generale, fai un donativo. La scheda della città elenca le leve ancora aperte. A Fedeltà 1 le tasse si dimezzano e si perde la specializzazione.</li>
 <li><b>Rivolta</b>: Fedeltà 1 o 2 per <b>3 turni di fila</b> e la città diventa neutrale, con uomini e migliorie dentro. La Capitale non si ribella.</li>
-<li><b>Donativi</b>: Sussidio (monete, costa di più con la distanza) o Concessione (sempre 2 unità di una risorsa, serve il collegamento) danno <b>+1 Fedeltà per 5 turni</b>, al massimo +2.</li>
-<li><b>Specializzazione</b>: una città può dare <b>+1</b> a turno di una risorsa della sua zona. Un cambio a ciclo.</li>
+<li><b>Donativi</b>: Sussidio (monete, costa di più con la distanza) o Concessione (sempre 2 unità di una risorsa, anche verso un'isola) danno <b>+1 Fedeltà per 5 turni</b>, al massimo +2.</li>
+<li><b>Specializzazione</b>: una città può dare <b>+1</b> a turno di una risorsa della sua zona (province proprie collegate alla città entro 3 passi: più le navi che arrivano o arriverebbero in portata; non serve il collegamento alla Capitale, anche su un'isola). Un cambio a ciclo.</li>
 <li><b>Demolizione</b>: una Città (non la Capitale) si demolisce per <b>+300 monete e +2 Argille</b>; la provincia e gli uomini restano.</li>
 </ul>`,
   vedi: ['popolarita', 'tasse', 'migliorie'] },

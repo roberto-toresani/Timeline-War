@@ -3691,7 +3691,7 @@
                 let r = null;
                 if (libere >= costo) {
                     r = GA().donateCity(player, c.id, 'sussidio');
-                } else if (c.collegata) {
+                } else {
                     const unita = root.Cities.donativoCost('concessione', c.steps).unita;
                     const res = concessionRes(player, unita);
                     if (res) r = GA().donateCity(player, c.id, 'concessione', res);

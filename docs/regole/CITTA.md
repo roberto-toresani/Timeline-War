@@ -27,17 +27,17 @@ Quanto una città si sente parte del regno. Distinta dalla Popolarità (benesser
   | 8+ | 1 |
 - **La distanza è solo la base, non l'unico fattore**: una città lontana (base 1) può restare fedele coi modificatori (es. Generale + miglioria di governo = 3, sopra la soglia di rivolta). Strade e navi non cambiano la base: perdere una nave non fa crollare la Fedeltà.
 - **Modificatori**: Popolarità della città (4-5 → +1, 1-2 → −1); migliorie di governo (da definire: Palazzo/Tribunale); Generale presente; donativi; Politica (Nobiltà forte: +1 alle città lontane, −1 alle vicine; Popolo forte il contrario).
-- **Donativi**: pagati una volta, danno **+1 Fedeltà per 5 turni**. *Sussidio* (monete, costo crescente con la distanza: 100 a 2 passi, 300 a 8) o *Concessione* (**sempre 2 unità di una risorsa**, serve il collegamento). La Concessione, per i 5 turni, **vale come una provincia di quella risorsa nel Benessere della città** (porta il tipo nella varietà; se è Grano/Bestiame conta anche come cibo). Non si impilano oltre **+2**.
+- **Donativi**: pagati una volta, danno **+1 Fedeltà per 5 turni**. *Sussidio* (monete, costo crescente con la distanza: 100 a 2 passi, 300 a 8) o *Concessione* (**sempre 2 unità di una risorsa**, anche verso un'isola). La Concessione, per i 5 turni, **vale come una provincia di quella risorsa nel Benessere della città** (porta il tipo nella varietà; se è Grano/Bestiame conta anche come cibo). Non si impilano oltre **+2**.
 - **UI Fedeltà**: nella scheda della città il riquadro FEDELTÀ sta in alto, con stato (Salda / Stabile / A rischio / In rivolta fra N turni), ripartizione del punteggio e l'elenco "Come migliorarla" con le sole leve ancora aperte (Popolarità della città, Generale, donativi; la distanza è un dato, non una leva).
 - **Effetti**: Fedeltà 1 → tasse dimezzate e specializzazione persa.
 
 ### Città oltremare e colonie
 - La nave è già un arco della rete (`seaLinks`, `GameRules.connected`): **Nave** per i mari (portata 12/18), **Veliero** per gli oceani (170/120). Ancorata, non porta carichi, se dormiente non collega.
-- **Distanza in passi**: terra 1 per confine, mare 4 (geografia, `GameActions.geoSteps`). Il collegamento a strade/navi serve a specializzazione e Concessione, non alla Fedeltà.
+- **Distanza in passi**: terra 1 per confine, mare 4 (geografia, `GameActions.geoSteps`). Il collegamento a strade/navi non serve a Fedeltà, specializzazione né Concessione.
 - **Senza collegamento**: base 1, ma recuperabile con i modificatori (Popolarità, Generale, miglioria di governo, donativi, Politica). Nessuna grazia speciale sul taglio della rete.
 - **Raccolto**: la Città è un hub, quindi la colonia raccoglie in autonomia la sua zona anche senza collegamento con la Capitale.
-- **Specializzazione**: solo se la colonia è nella rete della Capitale (Veliero ancorato); il raggio di 3 passi conta l'arco oceanico 4, quindi una colonia lontana si specializza solo in risorse della sua stessa costa/isola.
-- **Donativi**: i Sussidi in monete funzionano anche su città scollegate (tesoro unico); le Concessioni in risorse richiedono il collegamento (la nave le porta). Costo crescente con la distanza.
+- **Specializzazione**: non serve il collegamento alla Capitale. La città sceglie fra le risorse che **collega da sé** entro 3 passi: strade proprie, navi che già arrivano e navi che *arriverebbero* (province proprie in portata di una Nave). Una città su un'isola conta le risorse dell'isola più quelle raggiungibili per mare.
+- **Donativi**: i Sussidi in monete funzionano anche su città scollegate (tesoro unico); anche le Concessioni si possono fare verso un'isola o una città scollegata (le risorse arrivano comunque). Il Sussidio costa di più con la distanza.
 
 ## 3. Rivolta (regola A: dipende solo dalla Fedeltà)
 - Città **non Capitale** con **Fedeltà 1 o 2 per 3 turni di fila** → rivolta.
@@ -52,8 +52,8 @@ Si demolisce una Città (non la Capitale) e si ricevono **300 monete + 2 Argille
 ## 5. Produzione e specializzazione
 - **Raccolto invariato**: una provincia è collegata se una strada la unisce a Capitale o Città (`GameRules.connected`).
 - **+1 risorsa a turno** se la città si **specializza** in una risorsa che sia:
-  1. nella rete della Capitale (collegata a Capitale e città),
-  2. entro **3 passi** di strada/rotta dalla città.
+  1. in una provincia propria collegata alla città (strade o rotte proprie),
+  2. entro **3 passi** di strada/rotta dalla città. Non serve essere collegata alla Capitale.
 - Si cambia al massimo **1 volta per ciclo**.
 - Più città sulla stessa risorsa **sommano** il +1. La **Capitale non si specializza**.
 - La specializzazione si perde a Fedeltà 1.

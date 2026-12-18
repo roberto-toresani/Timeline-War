@@ -3065,9 +3065,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const B = document.createElement('div');
         B.className = 'cc-col';
         B.insertAdjacentHTML('beforeend', '<div class="cc-h">Specializzazione <span class="cc-sub">+1 a turno</span></div>');
-        if (!c.collegata) {
-            B.insertAdjacentHTML('beforeend', '<div class="cc-sub">Non è collegata alla rete della Capitale.</div>');
-        } else if (!c.opzioni.length) {
+        if (!c.opzioni.length) {
             B.insertAdjacentHTML('beforeend', '<div class="cc-sub">Nessuna risorsa collegata entro ' + Cities.SPEC_RADIUS + ' passi.</div>');
         } else {
             const spec = document.createElement('div');
@@ -3103,7 +3101,7 @@ document.addEventListener('DOMContentLoaded', () => {
         sel.addEventListener('change', () => { cityConcRes = sel.value; });
         row.appendChild(sel);
         row.appendChild(actionButton('🎁 Concessione', con.unita + ' di una risorsa (vale Benessere)',
-            why || (pieno ? 'Già al massimo' : (c.collegata ? null : 'Serve il collegamento')),
+            why || (pieno ? 'Già al massimo' : null),
             () => run(GA().donateCity(player, path.id, 'concessione', sel.value))));
         B.appendChild(row);
         B.insertAdjacentHTML('beforeend', '<div class="cc-sub">La Concessione dona ' + con.unita + ' unità di una risorsa alla città: per ' + Cities.DONATIVO_TURNS + ' turni vale come una provincia di quella risorsa nel suo Benessere (se è Grano o Bestiame, anche come cibo) e dà +1 Fedeltà.</div>');

@@ -66,17 +66,17 @@ assert.deepStrictEqual(C.revoltStep(st, { totale: 3 }), { basso: 0, rivolta: fal
 assert.strictEqual(C.demolish({ capitale: true }).ok, false);
 assert.deepStrictEqual(C.demolish({}).rimborso, { monete: 300, argilla: 2 });
 
-// Specializzazione: opzioni entro 3 passi E nella rete della Capitale
+// Specializzazione: risorse nella rete della città entro 3 passi (la Capitale non c'entra)
 const resourceOf = { a: 'grano', b: 'legno', c: 'pietra', d: 'argilla', isola: 'bestiame', fuori: 'sale' };
 const dCity = C.distances(owned, roads, [], 'b');                  // città in b
 const opt = C.specializationOptions({ cityId: 'b', cityDist: dCity, capitalDist: dCap, resourceOf });
 assert.deepStrictEqual(opt.sort(), ['argilla', 'grano', 'legno', 'pietra'], 'a,b,c,d entro 3 passi; fuori e isola no');
-// Colonia sull'isola: vicina alla sua risorsa, ma l'arco oceanico (4) la isola dal continente
+// Colonia sull'isola: si specializza nella sua risorsa anche se l'arco oceanico (4) la isola
 const dIsola = C.distances(owned, roads, [{ a: 'isola', b: 'd', w: 4 }], 'isola');
 const optI = C.specializationOptions({ cityId: 'isola', cityDist: dIsola, capitalDist: dCap, resourceOf });
 assert.deepStrictEqual(optI, ['bestiame'], 'solo la sua risorsa');
-// Scollegata dalla rete: nessuna scelta
-assert.deepStrictEqual(C.specializationOptions({ cityId: 'fuori', cityDist: C.distances(owned, roads, [], 'fuori'), capitalDist: dCap, resourceOf }), []);
+// Città staccata dalla Capitale: sceglie comunque fra le risorse che collega da sé
+assert.deepStrictEqual(C.specializationOptions({ cityId: 'fuori', cityDist: C.distances(owned, roads, [], 'fuori'), resourceOf }), ['sale']);
 assert.deepStrictEqual(C.specializationOptions({ capitale: true, cityId: 'cap', cityDist: dCap, capitalDist: dCap, resourceOf }), []);
 
 // Un cambio a ciclo (turni 1-10 = ciclo I)

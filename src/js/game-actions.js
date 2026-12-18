@@ -3465,9 +3465,18 @@
                 conquistataTurno: st ? st.conquistata : null
             });
             let opzioni = [];
-            if (!c.capitale && capDist.has(c.id)) {
+            if (!c.capitale) {
+                // Risorse che la città collega: le sue strade, le navi che già arrivano
+                // e quelle che ARRIVEREBBERO (province proprie in portata di una Nave
+                // dalla città: un arco di mare, 2 passi).
+                const own = new Set(owned);
+                const pot = [];
+                if (E().seaReady && E().seaReady() && E().shipRange) {
+                    const rn = E().shipRange('barca') || 0;
+                    if (rn > 0) E().seaReach(c.id, rn).forEach(id => { if (own.has(id) && id !== c.id) pot.push({ a: c.id, b: id, w: 2 }); });
+                }
                 opzioni = CT().specializationOptions({
-                    cityId: c.id, cityDist: CT().distances(owned, roads, links, c.id),
+                    cityId: c.id, cityDist: CT().distances(owned, roads, links.concat(pot), c.id),
                     capitalDist: capDist, resourceOf
                 });
             }
@@ -3668,7 +3677,6 @@
         const dono = CT().giveDonativo(st.donativi, turno);
         if (!dono.ok) return fail(dono.motivo);
         if (kind === 'concessione') {
-            if (!c.collegata) return fail('Senza un collegamento la nave o la strada non può portare le risorse: usa un sussidio.');
             if (GR().RES.indexOf(risorsa) < 0) return fail('Scegli la risorsa da concedere.');
             if ((player.scorte[risorsa] || 0) < costo.unita) return fail('Ti servono ' + costo.unita + ' ' + risorsa + '.');
             player.scorte[risorsa] -= costo.unita;

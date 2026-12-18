@@ -173,18 +173,19 @@
     }
 
     // ---------- specializzazione ----------
-    // Risorse tra cui la città può scegliere: quelle di province nella rete della
-    // Capitale e entro SPEC_RADIUS passi dalla città.
-    //   cityDist     = distances(..., cittàId)    capitalDist = distances(..., capitaleId)
+    // Risorse tra cui la città può scegliere: quelle di province che la città
+    // COLLEGA, cioè nella SUA rete (strade e rotte proprie) entro SPEC_RADIUS passi.
+    // Non serve essere collegata alla Capitale: una città su un'isola si specializza
+    // nelle risorse della sua isola.
+    //   cityDist     = distances(..., cittàId)
     //   resourceOf   = { idProvincia: chiaveRisorsa }
     function specializationOptions(o) {
         const x = o || {};
         const out = [];
-        if (x.capitale || !x.cityDist || !x.capitalDist) return out;
-        if (!x.capitalDist.has(x.cityId)) return out;     // città fuori dalla rete della Capitale
+        if (x.capitale || !x.cityDist) return out;
         const seen = {};
         x.cityDist.forEach((d, id) => {
-            if (d > SPEC_RADIUS || !x.capitalDist.has(id)) return;
+            if (d > SPEC_RADIUS) return;
             const r = x.resourceOf && x.resourceOf[id];
             if (r && !seen[r]) { seen[r] = true; out.push(r); }
         });
