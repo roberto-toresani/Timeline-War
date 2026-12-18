@@ -2262,6 +2262,23 @@ svg path.state.spied {
 .pop-card .pop-welfare-btns { gap: 4px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .pop-card .pop-welfare-btn { min-width: 0; }
 .pop-card .pop-welfare-btn .pwb-name { font-size: .82rem; overflow-wrap: anywhere; }
+/* riquadro FEDELTÀ in evidenza */
+.cc-loy { grid-column: 1 / -1; border: 1px solid var(--gold-edge); border-radius: 8px; padding: 8px 10px; margin: 2px 0 6px; background: rgba(0, 0, 0, .22); }
+.cc-loy-bad { border-color: #c0605a; background: rgba(160, 50, 45, .16); }
+.cc-loy-mid { border-color: #c9a24a; }
+.cc-loy-ok { border-color: #6f9a62; background: rgba(90, 140, 80, .10); }
+.cc-loy-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.cc-loy-t { color: var(--gold); font-size: 1.05rem; letter-spacing: .04em; }
+.cc-loy-dots { font-size: 1.3rem; letter-spacing: .12em; color: var(--gold); }
+.cc-loy-v { font-size: 1.2rem; font-weight: 700; }
+.cc-loy-st { margin-left: auto; font-size: .8rem; padding: 1px 9px; border-radius: 10px; border: 1px solid currentColor; }
+.cc-loy-bad .cc-loy-st { color: #f0a8a2; }
+.cc-loy-mid .cc-loy-st { color: #e6c76e; }
+.cc-loy-ok .cc-loy-st { color: #a8d49a; }
+.cc-tips-h { color: var(--gold); font-size: .85rem; margin: 8px 0 2px; letter-spacing: .03em; }
+.cc-tips { margin: 0; padding-left: 0; list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: 3px 14px; }
+.cc-tips li { font-size: .8rem; line-height: 1.35; color: var(--parchment-muted); }
+@media (max-width: 520px) { .cc-tips { grid-template-columns: 1fr; } }
 .cc-card .bp-act { padding: 4px 8px; font-size: .86rem; gap: 6px; }
 .cc-card .bp-act-cost, .cc-card .bp-act-why { font-size: .78rem; }
 .cc-tax { display: flex; gap: 4px; }

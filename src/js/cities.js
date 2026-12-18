@@ -36,6 +36,7 @@
     // Il modello città parte dal CICLO V (turno 41, anno 1400): prima di allora la
     // Popolarità resta quella unica sulla Capitale e la tassa è una sola.
     const FROM_TURN = 41;
+    const CONCESSIONE_UNITA = 2;         // unità di risorsa di una Concessione
 
     function clamp(n, lo, hi) { return Math.max(lo, Math.min(hi, n)); }
     function cycleOf(turn) { return Math.floor((Math.max(1, turn || 1) - 1) / CYCLE_TURNS) + 1; }
@@ -143,7 +144,8 @@
     function donativoCost(kind, steps) {
         const s = (steps === undefined || steps === null || !isFinite(steps)) ? Infinity : steps;
         const tier = s <= 2 ? 0 : s <= 4 ? 1 : s <= 7 ? 2 : 3;
-        if (kind === 'concessione') return { unita: [1, 2, 3, 4][tier] };   // unità di UNA risorsa
+        // Concessione: SEMPRE 2 unità di UNA risorsa (regola dell'utente), qualunque la distanza.
+        if (kind === 'concessione') return { unita: CONCESSIONE_UNITA };
         return { monete: [100, 150, 200, 300][tier] };
     }
     // Un donativo si può dare se non si supera il tetto; ritorna la voce nuova.
@@ -211,7 +213,7 @@
     const api = {
         CAPITAL_WEIGHT, STEP_ROAD, STEP_SEA, STEP_OCEAN, LOYALTY_TABLE, LOYALTY_MIN, LOYALTY_MAX,
         LOYALTY_SETTLE_TURNS, REVOLT_MAX_LOYALTY, REVOLT_TURNS, DONATIVO_TURNS, DONATIVO_BONUS,
-        DONATIVO_CAP, DEMOLISH_REFUND, SPEC_RADIUS, SPEC_YIELD, CYCLE_TURNS, FROM_TURN,
+        DONATIVO_CAP, DEMOLISH_REFUND, SPEC_RADIUS, SPEC_YIELD, CYCLE_TURNS, FROM_TURN, CONCESSIONE_UNITA,
         cycleOf, distances, kingdomPopularity, loyaltyBase, donativoBonus, loyalty, taxFactor,
         donativoCost, giveDonativo, revoltStep, demolish,
         specializationOptions, specializationChange, specializationYield

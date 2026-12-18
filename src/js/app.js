@@ -5871,6 +5871,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const zoneOf = zones && zones[capitalPath.id];
         const kinds = {};
         let foodProv = zoneOf ? zoneOf.cibo : 0;
+        if (zoneOf) zoneOf.tipi.forEach(k => { kinds[k] = true; });
         ownedPaths(player.name).forEach(p => {
             if (!connSet.has(p.id)) return;
             if (zoneOf && !zoneOf.zone.has(p.id)) return;

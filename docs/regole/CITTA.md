@@ -27,7 +27,8 @@ Quanto una città si sente parte del regno. Distinta dalla Popolarità (benesser
   | 8+ o non collegata | 1 |
 - **La distanza è solo la base, non l'unico fattore**: una città scollegata (base 1) può restare fedele coi modificatori (es. Generale + miglioria di governo = 3, sopra la soglia di rivolta). Perdere una nave non fa crollare la Fedeltà, ne cambia solo la base.
 - **Modificatori**: Popolarità della città (4-5 → +1, 1-2 → −1); migliorie di governo (da definire: Palazzo/Tribunale); Generale presente; donativi; Politica (Nobiltà forte: +1 alle città lontane, −1 alle vicine; Popolo forte il contrario).
-- **Donativi**: pagati una volta, danno **+1 Fedeltà per 5 turni**. *Sussidio* (monete) o *Concessione* (una risorsa). Costo crescente con la distanza (es. 100 monete a 2 passi, 300 a 8). Non si impilano oltre **+2**.
+- **Donativi**: pagati una volta, danno **+1 Fedeltà per 5 turni**. *Sussidio* (monete, costo crescente con la distanza: 100 a 2 passi, 300 a 8) o *Concessione* (**sempre 2 unità di una risorsa**, serve il collegamento). La Concessione, per i 5 turni, **vale come una provincia di quella risorsa nel Benessere della città** (porta il tipo nella varietà; se è Grano/Bestiame conta anche come cibo). Non si impilano oltre **+2**.
+- **UI Fedeltà**: nella scheda della città il riquadro FEDELTÀ sta in alto, con stato (Salda / Stabile / A rischio / In rivolta fra N turni), ripartizione del punteggio e l'elenco "Come migliorarla" con le sole leve ancora aperte (collegamento/distanza, Popolarità della città, Generale, donativi).
 - **Effetti**: Fedeltà 1 → tasse dimezzate e specializzazione persa.
 
 ### Città oltremare e colonie

@@ -51,6 +51,8 @@ assert.strictEqual(C.taxFactor(1), 0.5); assert.strictEqual(C.taxFactor(2), 1);
 
 // Costi donativi crescenti
 assert.strictEqual(C.donativoCost('sussidio', 2).monete, 100);
+assert.strictEqual(C.donativoCost('concessione', 1).unita, 2);
+assert.strictEqual(C.donativoCost('concessione', 9).unita, 2, 'la concessione costa 2 a ogni distanza');
 assert.strictEqual(C.donativoCost('sussidio', 8).monete, 300);
 assert.strictEqual(C.donativoCost('sussidio', undefined).monete, 300);
 

@@ -3489,9 +3489,10 @@
 
     // BENESSERE LOCALE (docs/regole/CITTA.md): per ogni polo (Capitale e Città) la
     // sua ZONA — le province entro SPEC_RADIUS passi, per strada o per mare — dove
-    // si contano varietà e cibo; più il CIBO IMPORTATO: ogni Concessione di grano o
-    // bestiame ancora attiva vale una provincia di cibo in più. null a modello spento.
-    // { id: { zone: Set<id>, cibo: n } }
+    // si contano varietà e cibo; più le CONCESSIONI ancora attive: 2 unità di una risorsa
+    // donate alla città valgono come una provincia di QUELLA risorsa (porta il tipo
+    // nella varietà e, se è grano o bestiame, anche +1 cibo). null a modello spento.
+    // { id: { zone: Set<id>, cibo: n, tipi: Set<risorsa> } }
     function cityZones(player) {
         if (!cityModelOn()) return null;
         const paths = E().ownedPaths(player.name);
@@ -3507,8 +3508,9 @@
             d.forEach((steps, id) => { if (steps <= CT().SPEC_RADIUS) zone.add(id); });
             zone.add(h.id);
             const cs = (player.citta && player.citta[h.id]) || null;
-            const cibo = cs ? (cs.donativi || []).filter(x => x && x.cibo && x.fino >= turn).length : 0;
-            out[h.id] = { zone, cibo };
+            const conc = cs ? (cs.donativi || []).filter(x => x && x.risorsa && x.fino >= turn) : [];
+            out[h.id] = { zone, cibo: conc.filter(x => x.risorsa === 'grano' || x.risorsa === 'bestiame').length,
+                tipi: new Set(conc.map(x => x.risorsa)) };
         });
         return out;
     }
@@ -3618,11 +3620,9 @@
             player.monete -= costo.monete;
         }
         st.donativi = dono.donativi;
-        // Grano o bestiame concessi sfamano la città: contano come cibo locale per
-        // tutta la durata del donativo (cityZones).
-        if (kind === 'concessione' && (risorsa === 'grano' || risorsa === 'bestiame')) {
-            st.donativi[st.donativi.length - 1].cibo = true;
-        }
+        // La risorsa concessa conta nel Benessere della città per tutta la durata del
+        // donativo (cityZones): porta il suo tipo e, se è cibo, anche il cibo.
+        if (kind === 'concessione') st.donativi[st.donativi.length - 1].risorsa = risorsa;
         E().refresh();
         E().save();
         return done('Donativo a ' + R().provinceLabel(path) + ': +1 Fedeltà per ' + CT().DONATIVO_TURNS + ' turni.',

@@ -2995,6 +2995,41 @@ document.addEventListener('DOMContentLoaded', () => {
     const CITY_MOD_LABEL = { popolarita: 'Popolarità', generale: 'Generale', governo: 'Governo', donativi: 'Donativi', politica: 'Politica' };
     function dots(n) { n = Math.max(0, Math.min(5, n || 0)); return '●'.repeat(n) + '○'.repeat(5 - n); }
 
+    // Il riquadro FEDELTÀ della scheda città: valore grande, stato, ripartizione del
+    // punteggio e i modi concreti per alzarla (solo quelli ancora aperti).
+    function loyaltyBlock(player, c) {
+        const f = c.fedelta;
+        const box = document.createElement('div');
+        box.className = 'cc-loy ' + (f.totale <= Cities.REVOLT_MAX_LOYALTY ? 'cc-loy-bad' : (f.totale === 3 ? 'cc-loy-mid' : 'cc-loy-ok'));
+        const resto = Cities.REVOLT_TURNS - c.basso;
+        const stato = f.assestamento ? 'Appena conquistata'
+            : (c.basso > 0 ? 'In rivolta fra ' + Math.max(0, resto) + (resto === 1 ? ' turno' : ' turni')
+            : (f.totale <= Cities.REVOLT_MAX_LOYALTY ? 'A rischio rivolta' : (f.totale === 3 ? 'Stabile' : 'Salda')));
+        const modi = Object.keys(f.mod || {}).filter(k => f.mod[k]).map(k => CITY_MOD_LABEL[k] + ' ' + signed(f.mod[k]));
+        const dist = c.collegata ? c.steps + ' passi dalla Capitale' : 'non collegata alla Capitale';
+        let h = '<div class="cc-loy-head"><span class="cc-loy-t">❤ Fedeltà</span>' +
+            '<span class="cc-loy-dots">' + dots(f.totale) + '</span>' +
+            '<span class="cc-loy-v">' + f.totale + '/5</span>' +
+            '<span class="cc-loy-st">' + stato + '</span></div>' +
+            '<div class="cc-sub">Base ' + f.base + ' (' + dist + ')' + (modi.length ? ' · ' + modi.join(' · ') : '') + '</div>';
+        if (f.totale <= Cities.REVOLT_MAX_LOYALTY && !f.assestamento) {
+            h += '<div class="cc-warn">⚠ Con Fedeltà ≤ ' + Cities.REVOLT_MAX_LOYALTY + ' per ' + Cities.REVOLT_TURNS +
+                ' turni di fila la città si ribella e torna a terra di nessuno.' +
+                (f.totale <= 1 ? ' A Fedeltà 1 paga metà tasse e perde la specializzazione.' : '') + '</div>';
+        }
+        // Come migliorarla: solo le leve ancora aperte.
+        const tips = [];
+        if (!c.collegata) tips.push('🛣 <b>Collegala alla Capitale</b> con strade o navi: oggi la base è 1; entro 2 passi sale a 4.');
+        else if (c.steps > 2) tips.push('🛣 <b>Accorcia il percorso</b> dalla Capitale: base 4 entro 2 passi, 3 entro 4, 2 entro 7 (ora ' + c.steps + ').');
+        if (c.popolarita <= 2) tips.push('📈 <b>Alza la Popolarità della città</b> (tassa leggera, cibo, Sanità e Felicità): a 1-2 toglie 1 Fedeltà, da 3 la penalità sparisce, a 4-5 dà +1.');
+        else if (c.popolarita === 3) tips.push('📈 Con <b>Popolarità 4</b> la città guadagna +1 Fedeltà.');
+        if (!(f.mod && f.mod.generale)) tips.push('⚔ <b>Un Generale in città</b> dà +1.');
+        if (c.donativi.length < Cities.DONATIVO_CAP) tips.push('🎁 <b>Un donativo</b> (Sussidio o Concessione, qui sotto) dà +1 per ' + Cities.DONATIVO_TURNS + ' turni, fino a +' + Cities.DONATIVO_CAP + '.');
+        if (tips.length) h += '<div class="cc-tips-h">Come migliorarla</div><ul class="cc-tips">' + tips.map(t => '<li>' + t + '</li>').join('') + '</ul>';
+        box.innerHTML = h;
+        return box;
+    }
+
     function cityCard(player, path) {
         const ga = GA();
         if (!ga.cityModelOn || !ga.cityModelOn() || typeof Cities === 'undefined') return null;
@@ -3016,6 +3051,9 @@ document.addEventListener('DOMContentLoaded', () => {
             '<span class="cc-prov">' + (isCap ? 'Capitale' : 'Città') +
             (nome !== c.nome ? ' · provincia di ' + esc(c.nome) : '') + '</span></div>';
 
+        // ---- FEDELTÀ in evidenza (solo città): stato, da cosa dipende, come migliorarla ----
+        if (!isCap) g.appendChild(loyaltyBlock(player, c));
+
         // ---- colonna A: la scheda Popolarità (la stessa della Capitale in Corona) ----
         const A = document.createElement('div');
         A.className = 'cc-col';
@@ -3024,30 +3062,9 @@ document.addEventListener('DOMContentLoaded', () => {
         g.appendChild(A);
         if (isCap) return g;
 
-        // ---- colonna B: Fedeltà, specializzazione e donativi ----
+        // ---- colonna B: specializzazione e donativi ----
         const B = document.createElement('div');
         B.className = 'cc-col';
-        const f = c.fedelta;
-        const mods = Object.keys(f.mod || {}).filter(k => f.mod[k]).map(k => CITY_MOD_LABEL[k] + ' ' + signed(f.mod[k]));
-        const dist = c.collegata ? c.steps + ' passi dalla Capitale' : 'non collegata alla Capitale';
-        B.innerHTML =
-            '<div class="cc-row" title="Quanto la città si sente parte del regno: base per distanza, poi i modificatori.">' +
-                '<span class="cc-k">Fedeltà</span><span class="cc-dots">' + dots(f.totale) + '</span>' +
-                '<span class="cc-v">' + f.totale + '/5</span></div>' +
-            '<div class="cc-sub">' + dist + ' · base ' + f.base + (mods.length ? ' · ' + mods.join(', ') : '') +
-                (f.assestamento ? ' · appena conquistata' : '') + '</div>';
-        if (c.donativi.length) {
-            B.insertAdjacentHTML('beforeend', '<div class="cc-sub">🎁 Donativo attivo fino al turno ' +
-                Math.max.apply(null, c.donativi.map(d => d.fino)) + '</div>');
-        }
-        if (c.basso > 0) {
-            B.insertAdjacentHTML('beforeend', '<div class="cc-warn">⚠ Fedeltà bassa da ' + c.basso + (c.basso === 1 ? ' turno' : ' turni') +
-                ': a ' + Cities.REVOLT_TURNS + ' si ribella e torna a terra di nessuno.</div>');
-        } else if (f.totale <= Cities.REVOLT_MAX_LOYALTY) {
-            B.insertAdjacentHTML('beforeend', '<div class="cc-warn">⚠ Fedeltà ≤ ' + Cities.REVOLT_MAX_LOYALTY + ' per ' +
-                Cities.REVOLT_TURNS + ' turni: la città si ribella.' + (f.totale <= 1 ? ' A Fedeltà 1: metà tasse, niente specializzazione.' : '') + '</div>');
-        }
-
         B.insertAdjacentHTML('beforeend', '<div class="cc-h">Specializzazione <span class="cc-sub">+1 a turno</span></div>');
         if (!c.collegata) {
             B.insertAdjacentHTML('beforeend', '<div class="cc-sub">Non è collegata alla rete della Capitale.</div>');
@@ -3086,11 +3103,11 @@ document.addEventListener('DOMContentLoaded', () => {
         if (cityConcRes && RES_KEYS.indexOf(cityConcRes) >= 0) sel.value = cityConcRes;
         sel.addEventListener('change', () => { cityConcRes = sel.value; });
         row.appendChild(sel);
-        row.appendChild(actionButton('🎁 Concessione', con.unita + ' di una risorsa',
+        row.appendChild(actionButton('🎁 Concessione', con.unita + ' di una risorsa (vale Benessere)',
             why || (pieno ? 'Già al massimo' : (c.collegata ? null : 'Serve il collegamento')),
             () => run(GA().donateCity(player, path.id, 'concessione', sel.value))));
         B.appendChild(row);
-        B.insertAdjacentHTML('beforeend', '<div class="cc-sub">Grano o Bestiame concessi contano anche come cibo della città (Benessere) finché dura il donativo.</div>');
+        B.insertAdjacentHTML('beforeend', '<div class="cc-sub">La Concessione dona ' + con.unita + ' unità di una risorsa alla città: per ' + Cities.DONATIVO_TURNS + ' turni vale come una provincia di quella risorsa nel suo Benessere (se è Grano o Bestiame, anche come cibo) e dà +1 Fedeltà.</div>');
         g.appendChild(B);
 
         // ---- piede: demolizione ----

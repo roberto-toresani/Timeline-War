@@ -424,13 +424,13 @@ const GUIDA = [
   tag: 'citta fedelta rivolta donativi sussidio concessione specializzazione demolire benessere cibo',
   testo: `<p>Dal <b>ciclo V (turno 41)</b> ogni Città ha la <b>sua</b> Popolarità e la sua <b>Fedeltà</b>. La Popolarità del regno è la media delle città, la <b>Capitale vale doppio</b>. Clicca l'icona di una città sulla mappa per la sua scheda.</p>
 <ul>
-<li><b>Benessere locale</b>: varietà di risorse e cibo si contano solo entro <b>3 passi</b> dalla città (strada 1, nave 2, Veliero 4). Una <b>Concessione di Grano o Bestiame</b> vale una provincia di cibo in più finché dura il donativo.</li>
+<li><b>Benessere locale</b>: varietà di risorse e cibo si contano solo entro <b>3 passi</b> dalla città (strada 1, nave 2, Veliero 4). Una <b>Concessione</b> (2 unità di una risorsa) vale, per 5 turni, come una provincia di quella risorsa nel Benessere della città (se è Grano o Bestiame, anche come cibo).</li>
 <li><b>Scheda della città</b>: cliccando l'icona (o la sua riga nella Corona) si apre la sua Popolarità con il dettaglio di Sicurezza, Benessere e Tassa. La Corona mostra solo il livello del regno e una riga per città.</li>
 <li><b>Migliorie civiche</b>: Sanità e Felicità si costruiscono anche nelle città, dalla loro scheda (Benessere). Ogni città ha le sue e le mantiene (1 risorsa ogni 5 turni).</li>
 <li><b>Tassa</b>: si sceglie per ogni città, parte da Normale.</li>
-<li><b>Fedeltà</b> (1–5): parte dalla distanza dalla Capitale (vicina 4, lontana o scollegata 1), poi cambia con Popolarità della città, Generale presente, donativi e politica. A Fedeltà 1 le tasse si dimezzano e si perde la specializzazione.</li>
+<li><b>Fedeltà</b> (1–5): parte dalla distanza dalla Capitale (vicina 4, lontana o scollegata 1), poi cambia con Popolarità della città, Generale presente, donativi e politica. Per <b>alzarla</b>: collega la città (strade o navi) e accorcia il percorso, alza la sua Popolarità (a 1-2 toglie 1, a 4-5 dà +1), mettici un Generale, fai un donativo. La scheda della città elenca le leve ancora aperte. A Fedeltà 1 le tasse si dimezzano e si perde la specializzazione.</li>
 <li><b>Rivolta</b>: Fedeltà 1 o 2 per <b>3 turni di fila</b> e la città diventa neutrale, con uomini e migliorie dentro. La Capitale non si ribella.</li>
-<li><b>Donativi</b>: Sussidio (monete) o Concessione (risorse, serve il collegamento) danno <b>+1 Fedeltà per 5 turni</b>, al massimo +2. Costano di più con la distanza.</li>
+<li><b>Donativi</b>: Sussidio (monete, costa di più con la distanza) o Concessione (sempre 2 unità di una risorsa, serve il collegamento) danno <b>+1 Fedeltà per 5 turni</b>, al massimo +2.</li>
 <li><b>Specializzazione</b>: una città può dare <b>+1</b> a turno di una risorsa della sua zona. Un cambio a ciclo.</li>
 <li><b>Demolizione</b>: una Città (non la Capitale) si demolisce per <b>+300 monete e +2 Argille</b>; la provincia e gli uomini restano.</li>
 </ul>`,
