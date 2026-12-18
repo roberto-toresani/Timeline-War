@@ -547,7 +547,8 @@ const GUIDA = [
 { id: 'fronte', cat: 'Diplomazia', titolo: 'Mostra fronte',
   tag: 'aprire fronte alleato confine',
   testo: `<p>Dal foglio Diplomazia puoi <b>aprire a un alleato</b> il tuo confine con un nemico. È una tua concessione, revocabile quando vuoi.</p>
-<p>Serve perché l'alleato possa mandarti un <b>corpo di spedizione</b> su quel fronte.</p>`,
+<p>Serve perché l'alleato possa mandarti un <b>corpo di spedizione</b> su quel fronte.</p>
+<p>Anche una <b>richiesta di rinforzi</b> apre il fronte: finché è aperta, l'alleato può mandare il corpo sulla provincia che hai indicato, se confina con un nemico.</p>`,
   vedi: ['corpi'] },
 
 { id: 'corpi', cat: 'Diplomazia', titolo: 'Corpi di spedizione',

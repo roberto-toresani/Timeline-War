@@ -7291,7 +7291,19 @@
     // nemico X. È il prerequisito perché B possa inviare un corpo lì. La provincia
     // `provId` di A è su un fronte che A ha aperto a `allyId` (B)? Cioè confina con
     // un nemico X che sta in `A.frontiMostrati` per quell'alleato.
+    // Vale anche il FRONTE RICHIESTO: se l'alleato ha chiesto rinforzi proprio
+    // per `provId` (richiesta ancora aperta nella casella di chi aiuta) e quella
+    // provincia confina con un nemico vero, il fronte è aperto — la richiesta
+    // dava già la vista, ora dà anche la strada al corpo di spedizione.
+    function helpRequestedFront(ally, allyId, provId) {
+        const helper = R().players().find(p => String(p.id) === String(allyId));
+        if (!helper || !Array.isArray(helper.richiesteAiuto)) return false;
+        const chiesta = helper.richiesteAiuto.some(h =>
+            String(h.da) === String(ally.id) && String(h.prov) === String(provId));
+        return chiesta && isFrontier(provId, helper.name, ally.name);
+    }
     function onSharedFront(ally, allyId, provId) {
+        if (helpRequestedFront(ally, allyId, provId)) return true;
         const nemici = (ally.frontiMostrati || [])
             .filter(f => String(f.a) === String(allyId))
             .map(f => f.nemico);
@@ -7404,8 +7416,10 @@
     function corpsFrontTargets(player, fromId) {
         // Via rapida: se nessun alleato mi ha aperto un fronte, non c'è nulla da
         // cercare — il caso comune non paga la BFS.
+        const richieste = Array.isArray(player.richiesteAiuto) ? player.richiesteAiuto : [];
         const anyFront = R().players().some(pl =>
-            (pl.frontiMostrati || []).some(f => String(f.a) === String(player.id)) &&
+            ((pl.frontiMostrati || []).some(f => String(f.a) === String(player.id)) ||
+             richieste.some(h => String(h.da) === String(pl.id))) &&
             D().allowsReinforce(player, pl));
         if (!anyFront) return [];
         const out = [];
