@@ -31,8 +31,28 @@
     // regola per azione in TURN_LOG), più le poche voci che nascono dentro il
     // motore (inizio turno, leva, diserzioni, rinforzi posati d'ufficio).
     // Si tengono gli ultimi LOG_TURNI turni globali: il documento non cresce.
-    const LOG_TURNI = 3;
-    const LOG_MAX = 150;
+    // 2 e non 3 (2026-12-18): il documento online era arrivato a 463 KB e ogni
+    // mossa lo riscrive tutto. Il turno appena chiuso resta finché archiveLog
+    // (a giro finito, turno-1) non l'ha copiato in turns/registro-N.
+    const LOG_TURNI = 2;
+    const LOG_MAX = 120;
+    // AVVISI GIÀ LETTI: restano per il diario del regno, ma solo gli ultimi
+    // NOTICE_KEEP_TURNI turni. Tradimenti e patti rotti si tengono sempre:
+    // pesano sullo standing (diplomacy.js §7).
+    const NOTICE_KEEP_TURNI = 6;
+    const NOTICE_LISTS = ['eventiAvvisi', 'pattiAvvisi', 'welfareAvvisi', 'conquisteSubite',
+        'commerciAvvisi', 'obiettiviAvvisi', 'spedizioniAvvisi'];
+    function pruneReadNotices(player) {
+        if (!player || typeof player !== 'object') return;
+        const soglia = R().turn() - NOTICE_KEEP_TURNI;
+        NOTICE_LISTS.forEach(k => {
+            const l = player[k];
+            if (!Array.isArray(l) || !l.length) return;
+            const tenuti = l.filter(a => !a || !a.letto || !(typeof a.turno === 'number' && a.turno < soglia)
+                || (k === 'pattiAvvisi' && (a.tipo === 'tradito' || a.tipo === 'rotto')));
+            if (tenuti.length !== l.length) player[k] = tenuti;
+        });
+    }
     // Firestore rifiuta l'INTERA scrittura se un campo vale `undefined`: la voce
     // si ripulisce da undefined/null/NaN, anche dentro le mappe annidate.
     function logClean(o) {
@@ -110,7 +130,7 @@
             });
         });
         out.sort((a, b) => b.P - a.P);
-        return out.slice(0, 12);
+        return out.slice(0, 8);
     }
     // Il CONSIGLIO dell'IA (js/bot.js, Bot.advice) per un regno NON bot: la
     // mossa che un bot avrebbe fatto al suo posto. Ai bot non serve: le loro
@@ -1117,6 +1137,7 @@
             });
             logAdvice(player, 'schiera');
         } catch (e) { console.warn('Registro del turno (inizio):', e); }
+        pruneReadNotices(player);
 
         return done('Turno di ' + player.name, Object.assign({ produzione: prod },
             cityInfo ? { citta: { ribelli: cityInfo.ribelli, specializzazioni: specTot } } : null));
@@ -1461,7 +1482,7 @@
         // rumore.
         if (giroFinito && E().backupTurn) E().backupTurn(R().turn());
         // ...e l'ARCHIVIO PERMANENTE del registro del turno appena chiuso (il
-        // registro sul record tiene solo 3 turni; per educare i bot serve tutto).
+        // registro sul record tiene solo 2 turni; per educare i bot serve tutto).
         if (giroFinito && E().archiveLog) {
             try { E().archiveLog(R().turn() - 1); } catch (e) { console.warn('Archivio registro:', e); }
         }
