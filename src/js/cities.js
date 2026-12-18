@@ -197,7 +197,9 @@
         const s = spec || {};
         if (s.risorsa === nuova) return { ok: false, motivo: 'È già la specializzazione' };
         const ciclo = cycleOf(turn);
-        if (!s.risorsa) return { ok: true, spec: { risorsa: nuova, cicloCambio: s.cicloCambio, cambi: s.cambi || 0 } };
+        // cicloCambio mai `undefined`: Firestore rifiuterebbe l'INTERA scrittura
+        // della partita (bug 2026-12-18: la prima specializzazione bloccava i salvataggi).
+        if (!s.risorsa) return { ok: true, spec: { risorsa: nuova, cicloCambio: (s.cicloCambio == null ? null : s.cicloCambio), cambi: s.cambi || 0 } };
         const cambi = (s.cicloCambio === ciclo) ? (s.cambi || 0) : 0;
         if (cambi >= 1) return { ok: false, motivo: 'Un solo cambio a ciclo' };
         return { ok: true, spec: { risorsa: nuova, cicloCambio: ciclo, cambi: cambi + 1 } };

@@ -562,6 +562,11 @@ const MultiplayerSync = (function () {
             }
             pushInFlight = true;
             setPushStatus('saving');
+            // RETE DI SICUREZZA: Firestore rifiuta l'INTERA scrittura se un campo
+            // vale `undefined` (in un regno, in una città…), e il ritentativo
+            // ricostruisce lo stesso stato: la partita non si salvava più (bug
+            // della specializzazione, 2026-12-18). La copia JSON li toglie.
+            try { stateObj = JSON.parse(JSON.stringify(stateObj)); } catch (e) { /* si prova com'è */ }
             firebase.firestore().runTransaction(tx => tx.get(docRef).then(snap => {
                 const remote = snap.exists ? (snap.data() || {}) : {};
                 const remoteRev = (typeof remote.rev === 'number') ? remote.rev : 0;
