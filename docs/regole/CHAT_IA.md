@@ -29,8 +29,32 @@ La Worker taglia una risposta troppo lunga alla fine dell'ultima frase intera (4
 
 Promesse possibili oggi: `araldo_patto` (alleanza, non belligeranza o rinforzi messi in coda), `proposta_scambio` (mercato).
 
+## Il bot parla come il giocatore
+Richiesta dell'utente, 2026-12-18: se il giocatore scrive in modo storico e aulico, il bot risponde aulico; se scrive diretto e rilassato, il bot si fa diretto anche lui.
+- `voce_del_giocatore`: i suoi ultimi 4 messaggi (pubblici e privati), da `playerVoice` in `player-board.js`.
+- `registro_del_giocatore`: stimato in `ai-chat.js` sul messaggio attuale (conta più dei vecchi): **aulico** ("Maestà", "Vostra", "Iddio", "Sire"…), **colloquiale** ("ehi", "senti", "come butta", "!!"…), **medio**.
+- In colloquiale il bot usa il nome breve ("Polonia") e può dare del tu, senza slang da internet; non commenta mai il tono del giocatore.
+- `decisione.vincolante`: true se c'è un fatto o un impegno vero (mercato, patti, rinforzi, iniziative). Se è false, la frase fissa è solo l'umore del bot e l'IA risponde liberamente nel merito, senza impegni.
+
+## I bot scrivono per primi (in privato)
+Richiesta dell'utente, 2026-12-18: i bot "possono, non devono sempre" aprire loro una conversazione privata. A fine turno di un bot (`botReachOut` in `player-board.js`, solo in solitaria e solo se è in contatto col giocatore) il **motore** cerca un motivo vero:
+
+| Motivo | Quando | Probabilità |
+|---|---|---|
+| Torto | il giocatore lo ha attaccato nell'ultimo giro | 60% |
+| Aiuto | un terzo regno lo ha attaccato nell'ultimo giro: "da che parte state?" | 45% |
+| Scambio | `Bot.chatTradeIdea` trova uno scambio che gli conviene; la proposta parte al suo turno | 35% |
+| Saluto | primo contatto col giocatore | 35% |
+| Patto | confinano, nessun patto, il bot firmerebbe una non belligeranza; l'araldo parte al suo turno | 25% |
+| Circostanza | nessun altro motivo | 12% |
+
+Si prende il motivo più forte e si tira il dado. Al più **un** messaggio spontaneo per giro di turni, e lo stesso bot non riscrive prima di 3 turni. La scheda ha `iniziativa: true`: la Worker apre la conversazione invece di rispondere.
+
+I messaggi dei bot si leggono come quelli del giocatore: testo dritto, non corsivo.
+
 ## Stato del prototipo
 - ✅ Chat privata e pubblica coi bot, solo in single player
 - ✅ Ripiego sulla frase preimpostata (provato: risposta buona, promessa non consentita, rete giù)
-- ⏳ Worker da pubblicare (account Cloudflare + chiave della Claude Console)
-- ❌ Messaggi spontanei dei bot, promesse a parole oltre ai due tipi, voce propria per ogni regno (oggi: carattere + fede)
+- ✅ Worker pubblicata: https://timeline-war-chat-ia.timeline-war.workers.dev (Haiku 5.5)
+- ✅ Messaggi privati spontanei dei bot
+- ❌ Promesse a parole oltre ai due tipi, voce propria per ogni regno (oggi: carattere + fede)

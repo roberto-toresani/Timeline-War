@@ -117,14 +117,41 @@
             },
             diario: diario(bot, mitt),
             conversazione: (storia || []).slice(-8).map(x => ({ da: x.regno, testo: String(x.testo || '').slice(0, 300) })),
-            messaggio: String(m.testo || '').slice(0, 600),
+            // Messaggio SPONTANEO del bot: nessuno gli ha scritto, apre lui.
+            iniziativa: !!m.iniziativa,
+            messaggio: m.iniziativa ? '(nessuno: scrivi tu per primo)' : String(m.testo || '').slice(0, 600),
             intento_del_messaggio: decisione.intento || 'default',
+            // Come scrive di solito il giocatore: il bot ne rispecchia il registro.
+            voce_del_giocatore: (decisione.voce || []).filter((t, i, a) => a.indexOf(t) === i).slice(-4),
+            registro_del_giocatore: registroDi(m.iniziativa ? (decisione.voce || []) : (decisione.voce || []).concat([String(m.testo || '')])),
             decisione: {
                 sostanza: decisione.testo,
+                // Vincolante = c'è un fatto o un impegno vero (mercato, patti,
+                // rinforzi, iniziative). Se no la sostanza è solo l'umore del bot.
+                vincolante: !!((decisione.promesse && decisione.promesse.length) || (decisione.fatti && decisione.fatti.length) ||
+                    /^(mercato|alleanza|nonbelligeranza|rinforzi|iniziativa_)/.test(decisione.intento || '')),
                 fatti: (decisione.fatti || []).slice(0, 8),
                 promesse_consentite: (decisione.promesse || []).filter(p => PROMESSE.indexOf(p) >= 0)
             }
         };
+    }
+
+    // IL REGISTRO del giocatore, stimato sul messaggio attuale (che conta più
+    // dei vecchi): aulico ("Vostra Maestà", "Iddio"), colloquiale ("ehi",
+    // "senti", "come butta") o medio. Un'indicazione netta per l'IA.
+    const AULICO = /\b(maestà|maesta|vostra|vostro|sire|iddio|dio|signoria|altezza|omaggio|porge|porgo|codest|messere|prego|supplic|onorat|illustr|reverend)/i;
+    const COLLOQUIALE = /\b(ehi|ehy|ciao|ok|okay|senti|dai|tipo|raga|boh|beh|mah|come butta|tranqui|figo|vabb|vabbè|cmq|xk|xché|perché no|ci sta|zio|bro)\b|!{2,}|\?{2,}|ahah|haha|lol/i;
+    function registroDi(testi) {
+        const t = (testi || []).filter(Boolean);
+        if (!t.length) return 'nessun indizio';
+        const ora = t[t.length - 1];
+        const a = AULICO.test(ora), c = COLLOQUIALE.test(ora);
+        if (c && !a) return 'colloquiale';
+        if (a && !c) return 'aulico';
+        const prima = t.slice(0, -1).join(' ');
+        if (COLLOQUIALE.test(prima) && !AULICO.test(prima)) return 'colloquiale';
+        if (AULICO.test(prima) && !COLLOQUIALE.test(prima)) return 'aulico';
+        return 'medio';
     }
 
     // La risposta della Worker passa solo se è coerente con la decisione.
