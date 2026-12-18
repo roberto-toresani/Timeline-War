@@ -481,6 +481,7 @@ Es.: 2,83 → 3 · 2,5 → 2 · 4,8 → 4 · 3,9 → 4.
 ### Livello Difesa — `(P_conf + P_guardia) / 2 + generale` **[REGOLA]**
 - **P_conf** (province nemiche confinanti con la Capitale, punti su 5): `5 − e`, con `e` = numero
   di province nemiche a contatto (max 5). → 0 nemiche = 5 · 1 = 4 · 2 = 3 · 3 = 2 · 4 = 1 · ≥5 = 0
+  **ECCEZIONE — alleati** [REGOLA, utente 2026-12-14]: le province di un regno con cui hai un'**alleanza piena o a tempo** non contano come nemiche (né per la Capitale né per le Città). I patti leggeri (non belligeranza, rinforzi, vista, commercio) non bastano.
   **Nemica = ogni provincia che non è tua, terre di nessuno comprese** [REGOLA, utente]: le
   neutrali sono presidiate (§5.4) e razziano, quindi minacciano come un regno.
 - **P_guardia** (guardia cittadina, punti su 5): `min(5, max(0, soldatiCapitale − 5))` — ogni

@@ -879,8 +879,7 @@ body.spectating #map-wrapper { box-shadow: inset 0 0 0 2px var(--gold-edge); }
     word-break: break-word;
 }
 .chat-msg.mine .chat-bubble { background: rgba(70, 54, 34, .7); }
-/* le battute dell'IA: colore, non conversazione — pergamena appena diversa */
-.chat-msg.bot .chat-bubble { font-style: italic; opacity: .92; }
+/* le battute dell'IA si scrivono come quelle del giocatore: testo dritto (richiesta dell'utente, 2026-12-18) */
 
 /* IL PAPA: non è un regno, è una voce — il suo filo e le sue lettere in bianco e oro */
 .chat-chan.papa { border-color: var(--gold-bright); color: var(--gold-bright); }
@@ -2227,16 +2226,16 @@ svg path.state.spied {
 #city-modal.cm-fixed { position: fixed; z-index: 2000; }
 #city-modal .cm-back { position: absolute; inset: 0; background: rgba(0, 0, 0, .22); }
 #city-modal .cm-card {
-    position: relative; width: min(500px, 100%); max-height: 100%; display: flex; flex-direction: column;
+    position: relative; width: min(580px, 100%); max-height: 100%; display: flex; flex-direction: column;
     background: var(--bg-panel-solid); border: 2px solid var(--gold-edge); border-radius: 10px;
     box-shadow: 0 10px 30px rgba(0, 0, 0, .55); padding: 10px 12px 12px; font-size: .86rem;
 }
-#city-modal .cm-body { overflow-y: auto; min-height: 0; }
+#city-modal .cm-body { overflow-y: auto; min-height: 0; padding-right: 6px; }
 #city-modal .cm-x {
     position: absolute; top: 6px; right: 6px; width: 26px; height: 26px; border-radius: 50%; padding: 0;
     background: var(--btn-face); border: 1px solid var(--gold-edge); color: inherit; cursor: pointer; z-index: 1; line-height: 1;
 }
-.cc-card { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 14px; }
+.cc-card { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 4px 14px; }
 .cc-card.cc-one { grid-template-columns: 1fr; }
 .cc-head { grid-column: 1 / -1; display: flex; flex-direction: column; margin: 0 30px 4px 0; }
 .cc-name { color: var(--gold); font-size: 1.25rem; letter-spacing: .03em; line-height: 1.2; }
@@ -2250,6 +2249,19 @@ svg path.state.spied {
 .cc-sub { color: var(--parchment-muted); font-size: .8rem; line-height: 1.35; font-weight: 400; }
 .cc-warn { color: #e6a3a3; font-size: .8rem; line-height: 1.35; margin-top: 4px; }
 .cc-h { color: var(--gold); font-size: .88rem; margin: 8px 0 4px; letter-spacing: .03em; }
+/* scheda Popolarità di un polo (stessa della Corona, dentro la scheda città) */
+.pop-card { display: flex; flex-direction: column; gap: 5px; }
+.pop-card .pop-total { text-align: center; margin-bottom: 2px; }
+.pop-card .pop-total-label { font-size: .82rem; text-transform: uppercase; letter-spacing: 1px; opacity: .75; margin-bottom: 4px; }
+.pop-card .pop-circle { width: 20px; height: 20px; }
+.pop-card .pop-circle.mini { width: 13px; height: 13px; }
+.pop-card .pop-grace { margin-top: 6px; display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: .76rem; color: var(--gold); background: rgba(216, 178, 90, .12); border: 1px solid rgba(216, 178, 90, .35); cursor: help; }
+.pop-card .pop-sub-head { padding: 7px 10px; }
+.pop-card .pop-sub-name { font-size: .95rem; }
+.pop-card .pop-factor { font-size: .84rem; padding: 4px 0; }
+.pop-card .pop-welfare-btns { gap: 4px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.pop-card .pop-welfare-btn { min-width: 0; }
+.pop-card .pop-welfare-btn .pwb-name { font-size: .82rem; overflow-wrap: anywhere; }
 .cc-card .bp-act { padding: 4px 8px; font-size: .86rem; gap: 6px; }
 .cc-card .bp-act-cost, .cc-card .bp-act-why { font-size: .78rem; }
 .cc-tax { display: flex; gap: 4px; }

@@ -413,7 +413,7 @@ const GUIDA = [
 <tr><td>3</td><td>0</td><td>0</td></tr><tr><td>4</td><td>+1</td><td>+1</td></tr>
 <tr><td>5</td><td>+2</td><td>+2</td></tr></table>
 <ul>
-<li><b>Difesa</b>: poche province non tue attorno alla Capitale, molti soldati in Capitale (ogni uomo oltre il 5° conta, fino a 10), Generale in Capitale.</li>
+<li><b>Difesa</b>: poche province non tue attorno alla Capitale (le terre di un <b>alleato</b> con alleanza piena o a tempo non contano come nemiche; neutrali e altri regni sì), molti soldati in Capitale (ogni uomo oltre il 5° conta, fino a 10), Generale in Capitale.</li>
 <li><b>Benessere</b>: tipi diversi di risorse collegate, province di Grano e Bestiame, Sanità, Felicità. Dal ciclo V (turno 41) si conta <b>per città</b>: risorse e cibo valgono entro 3 passi dalla città (vedi <i>Città</i>).</li>
 <li><b>Tassa</b>: leggera 5, normale 3, dura 1.</li>
 </ul>
@@ -425,6 +425,8 @@ const GUIDA = [
   testo: `<p>Dal <b>ciclo V (turno 41)</b> ogni Città ha la <b>sua</b> Popolarità e la sua <b>Fedeltà</b>. La Popolarità del regno è la media delle città, la <b>Capitale vale doppio</b>. Clicca l'icona di una città sulla mappa per la sua scheda.</p>
 <ul>
 <li><b>Benessere locale</b>: varietà di risorse e cibo si contano solo entro <b>3 passi</b> dalla città (strada 1, nave 2, Veliero 4). Una <b>Concessione di Grano o Bestiame</b> vale una provincia di cibo in più finché dura il donativo.</li>
+<li><b>Scheda della città</b>: cliccando l'icona (o la sua riga nella Corona) si apre la sua Popolarità con il dettaglio di Sicurezza, Benessere e Tassa. La Corona mostra solo il livello del regno e una riga per città.</li>
+<li><b>Migliorie civiche</b>: Sanità e Felicità si costruiscono anche nelle città, dalla loro scheda (Benessere). Ogni città ha le sue e le mantiene (1 risorsa ogni 5 turni).</li>
 <li><b>Tassa</b>: si sceglie per ogni città, parte da Normale.</li>
 <li><b>Fedeltà</b> (1–5): parte dalla distanza dalla Capitale (vicina 4, lontana o scollegata 1), poi cambia con Popolarità della città, Generale presente, donativi e politica. A Fedeltà 1 le tasse si dimezzano e si perde la specializzazione.</li>
 <li><b>Rivolta</b>: Fedeltà 1 o 2 per <b>3 turni di fila</b> e la città diventa neutrale, con uomini e migliorie dentro. La Capitale non si ribella.</li>

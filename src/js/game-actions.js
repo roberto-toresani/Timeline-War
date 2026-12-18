@@ -2352,12 +2352,20 @@
     // annulla, conquistarla le trasferisce, senza codice apposta. Una miglioria
     // DORMIENTE (manutenzione saltata, §6.1) si RIATTIVA da qui pagando subito 1
     // unità della sua risorsa, invece di aspettare la manutenzione successiva.
-    function buildWelfare(player, key) {
+    // Dal ciclo V (modello città) si costruiscono anche su una CITTÀ: `provId` indica il
+    // polo (Capitale o Città propria); senza, resta la Capitale. Ogni polo ha le sue
+    // migliorie e la sua manutenzione; i prezzi della Felicità seguono solo la Capitale.
+    function buildWelfare(player, key, provId) {
         const turnErr = requirePhase(player, 'costruisci'); if (turnErr) return turnErr;
         const info = GR().welfareInfo(key);
         if (!info) return fail('Miglioria sconosciuta.');
-        const cap = R().getCapitalPathFor(player);
+        let cap = R().getCapitalPathFor(player);
         if (!cap) return fail('Le migliorie civiche si costruiscono sulla Capitale: prima costruiscine una.');
+        if (provId && provId !== cap.id) {
+            if (!cityModelOn()) return fail('Le migliorie civiche, per ora, si costruiscono solo sulla Capitale.');
+            const c = cityOf(player, provId); if (c.err) return c.err;
+            cap = c.path;
+        }
         const esistente = E().welfare(cap).find(e => e.key === key);
 
         // Già attiva: niente da fare. Dormiente: si riattiva pagando 1 (la
@@ -2411,31 +2419,46 @@
         const T = R().turn();
         if (T % 5 !== 0) return null;                    // solo i turni di manutenzione
         if (player.welfareMaintTurn === T) return null;  // già fatto in questo turno
-        const cap = R().getCapitalPathFor(player);
-        if (!cap) { player.welfareMaintTurn = T; return null; }
-        const entries = E().welfare(cap);
-        if (!entries.length) { player.welfareMaintTurn = T; return null; }
+        const hubs = welfareHubs(player);
+        if (!hubs.length) { player.welfareMaintTurn = T; return null; }
 
         const eventi = [];
-        const rimasti = [];
-        entries.forEach(e => {
-            if ((e.turn || 0) > T - 5) { rimasti.push(e); return; }   // troppo giovane: esente
-            const res = GR().welfareInfo(e.key).res;
-            const ha = (player.scorte[res] || 0) >= 1;
-            if (!e.dormant) {
-                if (ha) { player.scorte[res] -= 1; rimasti.push(e); }               // pagata
-                else { rimasti.push({ key: e.key, turn: e.turn, dormant: true });    // → dormiente
-                    eventi.push({ key: e.key, res, esito: 'dormiente' }); }
-            } else {
-                if (ha) { player.scorte[res] -= 1; rimasti.push({ key: e.key, turn: e.turn, dormant: false });
-                    eventi.push({ key: e.key, res, esito: 'riattivata' }); }         // rimediata
-                else { eventi.push({ key: e.key, res, esito: 'crollata' }); }        // → crolla (fuori)
-            }
+        hubs.forEach(hub => {
+            const entries = E().welfare(hub);
+            if (!entries.length) return;
+            const rimasti = [];
+            entries.forEach(e => {
+                if ((e.turn || 0) > T - 5) { rimasti.push(e); return; }   // troppo giovane: esente
+                const res = GR().welfareInfo(e.key).res;
+                const ha = (player.scorte[res] || 0) >= 1;
+                if (!e.dormant) {
+                    if (ha) { player.scorte[res] -= 1; rimasti.push(e); }               // pagata
+                    else { rimasti.push({ key: e.key, turn: e.turn, dormant: true });    // → dormiente
+                        eventi.push({ key: e.key, res, esito: 'dormiente', prov: hub.id }); }
+                } else {
+                    if (ha) { player.scorte[res] -= 1; rimasti.push({ key: e.key, turn: e.turn, dormant: false });
+                        eventi.push({ key: e.key, res, esito: 'riattivata', prov: hub.id }); }   // rimediata
+                    else { eventi.push({ key: e.key, res, esito: 'crollata', prov: hub.id }); }  // → crolla (fuori)
+                }
+            });
+            E().setWelfare(hub, rimasti);
         });
-        E().setWelfare(cap, rimasti);
         player.welfareMaintTurn = T;
         if (eventi.length) player.welfareAvvisi.push({ turno: T, eventi, letto: false });
-        return eventi.length ? { prov: cap.id, eventi } : null;
+        return eventi.length ? { prov: eventi[0].prov, eventi } : null;
+    }
+
+    // I poli che portano migliorie: la Capitale e, dal ciclo V, ogni Città.
+    function welfareHubs(player) {
+        const cap = R().getCapitalPathFor(player);
+        if (!cap) return [];
+        const out = [cap];
+        if (cityModelOn()) {
+            E().ownedPaths(player.name).forEach(p => {
+                if (p.id !== cap.id && E().countPiece(p, 'citta') > 0) out.push(p);
+            });
+        }
+        return out;
     }
 
     // ==================================================================
@@ -2619,8 +2642,8 @@
             conti.push({ voce: 'strutture', turno: pv.turno, risorse: pv.risorseStrutture,
                 strutture: Object.assign({}, pv.inv.strutture), strade: pv.inv.strade });
         }
-        const cap = R().getCapitalPathFor(player);
-        const entries = cap ? E().welfare(cap) : [];
+        const entries = [];
+        welfareHubs(player).forEach(h => E().welfare(h).forEach(e => entries.push(e)));
         if (entries.length) {
             let first = T % 5 === 0 ? T : T + (5 - T % 5);
             if (first === T && player.welfareMaintTurn === T) first += 5;
@@ -8080,7 +8103,7 @@
         decree,
         applyDecree,
         deploy, deployBound, deployAllBound, undeploy, deployKnight,
-        build, buildWelfare, maintainWelfare, buildRoad, moveCapital, resolveCapital, recruit, attack, attackTargets,
+        build, buildWelfare, maintainWelfare, welfareHubs, buildRoad, moveCapital, resolveCapital, recruit, attack, attackTargets,
         destroyMarket, destroyShip,
         // MAGAZZINO E MANUTENZIONE (docs/regole/RISORSE_ECONOMIA.md)
         upgradeWarehouse, payUpkeep, payTroopGrain, upkeepPreview, upkeepForecast, warehouseCapOf, applyWarehouseCap,

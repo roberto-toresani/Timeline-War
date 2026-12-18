@@ -3016,50 +3016,38 @@ document.addEventListener('DOMContentLoaded', () => {
             '<span class="cc-prov">' + (isCap ? 'Capitale' : 'Città') +
             (nome !== c.nome ? ' · provincia di ' + esc(c.nome) : '') + '</span></div>';
 
-        // ---- colonna A: le misure e la tassa ----
+        // ---- colonna A: la scheda Popolarità (la stessa della Capitale in Corona) ----
         const A = document.createElement('div');
         A.className = 'cc-col';
-        const f = c.fedelta;
-        const mods = Object.keys(f.mod || {}).filter(k => f.mod[k]).map(k => CITY_MOD_LABEL[k] + ' ' + signed(f.mod[k]));
-        const dist = isCap ? 'sempre fedele' : (c.collegata ? c.steps + ' passi dalla Capitale' : 'non collegata alla Capitale');
-        A.innerHTML =
-            '<div class="cc-row" title="Sicurezza ' + c.sic + '/5 · Benessere ' + c.ben + '/5 · Tassa ' + c.tassaPunti + '/5' +
-                (c.grazia ? ' · Grazia dell\'insediamento +' + c.grazia : '') + '">' +
-                '<span class="cc-k">Popolarità</span><span class="cc-dots">' + dots(c.popolarita) + '</span>' +
-                '<span class="cc-v">' + c.popolarita + '/5</span></div>' +
-            '<div class="cc-sub">🛡 ' + c.sic + ' · 🌾 ' + c.ben + ' · 💰 ' + c.tassaPunti + (c.grazia ? ' · ✨ +' + c.grazia : '') + '</div>' +
-            '<div class="cc-row" title="Quanto la città si sente parte del regno: base per distanza, poi i modificatori.">' +
-                '<span class="cc-k">Fedeltà</span><span class="cc-dots">' + dots(f.totale) + '</span>' +
-                '<span class="cc-v">' + f.totale + '/5</span></div>' +
-            '<div class="cc-sub">' + dist + (isCap ? '' : ' · base ' + f.base + (mods.length ? ' · ' + mods.join(', ') : '')) +
-                (f.assestamento ? ' · appena conquistata' : '') + '</div>';
-        if (!isCap && c.donativi.length) {
-            A.insertAdjacentHTML('beforeend', '<div class="cc-sub">🎁 Donativo attivo fino al turno ' +
-                Math.max.apply(null, c.donativi.map(d => d.fino)) + '</div>');
-        }
-        if (!isCap && c.basso > 0) {
-            A.insertAdjacentHTML('beforeend', '<div class="cc-warn">⚠ Fedeltà bassa da ' + c.basso + (c.basso === 1 ? ' turno' : ' turni') +
-                ': a ' + Cities.REVOLT_TURNS + ' si ribella e torna a terra di nessuno.</div>');
-        } else if (!isCap && f.totale <= Cities.REVOLT_MAX_LOYALTY) {
-            A.insertAdjacentHTML('beforeend', '<div class="cc-warn">⚠ Fedeltà ≤ ' + Cities.REVOLT_MAX_LOYALTY + ' per ' +
-                Cities.REVOLT_TURNS + ' turni: la città si ribella.' + (f.totale <= 1 ? ' A Fedeltà 1: metà tasse, niente specializzazione.' : '') + '</div>');
-        }
-        A.insertAdjacentHTML('beforeend', '<div class="cc-h">Tassa</div>');
-        const tax = document.createElement('div');
-        tax.className = 'cc-tax';
-        Popularity.TAX_KEYS.forEach(k => {
-            const b = actionButton(Popularity.TAX_LEVELS[k].label, '+' + GR().TAX_INCOME[k], why, () =>
-                run(isCap ? GA().setTax(player, k) : GA().setCityTax(player, path.id, k)));
-            if (k === c.tassa) b.classList.add('cc-on');
-            tax.appendChild(b);
-        });
-        A.appendChild(tax);
+        const pc = R.popularityCard ? R.popularityCard(player, path.id) : null;
+        if (pc) A.appendChild(pc);
         g.appendChild(A);
         if (isCap) return g;
 
-        // ---- colonna B: specializzazione e donativi ----
+        // ---- colonna B: Fedeltà, specializzazione e donativi ----
         const B = document.createElement('div');
         B.className = 'cc-col';
+        const f = c.fedelta;
+        const mods = Object.keys(f.mod || {}).filter(k => f.mod[k]).map(k => CITY_MOD_LABEL[k] + ' ' + signed(f.mod[k]));
+        const dist = c.collegata ? c.steps + ' passi dalla Capitale' : 'non collegata alla Capitale';
+        B.innerHTML =
+            '<div class="cc-row" title="Quanto la città si sente parte del regno: base per distanza, poi i modificatori.">' +
+                '<span class="cc-k">Fedeltà</span><span class="cc-dots">' + dots(f.totale) + '</span>' +
+                '<span class="cc-v">' + f.totale + '/5</span></div>' +
+            '<div class="cc-sub">' + dist + ' · base ' + f.base + (mods.length ? ' · ' + mods.join(', ') : '') +
+                (f.assestamento ? ' · appena conquistata' : '') + '</div>';
+        if (c.donativi.length) {
+            B.insertAdjacentHTML('beforeend', '<div class="cc-sub">🎁 Donativo attivo fino al turno ' +
+                Math.max.apply(null, c.donativi.map(d => d.fino)) + '</div>');
+        }
+        if (c.basso > 0) {
+            B.insertAdjacentHTML('beforeend', '<div class="cc-warn">⚠ Fedeltà bassa da ' + c.basso + (c.basso === 1 ? ' turno' : ' turni') +
+                ': a ' + Cities.REVOLT_TURNS + ' si ribella e torna a terra di nessuno.</div>');
+        } else if (f.totale <= Cities.REVOLT_MAX_LOYALTY) {
+            B.insertAdjacentHTML('beforeend', '<div class="cc-warn">⚠ Fedeltà ≤ ' + Cities.REVOLT_MAX_LOYALTY + ' per ' +
+                Cities.REVOLT_TURNS + ' turni: la città si ribella.' + (f.totale <= 1 ? ' A Fedeltà 1: metà tasse, niente specializzazione.' : '') + '</div>');
+        }
+
         B.insertAdjacentHTML('beforeend', '<div class="cc-h">Specializzazione <span class="cc-sub">+1 a turno</span></div>');
         if (!c.collegata) {
             B.insertAdjacentHTML('beforeend', '<div class="cc-sub">Non è collegata alla rete della Capitale.</div>');
@@ -7455,6 +7443,108 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // ============================================================
+    // I BOT SCRIVONO PER PRIMI, IN PRIVATO (single player; richiesta
+    // dell'utente, 2026-12-18): "possono, non devono sempre". A fine turno di un
+    // bot il MOTORE cerca un motivo vero per scrivere al giocatore — uno scambio
+    // che gli conviene, un patto che firmerebbe, un attacco subito da un terzo,
+    // un torto del giocatore, il primo contatto — e solo allora, ogni tanto, gli
+    // scrive. Le parole le mette l'IA (js/ai-chat.js); senza, la frase fissa.
+    // Al più un messaggio spontaneo per giro di turni, e lo stesso bot non
+    // riscrive prima di 3 turni.
+    // ============================================================
+    // COME SCRIVE IL GIOCATORE (richiesta dell'utente, 2026-12-18): gli ultimi
+    // suoi messaggi, pubblici o privati, perché il bot ne rispecchi il registro —
+    // aulico con chi scrive in modo storico, diretto con chi scrive alla buona.
+    function playerVoice(nome) {
+        return chatMessages.filter(x => x && !x.bot && x.regno === nome && !x.papa &&
+            String(x.testo || '').trim().length > 2).slice(-4).map(x => String(x.testo).slice(0, 200));
+    }
+
+    let reachOutRound = -1;
+    const reachOutLast = new Map();          // bot id → turno dell'ultimo messaggio
+    const reachOutContact = new Set();       // bot già "salutati" al primo contatto
+
+    function reachOutReason(bot, umano) {
+        const oggi = R.turn(), D = window.Diplomacy;
+        const nome = umano.name;
+        const T = (intento, testo, promesse, fatti, peso) => ({ intento, testo, promesse: promesse || [], fatti: fatti || [], peso });
+        const motivi = [];
+        // Un torto fresco: il giocatore ci ha attaccati nell'ultimo giro.
+        const torti = recentAttacks(bot, umano, 1);
+        if (torti.length) {
+            motivi.push(T('iniziativa_torto', nome + ', non dimentichiamo il vostro attacco. Ci rivedremo al confine.', [],
+                ['Nel ' + (1000 + (torti[0].turno - 1) * 10) + ' ' + nome + ' ci ha attaccati a ' + labelOfProv(torti[0].prov) +
+                 (torti[0].esito === 'presa' ? ' e ce l\'ha presa.' : ', ma l\'abbiamo respinto.')], 0.6));
+        }
+        // Un terzo ci ha appena attaccati: chiediamo al giocatore da che parte sta.
+        const altri = (bot.aggressioni || []).filter(a => a && a.chi !== nome && oggi - (a.turno || 0) <= 1);
+        if (altri.length && !torti.length) {
+            const x = altri[0].chi;
+            const fatti = [x + ' ci ha attaccati a ' + labelOfProv(altri[0].prov) + ' in questo giro.'];
+            const xp = R.players().find(p => p.name === x);
+            if (xp) fatti.push(bordersKingdom(umano, xp) ? nome + ' confina con ' + x + '.' : nome + ' non confina con ' + x + '.');
+            motivi.push(T('iniziativa_aiuto', nome + ', ' + x + ' ci ha attaccati. Da che parte state?', [], fatti, 0.45));
+        }
+        // Uno scambio che ci conviene davvero adesso.
+        if (GA().hasMarket(bot) && GA().canTradeWith(bot, umano)) {
+            const idea = window.Bot.chatTradeIdea ? window.Bot.chatTradeIdea(bot, umano) : null;
+            if (idea) motivi.push(T('iniziativa_scambio', nome + ', abbiamo una proposta di scambio per voi: ve la manderemo al nostro turno.',
+                ['proposta_scambio'], merciFatti(bot, umano, idea), 0.35));
+        }
+        // Un patto che firmeremmo volentieri, con un vicino senza patti.
+        if (D && !D.pactsWith(bot, umano.id).length && bordersKingdom(bot, umano) && !torti.length) {
+            const st = window.Bot.strategyOf(bot);
+            if (st && window.Bot.wouldAcceptPact(bot, st, umano, 'nonBelligeranza')) {
+                motivi.push(T('iniziativa_patto', nome + ', siamo vicini: vi proponiamo un patto di non belligeranza. Al nostro turno vi manderemo l\'araldo.',
+                    ['araldo_patto'], ['Confiniamo con ' + nome + ' e non abbiamo patti con lui.'], 0.25));
+            }
+        }
+        // Il primo contatto: un saluto di circostanza.
+        if (!reachOutContact.has(bot.id)) {
+            reachOutContact.add(bot.id);
+            motivi.push(T('iniziativa_saluto', 'Salute a voi, ' + nome + '. Ora che le nostre terre si toccano, sarà bene conoscerci.', [],
+                ['Siamo appena entrati in contatto con ' + nome + '.'], 0.35));
+        }
+        // Di circostanza, senza un motivo preciso: raro.
+        if (!motivi.length) {
+            motivi.push(T('iniziativa_circostanza', 'Le vostre insegne si muovono, ' + nome + '. Vi osserviamo con interesse.', [], [], 0.12));
+        }
+        // Si sceglie il motivo più forte, poi si tira il dado col suo peso.
+        motivi.sort((a, b) => b.peso - a.peso);
+        const m = motivi[0];
+        if (!m || Math.random() > m.peso) return null;
+        if (m.intento === 'iniziativa_scambio') GA().queueChatRequest(bot, umano.id, 'scambio');
+        if (m.intento === 'iniziativa_patto') GA().queueChatRequest(bot, umano.id, 'nonBelligeranza');
+        return m;
+    }
+    function labelOfProv(id) {
+        try { const p = R.engine.path(id); return p ? R.provinceLabel(p) : id; } catch (e) { return id; }
+    }
+
+    function botReachOut(bot) {
+        if (!(R.solo && R.solo()) || !bot || !window.Bot || !window.Bot.isBot(bot)) return;
+        if (R.isAdmin && !R.isAdmin()) return;
+        if (window.Doctrines && Doctrines.faithless && Doctrines.faithless(bot)) return;   // l'Orda tace
+        const oggi = R.turn();
+        if (reachOutRound === oggi) return;                                  // uno per giro
+        if (oggi - (reachOutLast.get(bot.id) || -99) < 3) return;
+        const umano = R.players().find(p => !window.Bot.isBot(p) && R.ownedPaths(p.name).length);
+        if (!umano || !R.ownedPaths(bot.name).length) return;
+        if (!GA().alreadyInContact(bot, umano)) return;
+        let dec;
+        try { dec = reachOutReason(bot, umano); } catch (e) { console.warn('[chat] iniziativa', e); return; }
+        if (!dec) return;
+        reachOutRound = oggi;
+        reachOutLast.set(bot.id, oggi);
+        const key = 'bot-ini-' + bot.id + '-t' + oggi;
+        const m = { testo: '', regno: umano.name, iniziativa: true };
+        const filo = chatMessages.filter(x => x && ((x.regno === umano.name && x.to === bot.name) || (x.regno === bot.name && x.to === umano.name)));
+        const invia = testo => botEmit(bot, testo || dec.testo, umano.name, umano.id, key);
+        if (window.AiChat && AiChat.enabled()) { dec.voce = playerVoice(umano.name); AiChat.reply(bot, umano, m, dec, filo, 'privato').then(invia); }
+        else setTimeout(() => invia(dec.testo), 600);
+    }
+
+    // ============================================================
     // I BOT RISPONDONO a chi li nomina in chat pubblica (regola dell'utente)
     //
     // I dieci regni di partenza sono UMANI: possono sfottere o parlare coi regni
@@ -7772,6 +7862,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const mitt = R.players().find(p => p.name === m.regno);
             const piazza = chatMessages.filter(x => x && x.id !== m.id && !x.to && !x.papa && !x.gruppo);
             const t0 = Date.now();
+            dec.voce = playerVoice(m.regno).concat([String(m.testo || '').slice(0, 200)]);
             AiChat.reply(target.player, mitt, m, dec, piazza, 'pubblico').then(testo => {
                 const attesa = Math.max(0, 900 - (Date.now() - t0));
                 setTimeout(() => botEmit(target.player, testo || dec.testo, null, null, 'bot-re-' + m.id), attesa);
@@ -7803,6 +7894,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const filo = chatMessages.filter(x => x && x.id !== m.id &&
                 ((x.regno === m.regno && x.to === target.name) || (x.regno === target.name && x.to === m.regno)));
             const t0 = Date.now();
+            dec.voce = playerVoice(m.regno).concat([String(m.testo || '').slice(0, 200)]);
             AiChat.reply(target, mitt, m, dec, filo, 'privato').then(testo => {
                 const attesa = Math.max(0, 900 - (Date.now() - t0));
                 setTimeout(() => botEmit(target, testo || dec.testo, m.regno, m.aid, 'bot-re-' + m.id), attesa);
@@ -9799,7 +9891,11 @@ document.addEventListener('DOMContentLoaded', () => {
             }
             // Fine turno di un bot: a giro finito può portare razzie delle terre
             // di nessuno (gli scismi si srotolano da soli in app.js).
-            if (evt.type === 'end') { if (evt.result && evt.result.razzie) reportRaids(evt.result.razzie); return; }
+            if (evt.type === 'end') {
+                if (evt.result && evt.result.razzie) reportRaids(evt.result.razzie);
+                botReachOut(evt.player);   // single player: a volte scrive per primo, in privato
+                return;
+            }
             if (evt.type === 'idle') { render(); }
         };
     }

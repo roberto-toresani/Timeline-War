@@ -5835,6 +5835,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function popularityFactors(player, capitalPath, connectedSet, opts) {
         // --- Sicurezza (Difesa) ---
         // Province nemiche confinanti con la Capitale: e = quante → P_conf = 5 − e.
+        // (le province di un ALLEATO non contano come nemiche, vedi sotto)
         // Nemica = tutto ciò che non è nostro, TERRE DI NESSUNO COMPRESE (regola
         // dell'utente): sono presidiate (GameRules.neutralGarrison) e razziano i
         // vicini di fede diversa, quindi minacciano la Capitale come un regno.
@@ -5843,7 +5844,15 @@ document.addEventListener('DOMContentLoaded', () => {
         neigh.forEach(id => {
             const np = document.getElementById(id);
             if (!np) return;
-            if ((np.getAttribute('data-owner') || '') !== player.name) enemyBorders++;
+            const ow = np.getAttribute('data-owner') || '';
+            if (ow === player.name) return;
+            // Un ALLEATO (alleanza piena o a tempo) non è una minaccia: il suo confine
+            // non pesa sulla Sicurezza. Le terre di nessuno e gli altri regni sì.
+            if (ow && typeof Diplomacy !== 'undefined' && Diplomacy.areAllied) {
+                const altro = PLAYERS.find(q => q.name === ow);
+                if (altro && Diplomacy.areAllied(player, altro)) return;
+            }
+            enemyBorders++;
         });
 
         // --- Benessere --- conta solo ciò che è COLLEGATO alla rete della Capitale
@@ -6290,7 +6299,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     else if (!buildOk) { cls += ' locked'; title = 'Solo nel tuo turno, in fase Costruisci'; disabled = 'disabled'; }
                     else { cls += ' ok'; title = 'Costruisci — ' + GameRules.formatCost(cost); }
                 }
-                return `<button type="button" class="${cls}" data-welfare-key="${key}" title="${title}" ${disabled}>` +
+                return `<button type="button" class="${cls}" data-welfare-key="${key}" data-prov="${capital.id}" title="${title}" ${disabled}>` +
                     `<span class="pwb-name">${e.label}</span>` +
                     `<span class="pwb-cost">${costTxt}</span></button>`;
             }).join('');
@@ -6337,6 +6346,81 @@ document.addEventListener('DOMContentLoaded', () => {
         return !!(BOARD_MODE && window.Risiko && window.Risiko.boardObserving && window.Risiko.boardObserving());
     }
 
+    // SCHEDA POPOLARITÀ DI UN POLO (modello città, dal ciclo V): la stessa che la
+    // Corona mostrava per la Capitale — Sicurezza, Benessere con le migliorie da
+    // costruire, Tassazione — ma per la Capitale O per una Città, coi fattori LOCALI.
+    // Ritorna un elemento già cablato (accordion, migliorie, tassa); `onChange` scatta
+    // dopo ogni comando riuscito, così il chiamante ridisegna la sua scheda.
+    function popularityCardEl(player, provId, onChange) {
+        const path = document.getElementById(provId);
+        const capital = getCapitalPathFor(player);
+        if (!path || !capital) return null;
+        const isCap = path.id === capital.id;
+        const cs = (!isCap && player.citta && player.citta[provId]) || {};
+        const m = popularityFactors(player, path, GameActions.connectedOf(player), isCap ? null
+            : { tax: cs.tassa || player.tassazione || 'normale', nato: cs.fondata || player.nato || 1 });
+        const pop = Popularity.score(m);
+        const d = pop.detail;
+        const buildOk = (BOARD_MODE || isAdminMode) && turnoDi === player.id &&
+            GameActions.phaseOf(player) === 'costruisci';
+        const taxSel = ['leggera', 'normale', 'dura'].map(k =>
+            `<div class="pop-tax-opt${(d.tax === k) ? ' active' : ''}" data-tax="${k}">${TAX_LEVELS[k].label}</div>`).join('');
+        const sub = (key, icon, name, score, inner) => `
+            <div class="pop-sub${popOpenState[key] ? ' open' : ''}" data-sub="${key}">
+                <div class="pop-sub-head"><span class="pop-sub-caret">▶</span><span class="pop-sub-icon">${icon}</span>
+                    <span class="pop-sub-name">${name}</span><span class="pop-sub-score">${score}/5</span></div>
+                <div class="pop-sub-body">${circlesHtml(score, true)}${inner}</div>
+            </div>`;
+        const el = document.createElement('div');
+        el.className = 'pop-card';
+        el.innerHTML = `
+            <div class="pop-total">
+                <div class="pop-total-label">Popolarità ${pop.totale} / 5</div>
+                ${circlesHtml(pop.totale, false)}
+                ${pop.grazia ? `<div class="pop-grace" title="Una città appena fondata è indulgente: il bonus cala e sparisce in pochi turni.">✨ Grazia dell'insediamento +${pop.grazia}</div>` : ''}
+            </div>` +
+            sub('sicurezza', '🛡️', 'Sicurezza', pop.sicurezza,
+                `<div class="pop-factor"><span class="pop-factor-label">Province nemiche al confine (neutrali incluse)</span><span class="pop-factor-val">${d.enemyBorders} → ${d.pConf}/5</span></div>
+                <div class="pop-factor"><span class="pop-factor-label">Guardia (soldati &gt; 5)</span><span class="pop-factor-val">${d.soldiers} → ${d.pGuardia}/5</span></div>
+                <div class="pop-factor"><span class="pop-factor-label">Generale qui</span><span class="pop-factor-val">${d.hasGeneral ? '+1' : '—'}</span></div>`) +
+            sub('benessere', '🌾', 'Benessere', pop.benessere,
+                `<div class="pop-factor"><span class="pop-factor-label">Tipi di risorsa collegati (entro ${Cities.SPEC_RADIUS} passi)</span><span class="pop-factor-val">${d.varieta}/5</span></div>
+                <div class="pop-factor"><span class="pop-factor-label">Cibo (Grano/Bestiame, anche concesso)</span><span class="pop-factor-val">${d.foodProv} → ${d.cibo}/5</span></div>
+                ${welfareBlocksHtml(player, path, buildOk)}`) +
+            sub('tassazione', '💰', 'Tassazione', pop.tassa,
+                `<div class="pop-factor"><span class="pop-factor-label">Più tasse = più monete, meno popolarità</span></div>
+                <div class="pop-tax-select">${taxSel}</div>`);
+
+        const after = () => { if (typeof onChange === 'function') onChange(); else notifyBoard(); };
+        el.querySelectorAll('.pop-sub-head').forEach(head => head.addEventListener('click', () => {
+            const sb = head.parentElement, key = sb.getAttribute('data-sub');
+            popOpenState[key] = !popOpenState[key];
+            sb.classList.toggle('open', popOpenState[key]);
+        }));
+        const guard = () => {
+            if (!isAdminMode && !BOARD_MODE) return false;
+            if (boardObserving()) { showPieceNotice(SPECTATE_NOTE); return false; }
+            return true;
+        };
+        el.querySelectorAll('.pop-welfare-btn:not([disabled])').forEach(btn => btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (!guard()) return;
+            const res = GameActions.buildWelfare(player, btn.getAttribute('data-welfare-key'), provId);
+            if (!res.ok) { showPieceNotice(res.msg); return; }
+            after();
+        }));
+        el.querySelectorAll('.pop-tax-opt').forEach(opt => opt.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (!guard()) return;
+            const k = opt.getAttribute('data-tax');
+            if (d.tax === k) return;
+            const res = isCap ? GameActions.setTax(player, k) : GameActions.setCityTax(player, provId, k);
+            if (!res.ok) { showPieceNotice(res.msg); return; }
+            after();
+        }));
+        return el;
+    }
+
     function renderPopularityPanel() {
         const panel = document.getElementById('popularity-panel');
         if (!panel) return;
@@ -6375,13 +6459,25 @@ document.addEventListener('DOMContentLoaded', () => {
             try { rep = GameActions.cityReport(player); } catch (e) { rep = null; }
             const righe = (rep ? rep.list : []).map(c =>
                 `<div class="pop-city" data-prov="${c.id}" title="Clicca per aprire la scheda della città">
-                    <span class="pop-city-n">${c.capitale ? '👑' : '🏛'} ${c.nome}</span>
+                    <span class="pop-city-n">${c.capitale ? '👑' : '🏛'} ${(typeof Chronicle !== 'undefined' && Chronicle.cityNameFor) ? Chronicle.cityNameFor(c.nome) : c.nome}</span>
                     <span class="pop-city-v" title="Popolarità">${c.popolarita}/5</span>
                     <span class="pop-city-v" title="Fedeltà">❤ ${c.fedelta.totale}/5</span>
                 </div>`).join('');
             cittaHtml = `<div class="pop-city-note">Media delle città · la Capitale vale doppio</div>${righe}`;
         }
-        const capTag = modello ? ' · Capitale' : '';
+        if (modello) {
+            // Corona = il RIEPILOGO: livello del regno e una riga per polo. Il dettaglio
+            // (Sicurezza, Benessere con le migliorie, Tassa) sta nella scheda di ognuno.
+            body.innerHTML = `
+                <div class="pop-total">
+                    <div class="pop-total-label">Regno · livello ${pop.totale} / 5</div>
+                    ${circlesHtml(pop.totale, false)}
+                    ${cittaHtml}
+                    <div class="pop-city-note">Apri una città o la Capitale per il dettaglio di Sicurezza, Benessere e Tassa.</div>
+                </div>`;
+            return;
+        }
+        const capTag = '';
 
         body.innerHTML = `
             <div class="pop-total">
@@ -6452,7 +6548,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 e.stopPropagation();
                 if (!isAdminMode && !BOARD_MODE) return;
                 if (boardObserving()) { showPieceNotice(SPECTATE_NOTE); return; }
-                const res = GameActions.buildWelfare(player, btn.getAttribute('data-welfare-key'));
+                const res = GameActions.buildWelfare(player, btn.getAttribute('data-welfare-key'), btn.getAttribute('data-prov'));
                 if (!res.ok) { showPieceNotice(res.msg); return; }
                 renderPopularityPanel();
                 notifyBoard();
@@ -7792,6 +7888,7 @@ document.addEventListener('DOMContentLoaded', () => {
         getCapitalPathFor,
         computePopularity,
         computeCityPopularities,
+        popularityCard: popularityCardEl,
         // Obiettivi di prestigio (§10, binario storico): la valutazione live per
         // la plancia e per l'IA, più le tre letture che servono a
         // GameActions.closeCycle — il contesto con cui il modulo puro valuta e
