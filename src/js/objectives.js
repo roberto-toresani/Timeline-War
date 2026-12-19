@@ -1089,15 +1089,15 @@
             // Ciclo V — il sultanato mamelucco di Barsbay e Qaitbay.
             // Voci FISSE (docs/CICLO5_RICERCA.md, scelte dell’utente 2026-12-14).
             { ciclo: 5, epoca: '1400-1499', tema: 'I Mamelucchi e la Nubia', voci: [
-                { id: 'fa5-1', tipo: 'espansione', titolo: 'La porta della Nubia', fisso: true,
-                  tmpl: 'tutti', arg: {
-                      capo: { tmpl: 'provincia', arg: { id: 'Dongola' } },
-                      altri: [{ tmpl: 'provincia', arg: { id: 'Kordofan' }, soglia: 0 },
-                              { tmpl: 'provincia', arg: { id: 'Waddai' }, soglia: 0 }]
-                  },
-                  n: { avanzare: 4 },
-                  testo: n => `Scendi lungo il Nilo: conquista Dongola, Kordofan e Waddai, Dongola con almeno ${n} uomini.`,
-                  check: n => `Kordofan e Waddai possedute, Dongola con soldati ≥ ${n}` },
+                // Rivisto il 2026-12-19 (utente): la Nubia era già quasi presa a fine
+                // ciclo IV. Ora una Capitale nemica, a scelta, con 10 uomini.
+                { id: 'fa5-1', tipo: 'espansione', titolo: 'Le due corone d’Africa', fisso: true,
+                  tmpl: 'unoDi', arg: { opzioni: [
+                      { tmpl: 'provincia', arg: { id: 'Eastern_Mali' }, soglia: 10 },
+                      { tmpl: 'provincia', arg: { id: 'Amhara' }, soglia: 10 }] },
+                  n: { avanzare: 1 },
+                  testo: n => `Prendi una capitale nemica: conquista Niani (Mali orientale, capitale del Mali) oppure l’Amhara (capitale dell’Etiopia) e tienila con almeno 10 uomini.`,
+                  check: n => `Eastern_Mali oppure Amhara posseduta con soldati ≥ 10` },
                 { id: 'fa5-2', tipo: 'crescita', titolo: 'I mamelucchi di Barsbay', fisso: true,
                   tmpl: 'cavalieri', arg: {},
                   n: { avanzare: 10 },

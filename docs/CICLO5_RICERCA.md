@@ -101,7 +101,7 @@ Verificato sullo stato vivo del turno 39: nessuna voce nasce compiuta.
 | Ungheria | **Mattia Corvino a Vienna** — Austria | **L'Esercito Nero** — 4 uomini su ogni provincia di confine con regni non alleati | **Il rinascimento di Mattia** — Benessere 4 |
 | Inghilterra | **Azincourt** — Bassi Paesi francesi, e 2 province sul continente in tutto | **Le Due Rose** — Popolarità 4, politica verso il Popolo | **Cabot a Terranova** — Terranova con 10 uomini |
 | Francia | **Giovanna d'Arco** — nessuna provincia inglese in Francia, Paesi Bassi e Germania | **Le compagnie d'ordinanza** — 10 cavalieri e 2 cannoni | **L'universale ragno** — Popolarità 4, politica verso il Popolo |
-| Mori | **La porta della Nubia** — Dongola (4 uomini), Kordofan, Waddai | **I mamelucchi di Barsbay** — 10 cavalieri | **Le carovane del Cairo** — 7 scambi |
+| Mori | **Le due corone d’Africa** — la Capitale del Mali (Mali orientale) o dell'Etiopia (Amhara) con 10 uomini *(rivisto il 2026-12-19: la Nubia era già quasi presa)* | **I mamelucchi di Barsbay** — 10 cavalieri | **Le carovane del Cairo** — 7 scambi |
 | Portogallo | **La caravella di Dias** — un Veliero, **10 punti**, voce unica | — | — |
 | Danimarca | **Copenaghen capitale** — la Selandia (oggi polacca) | **I pedaggi del Sund** — 5 scambi | **Il re del Nord** — Benessere 3 |
 | Svezia | **Il castello di Viborg** — Kuopio, Carelia occidentale, Ostrobotnia | **Il rame di Falun** — una Città | **La libertà dei contadini** — Sicurezza 5 |
