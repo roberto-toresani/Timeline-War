@@ -1091,7 +1091,7 @@
             { ciclo: 5, epoca: '1400-1499', tema: 'I Mamelucchi e la Nubia', voci: [
                 // Rivisto il 2026-12-19 (utente): la Nubia era già quasi presa a fine
                 // ciclo IV. Ora una Capitale nemica, a scelta, con 10 uomini.
-                { id: 'fa5-1', tipo: 'espansione', titolo: 'Le due corone d’Africa', fisso: true,
+                { id: 'fa5-1', tipo: 'espansione', titolo: 'L’emiro contro gli imperi africani', fisso: true,
                   tmpl: 'unoDi', arg: { opzioni: [
                       { tmpl: 'provincia', arg: { id: 'Eastern_Mali' }, soglia: 10 },
                       { tmpl: 'provincia', arg: { id: 'Amhara' }, soglia: 10 }] },
