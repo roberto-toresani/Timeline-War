@@ -6504,24 +6504,60 @@ const OFF_MAP = '#board-rail, #map-leaderboard, #map-order-hud, #map-deploy-hud,
         if (modello) {
             let rep = null;
             try { rep = GameActions.cityReport(player); } catch (e) { rep = null; }
-            const righe = (rep ? rep.list : []).map(c =>
-                `<div class="pop-city" data-prov="${c.id}" title="Clicca per aprire la scheda della città">
-                    <span class="pop-city-n">${c.capitale ? '👑' : '🏛'} ${(typeof Chronicle !== 'undefined' && Chronicle.cityNameFor) ? Chronicle.cityNameFor(c.nome) : c.nome}</span>
-                    <span class="pop-city-v" title="Popolarità">${c.popolarita}/5</span>
-                    <span class="pop-city-v" title="Fedeltà">❤ ${c.fedelta.totale}/5</span>
-                </div>`).join('');
-            cittaHtml = `<div class="pop-city-note">Media delle città · la Capitale vale doppio</div>${righe}`;
+            const list = rep ? rep.list : [];
+            // Urgenza: 1-2 rosso, 3 ambra, 4-5 verde. Dentro ogni ramo le città più
+            // in difficoltà stanno in cima.
+            const urg = v => (v <= 2 ? 'u-bad' : (v === 3 ? 'u-mid' : 'u-ok'));
+            const nomeC = c => (typeof Chronicle !== 'undefined' && Chronicle.cityNameFor) ? Chronicle.cityNameFor(c.nome) : c.nome;
+            const avg = f => (typeof Cities !== 'undefined' && Cities.kingdomPopularity)
+                ? Cities.kingdomPopularity(list.map(c => ({ capitale: c.capitale, totale: f(c) }))) : pop.totale;
+            const riga = (c, v, extra) => `<div class="pop-city ${urg(v)}" data-prov="${c.id}" title="Clicca per aprire la scheda della città">
+                    <span class="pop-city-n">${c.capitale ? '👑' : '🏛'} ${nomeC(c)}</span>${extra || ''}
+                    <span class="pop-city-v pop-u">${v}/5</span>
+                </div>`;
+            const ordina = f => list.slice().sort((a, b) => f(a) - f(b));
+            const fPop = c => c.popolarita || 1, fSic = c => c.sic || 1, fBen = c => c.ben || 1, fTas = c => c.tassaPunti || 1;
+            const ramo = (key, icon, nome, f, extra) => {
+                const m = avg(f), n = list.filter(c => f(c) <= 2).length;
+                return `<div class="pop-sub${popOpenState[key] ? ' open' : ''}" data-sub="${key}">
+                    <div class="pop-sub-head">
+                        <span class="pop-sub-caret">▶</span><span class="pop-sub-icon">${icon}</span>
+                        <span class="pop-sub-name">${nome}</span>
+                        ${n ? `<span class="pop-urg" title="Città con punteggio 1-2">⚠ ${n}</span>` : ''}
+                        <span class="pop-sub-score ${urg(m)}">${m}/5</span>
+                    </div>
+                    <div class="pop-sub-body">${circlesHtml(m, true)}${ordina(f).map(c => riga(c, f(c), extra ? extra(c) : '')).join('')}</div>
+                </div>`;
+            };
+            const fedRiga = c => `<span class="pop-city-v ${urg(c.fedelta.totale)}" title="Fedeltà">❤ ${c.fedelta.totale}/5</span>`;
+            const tassaRiga = c => { const t = (typeof TAX_LEVELS !== 'undefined' && TAX_LEVELS[c.tassa]) ? TAX_LEVELS[c.tassa].label : (c.tassa || ''); return `<span class="pop-city-v pop-tax-l">${t}</span>`; };
+            cittaHtml = {
+                popolarita: ordina(fPop).map(c => riga(c, fPop(c), fedRiga(c))).join(''),
+                rami: ramo('sicurezza', '🛡️', 'Sicurezza', fSic) + ramo('benessere', '🌾', 'Benessere', fBen) + ramo('tassazione', '💰', 'Tassazione', fTas, tassaRiga)
+            };
         }
         if (modello) {
-            // Corona = il RIEPILOGO: livello del regno e una riga per polo. Il dettaglio
-            // (Sicurezza, Benessere con le migliorie, Tassa) sta nella scheda di ognuno.
+            // Corona = il RIEPILOGO del regno: Popolarità, Sicurezza, Benessere e
+            // Tassazione sono la MEDIA delle città (Capitale ×2); aprendo un ramo si
+            // vedono le singole città, colorate per urgenza. Il dettaglio completo
+            // (migliorie, tassa) sta nella scheda di ogni città.
             body.innerHTML = `
                 <div class="pop-total">
-                    <div class="pop-total-label">Regno · livello ${pop.totale} / 5</div>
+                    <div class="pop-total-label">Popolarità del regno · livello ${pop.totale} / 5</div>
                     ${circlesHtml(pop.totale, false)}
-                    ${cittaHtml}
-                    <div class="pop-city-note">Apri una città o la Capitale per il dettaglio di Sicurezza, Benessere e Tassa.</div>
-                </div>`;
+                    <div class="pop-city-note">Media delle città · la Capitale vale doppio</div>
+                    ${cittaHtml.popolarita}
+                </div>
+                ${cittaHtml.rami}
+                <div class="pop-city-note">Clicca una città per aprire la sua scheda: lì costruisci e cambi la tassa.</div>`;
+            body.querySelectorAll('.pop-sub-head').forEach(head => {
+                head.addEventListener('click', () => {
+                    const sub = head.parentElement;
+                    const key = sub.getAttribute('data-sub');
+                    popOpenState[key] = !popOpenState[key];
+                    sub.classList.toggle('open', popOpenState[key]);
+                });
+            });
             return;
         }
         const capTag = '';

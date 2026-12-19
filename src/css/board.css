@@ -2295,8 +2295,18 @@ svg path.state.spied {
 .pop-city-note { color: var(--parchment-muted); font-size: .92rem; margin: 8px 0 4px; }
 .pop-city { display: flex; gap: 8px; align-items: baseline; padding: 3px 4px; border-radius: 5px; cursor: pointer; }
 .pop-city:hover { background: rgba(255, 255, 255, .06); }
-.pop-city-n { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pop-city-n { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+.pop-city { padding: 4px 8px; }
+.pop-city .pop-u { min-width: 2.2em; text-align: right; }
 .pop-city-v { flex: 0 0 auto; font-variant-numeric: tabular-nums; }
+/* urgenza: rosso 1-2, ambra 3, verde 4-5 (Corona, modello città) */
+.pop-city.u-bad .pop-u, .pop-sub-score.u-bad, .pop-city-v.u-bad { color: var(--danger-text, #e08a8a); font-weight: 700; }
+.pop-city.u-mid .pop-u, .pop-sub-score.u-mid, .pop-city-v.u-mid { color: var(--warn-soft, #d9a24a); font-weight: 700; }
+.pop-city.u-ok .pop-u, .pop-sub-score.u-ok, .pop-city-v.u-ok { color: var(--ok-soft, #8fc08f); }
+.pop-city.u-bad { background: rgba(194, 86, 86, .10); }
+.pop-city.u-mid { background: rgba(217, 162, 74, .07); }
+.pop-urg { margin-left: auto; margin-right: 8px; color: var(--danger-text, #e08a8a); font-size: .85rem; font-weight: 700; }
+.pop-tax-l { color: var(--parchment-muted); font-size: .85rem; }
 
 /* pronostico sul bottone d'attacco */
 .bp-odds {
