@@ -6499,7 +6499,9 @@ const OFF_MAP = '#board-rail, #map-leaderboard, #map-order-hud, #map-deploy-hud,
         // ×2 (docs/regole/CITTA.md). Sotto il totale, una riga per città con la sua
         // Popolarità e la sua Fedeltà; i tre rami qui sotto restano quelli della
         // Capitale. La scheda di ogni città si apre cliccandola sulla mappa.
-        const modello = !!(pop.citta && pop.citta.length);
+        // Con la sola Capitale la Corona resta quella di sempre: la vista per città serve
+        // solo quando ce n'è più d'una.
+        const modello = !!(pop.citta && pop.citta.length > 1);
         let cittaHtml = '';
         if (modello) {
             let rep = null;
