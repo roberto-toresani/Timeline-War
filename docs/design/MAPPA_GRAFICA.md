@@ -7,7 +7,7 @@
 
 ## Geografia già calcolata (`data/geografia.js` + `js/geo.js`)
 - Riquadri, ancore, posto delle risorse, confini, griglia del mare e portate delle navi sono **calcolati una volta** e salvati nel file: prima ogni browser li rifaceva a ogni apertura.
-- Si rigenera con `node scripts/genera-geografia.js` quando cambia la mappa o un algoritmo geometrico; `--check` dice se è aggiornato. Poi alzare `?v=`.
+- Si rigenera con `node scripts/genera-geografia.js` quando cambia la mappa o un algoritmo geometrico; `--check` dice se è aggiornato. Poi alzare `?v=`. Il generatore si ferma se anche una sola pedina cade fuori dalla sua provincia o mancano gli approdi (2026-12-21: il Chrome 131 del motore rifiuta `DOMPoint` in `isPointInFill`, e il file era nato con 412 pedine fuori posto e nessuna costa).
 - Il file porta l'impronta della mappa: se non combacia si ignora e si calcola dal vivo (lento, mai sbagliato). `?nogeo=1` lo spegne per le prove.
 - L'impronta copre la MAPPA, non il codice: cambiato un algoritmo, il file va rigenerato a mano. Fanno eccezione le misure di icone/pedine (`resKey`) e `landNotAdjacent`, che valgono subito.
 - Gli approdi (`seaAnchor`) nel file sono assegnati nell'ordine delle province: uguali per tutti, non più dipendenti da chi vara prima.

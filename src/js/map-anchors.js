@@ -116,9 +116,20 @@ const MapAnchors = (() => {
         return n % 2 ? a[(n - 1) / 2] : (a[n / 2 - 1] + a[n / 2]) / 2;
     }
 
+    // I Chrome meno recenti (il 131 del motore) rifiutano DOMPoint e vogliono un
+    // SVGPoint: senza il secondo tentativo il test diceva sempre "dentro", e da lì
+    // è nata una geografia.js con le pedine sugli angoli (2026-12-21).
+    let svgPoint = null;   // non null = questo browser vuole l'SVGPoint
     function pointInPath(path, x, y) {
         if (typeof path.isPointInFill !== 'function') return true; // fallback: non bloccare
-        try { return path.isPointInFill(new DOMPoint(x, y)); } catch (e) { return true; }
+        if (!svgPoint) {
+            try { return path.isPointInFill(new DOMPoint(x, y)); } catch (e) { /* si riprova sotto */ }
+        }
+        try {
+            if (!svgPoint) svgPoint = path.ownerSVGElement.createSVGPoint();
+            svgPoint.x = x; svgPoint.y = y;
+            return path.isPointInFill(svgPoint);
+        } catch (e) { return true; }
     }
 
     // BBox del CORPO PRINCIPALE: la mediana dei punti del bordo scarta le isole

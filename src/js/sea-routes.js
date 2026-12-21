@@ -161,8 +161,16 @@
         return out;
     }
 
+    let svgPoint = null;   // Chrome meno recenti: vogliono un SVGPoint (vedi map-anchors.js)
     function pointInPath(path, x, y) {
-        try { return path.isPointInFill(new DOMPoint(x, y)); } catch (e) { return false; }
+        if (!svgPoint) {
+            try { return path.isPointInFill(new DOMPoint(x, y)); } catch (e) { /* si riprova sotto */ }
+        }
+        try {
+            if (!svgPoint) svgPoint = path.ownerSVGElement.createSVGPoint();
+            svgPoint.x = x; svgPoint.y = y;
+            return path.isPointInFill(svgPoint);
+        } catch (e) { return false; }
     }
 
     // Verdetto lento ma sempre disponibile per UNA cella.

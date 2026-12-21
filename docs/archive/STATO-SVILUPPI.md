@@ -12,7 +12,7 @@ e in particolare al momento del commit.
 
 - **Mappa interattiva** — SVG storica embeddata (`data/embedded_map.js`), province
   selezionabili, colori, nomi ingranditi, scaling del pannello col ridimensionamento.
-- **Geografia già calcolata** — ancore, confini, griglia del mare e portate in `src/data/geografia.js`, generato una volta da `scripts/genera-geografia.js` (da rilanciare a ogni modifica della mappa).
+- **Geografia già calcolata** — ancore, confini, griglia del mare e portate in `src/data/geografia.js`, generato una volta da `scripts/genera-geografia.js` (da rilanciare a ogni modifica della mappa). Corretto il 2026-12-21: pedine fuori provincia, approdi assenti e portate incomplete.
 - **Mappa leggera** — senza fumo, grana e rilievo: di serie sui telefoni, a scelta sul PC (🪶).
 - **Giocatori e turni** — gestione giocatori, turni, colori, UI.
 - **Risorse** — sistema risorse per provincia; nebbia via terra.

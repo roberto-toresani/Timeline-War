@@ -1300,7 +1300,10 @@ document.addEventListener('DOMContentLoaded', () => {
         const ids = all.map(p => p.id), pos = new Map(ids.map((id, i) => [id, i]));
         const n4 = v => Math.round(v * 1e4) / 1e4;
         const lista = set => Array.from(set || []).map(id => Geo.enc(pos.get(id))).join('');
-        svg.__seaSpots = [];
+        // Gli approdi occupati stanno sull'SVG che contiene le province (ce n'è uno
+        // dentro l'altro), non su quello esterno: azzerare quello sbagliato lasciava
+        // approdi fantasma che spingevano al largo le navi.
+        all.forEach(p => { p.ownerSVGElement.__seaSpots = []; });
         all.forEach(p => { delete p.__seaAnchor; });
         const pt = a => a ? [n4(a.x), n4(a.y), n4(a.r)] : null;
         const g = SeaRoutes.gridOf(svg);
