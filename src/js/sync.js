@@ -294,11 +294,11 @@ const MultiplayerSync = (function () {
     // admin non è. Il gate "non l'admin" (che apre col 👁 per curiosare, non per
     // prendere) lo mette il chiamante.
     function setPresence(code, data) {
-        if (!isConfigured || !presenceCol || !code) return Promise.resolve(false);
-        return presenceCol.doc(code).set(Object.assign({}, data, {
+        if (!isConfigured || !presenceCol || !code) return;
+        presenceCol.doc(code).set(Object.assign({}, data, {
             at: firebase.firestore.FieldValue.serverTimestamp()
         // merge: non cancella la traccia diagnostica del salvataggio (syncErr).
-        }), { merge: true }).then(() => true, err => { console.error('Errore salvataggio presenza:', err); return false; });
+        }), { merge: true }).catch(err => console.error('Errore salvataggio presenza:', err));
     }
 
     function onInterventionChange(cb) {

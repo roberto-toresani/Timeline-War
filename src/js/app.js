@@ -7983,22 +7983,6 @@ const OFF_MAP = '#board-rail, #map-leaderboard, #map-order-hud, #map-deploy-hud,
             });
         },
 
-        // CEDI IL PASSO: due segnali sulla presenza (non sulla partita, che la sta
-        // scrivendo chi gioca). `visto` = turno globale che il giocatore ha aperto:
-        // il motore non lo scavalca più. `pronto` = ha ceduto ed è tornato: gli tocca
-        // appena finisce il regno di turno. Promise<boolean>. Li scrive solo la
-        // plancia del giocatore (presenceSelf), mai l'admin che sbircia.
-        turnSeen: (p) => !!(p && p.invite && (presenceMap[p.invite] || {}).visto === currentTurn),
-        turnReady: (p) => !!(p && p.invite && (presenceMap[p.invite] || {}).pronto === currentTurn),
-        markTurnFlag(p, campo) {
-            if (!p || !p.invite || (campo !== 'visto' && campo !== 'pronto')) return Promise.resolve(false);
-            const segno = { [campo]: currentTurn };
-            const qui = () => { presenceMap[p.invite] = Object.assign({}, presenceMap[p.invite], segno); return true; };
-            if (!MultiplayerSync.isConfigured) return Promise.resolve(qui());
-            if (!presenceSelf || presenceSelf.invite !== p.invite) return Promise.resolve(false);
-            return MultiplayerSync.setPresence(p.invite, segno).then(ok => ok ? qui() : false);
-        },
-
         // Interventi admin a partita in corso (creare regni, prendere bot, editti):
         // si edita congelati e le modifiche entrano al prossimo cambio turno.
         beginIntervention, commitIntervention, cancelIntervention,

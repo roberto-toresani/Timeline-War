@@ -3719,7 +3719,6 @@ body.mobile-lite .reinf-badge .reinf-label { display: none; }
 body.mobile-lite .turn-time { font-size: .72rem; padding: 3px 6px; }
 body.mobile-lite #board-turn-state,
 body.mobile-lite #board-end-turn,
-body.mobile-lite #board-cede,
 body.mobile-lite #board-spectate,
 body.mobile-lite #board-faith,
 body.mobile-lite #board-terrain,

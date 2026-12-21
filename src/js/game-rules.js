@@ -1131,19 +1131,7 @@
         return !!(p && p.turnClockAt && p.turnClockFor === p.beginStamp);
     }
 
-    // CEDI IL PASSO (regola dell'utente, 2026-12-21): dopo 2 ore di tempo che
-    // conta senza aprire il turno si passa al regno seguente, una volta a giro
-    // (GameActions.cediPasso). Il tempo già consumato prima di cedere resta sul
-    // conto delle 6 ore: al rientro ne restano almeno 4, così un regno assente
-    // non tiene fermo il giro più di prima.
-    const CEDI_MS = 2 * 60 * 60 * 1000;
-    function turnUsedMs(p) {
-        const c = p && p.cedi;
-        return (c && !c.attesa && c.turno === p.beginStamp) ? (c.usato || 0) : 0;
-    }
-
     const api = {
-        CEDI_MS, turnUsedMs,
         TURN_DEADLINE_MS, TURN_TZ, turnActiveMs, turnTimeLeft, isTurnQuietTime, turnClockStart, turnDelivered,
         RES, RES_LABEL, ITEM_LABEL, COSTS, EFFECTS, TAX_INCOME,
         BUILDABLE_ON_PROVINCE, RECRUITABLE, TEMPORARY, MIN_GARRISON, mercShare, troopsLeaving, casualtySplit,
