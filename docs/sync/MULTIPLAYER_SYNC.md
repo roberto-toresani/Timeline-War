@@ -84,6 +84,7 @@
 
 ## Rev e guardia di monotonìa
 - `rev` cresce a ogni scrittura riuscita (transazione in sync.js).
+- **Stato preparato su una versione superata** (2026-12-21, turno 42 degli Abbasidi): ogni push porta `seen`, l'ultima scrittura intera ALTRUI vista quando è stato preparato; se online ce n'è una più nuova si scarta (guardia `stantio`). Prima una scheda risvegliata dallo standby riscriveva la partita con la sua copia vecchia, perché `baseRev` si legge alla partenza. Nel documento `pushRev`/`pushBy` = rev e autore dell'ultima scrittura intera; `patchPlayer`/`ensureInvite` non li toccano. Un push forzato è scartato solo se superato E fermo da oltre 15 s.
 - `lastAppliedRev`: scarta snapshot con `rev` non superiore all'ultimo applicato.
 - `beginTurn` è **idempotente per turno globale** (`player.beginStamp`): produzione fatta una volta sola.
 

@@ -72,6 +72,33 @@ const MultiplayerSync = (function () {
     // salta l'applicazione di uno snapshot con rev ≤ a questo (è roba nostra, già
     // nostra o superata). Sale solo, mai scende.
     let lastPushedRev = 0;
+    // STATO PREPARATO SU UNA VERSIONE SUPERATA (bug degli Abbasidi, turno 42,
+    // 2026-12-21): `baseRev` si legge quando il push PARTE, non quando lo stato è
+    // stato fotografato. Una scheda congelata con un push in attesa si svegliava,
+    // riceveva lo stato nuovo (baseRev saliva) e poi spediva la fotografia vecchia,
+    // che passava ogni guardia. Ogni stato in uscita porta quindi `seen`: l'ultima
+    // scrittura INTERA altrui vista quando è stato preparato. Nel documento
+    // `pushRev`/`pushBy` dicono rev e autore dell'ultima scrittura intera;
+    // patchPlayer/ensureInvite non li toccano, così un ritocco mirato (la consegna
+    // del turno) non fa scartare la mossa in attesa del giocatore.
+    let foreignRev = 0;
+    const FORCE_STALE_MS = 15000;   // oltre, un push forzato rimasto fermo non è più "voluto"
+    function foreignRevOf(d) {
+        if (!d) return 0;
+        const rev = (typeof d.rev === 'number') ? d.rev : 0;
+        // Scritto da una pagina col codice vecchio: niente timbro, vale il rev.
+        if (typeof d.pushRev !== 'number') return rev;
+        return d.pushBy === clientId ? 0 : d.pushRev;
+    }
+    // Un ritocco mirato alza `rev` ma NON è una scrittura intera: su un documento
+    // ancora senza timbro (codice vecchio) si fissa qui il rev di prima.
+    function keepPushStamp(remote) {
+        return (typeof remote.pushRev === 'number') ? {}
+            : { pushRev: (typeof remote.rev === 'number') ? remote.rev : 0, pushBy: '' };
+    }
+    function outgoing(stateObj, force) {
+        return { stateObj, force: !!force, seen: foreignRev, at: Date.now() };
+    }
     // BACKUP PER TURNO (§salvataggi robusti, richiesta dell'utente): a ogni nuovo
     // decennio si salva l'intero stato in un documento a parte, così si può sempre
     // ricaricare la partita dall'inizio di un turno precedente. Sottocollezione
@@ -176,6 +203,7 @@ const MultiplayerSync = (function () {
             // vero > baseRev regredito): messaggio rosso e catena dei bot bloccata.
             if (lastState && typeof lastState.rev === 'number' && lastState.rev > baseRev)
                 baseRev = lastState.rev;
+            foreignRev = Math.max(foreignRev, foreignRevOf(lastState));
             stateListeners.forEach(cb => cb(lastState));
         }, err => {
             console.error('Errore lettura stato condiviso:', err);
@@ -441,8 +469,8 @@ const MultiplayerSync = (function () {
     // lascia traccia nel doc di presenza del giocatore (`syncErr`), così la
     // prossima volta si sa perché.
     let pushInFlight = false;
-    let pushQueued = null;          // { stateObj, force } in attesa del push in volo
-    let pendingState = null;        // stato del timer di debounce (per flushNow)
+    let pushQueued = null;          // outgoing() in attesa del push in volo
+    let pendingState = null;        // outgoing() del timer di debounce (per flushNow)
     let pushFailed = false;         // l'ultimo tentativo è fallito e non è ancora riuscito
     let retryTimer = null;
     let retryCount = 0;
@@ -489,14 +517,15 @@ const MultiplayerSync = (function () {
         pendingState = null;
         clearTimeout(retryTimer);
         retryTimer = null;
-        if (force || now) { flushState(stateObj, force); return; }
-        pendingState = stateObj;
+        const out = outgoing(stateObj, force);
+        if (force || now) { flushState(out); return; }
+        pendingState = out;
         setPushStatus('pending');
         pushTimer = setTimeout(() => {
             pushTimer = null;
             const s = pendingState;
             pendingState = null;
-            if (s) flushState(s, false);
+            if (s) flushState(s);
         }, 600);
     }
 
@@ -510,7 +539,7 @@ const MultiplayerSync = (function () {
             pushTimer = null;
             const s = pendingState;
             pendingState = null;
-            flushState(s, false);
+            flushState(s);
             return;
         }
         if (pushFailed && !pushInFlight) retryNow();
@@ -531,7 +560,7 @@ const MultiplayerSync = (function () {
                 return;
             } catch (e) { /* ripiego sotto */ }
         }
-        if (lastFailedState) flushState(lastFailedState, false);
+        if (lastFailedState) flushState(Object.assign({}, lastFailedState, { force: false }));
     }
     let lastFailedState = null;
 
@@ -553,11 +582,13 @@ const MultiplayerSync = (function () {
         window.addEventListener('pagehide', flushNow);
     }
 
-    function flushState(stateObj, force) {
+    function flushState(out) {
+            let stateObj = out.stateObj;
+            const force = out.force;
             // Un push alla volta: se uno è in volo, l'ultimo stato aspetta il suo
             // esito (e prende il suo rev come base). Un reset forzato resta forzato.
             if (pushInFlight) {
-                pushQueued = { stateObj, force: !!(force || (pushQueued && pushQueued.force)) };
+                pushQueued = Object.assign({}, out, { force: !!(force || (pushQueued && pushQueued.force)) });
                 return;
             }
             pushInFlight = true;
@@ -574,6 +605,12 @@ const MultiplayerSync = (function () {
                 const newTurn = (typeof stateObj.turn === 'number') ? stateObj.turn : null;
                 const remoteProg = (typeof remote.turnProgress === 'number') ? remote.turnProgress : null;
                 const newProg = (typeof stateObj.turnProgress === 'number') ? stateObj.turnProgress : null;
+                // (0) Dopo che questo stato è stato preparato un altro browser ha
+                //     scritto la partita: è una fotografia superata, si scarta.
+                //     Un reset forzato passa, salvo che sia rimasto fermo a lungo
+                //     (PC in standby): allora non è più una scelta di adesso.
+                if (foreignRevOf(remote) > out.seen && (!force || Date.now() - out.at > FORCE_STALE_MS))
+                    throw { _guard: 'stantio', remoteRev, baseRev: out.seen, remoteTurn, newTurn };
                 if (!force) {
                     // (1) Il documento online è più avanti di quello su cui ci
                     //     basiamo: un altro browser ha già scritto qualcosa che non
@@ -600,6 +637,8 @@ const MultiplayerSync = (function () {
                 const nextRev = Math.max(remoteRev, baseRev) + 1;
                 tx.set(docRef, Object.assign({}, stateObj, {
                     rev: nextRev,
+                    pushRev: nextRev,
+                    pushBy: clientId,
                     updatedAt: firebase.firestore.FieldValue.serverTimestamp()
                 }));
                 return nextRev;
@@ -632,7 +671,7 @@ const MultiplayerSync = (function () {
                 // ritenta da soli finché non passa, e lo si dice al giocatore.
                 console.error('Errore salvataggio stato condiviso:', err);
                 pushFailed = true;
-                lastFailedState = stateObj;
+                lastFailedState = out;
                 const msg = String((err && (err.code || err.message)) || err).slice(0, 300);
                 // Quota giornaliera di Firestore finita: lo si dice chiaro (la
                 // plancia lo mostra), i ritentativi continuano da soli.
@@ -645,7 +684,7 @@ const MultiplayerSync = (function () {
                 if (pushQueued) {
                     const q = pushQueued;
                     pushQueued = null;
-                    flushState(q.stateObj, q.force);
+                    flushState(q);
                     return;
                 }
                 if (outcome === 'ok') setPushStatus(pushTimer ? 'pending' : 'ok');
@@ -678,11 +717,11 @@ const MultiplayerSync = (function () {
             if (i < 0) return false;
             players[i] = Object.assign({}, players[i], fields);
             const remoteRev = (typeof remote.rev === 'number') ? remote.rev : 0;
-            tx.update(docRef, {
+            tx.update(docRef, Object.assign(keepPushStamp(remote), {
                 players: players,
                 rev: remoteRev + 1,
                 updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-            });
+            }));
             return true;
         })).catch(err => { console.error('patchPlayer:', err); noteWriteErr(err); return false; });
     }
@@ -706,11 +745,11 @@ const MultiplayerSync = (function () {
             if (players[i].invite) return players[i].invite;
             players[i] = Object.assign({}, players[i], { invite: code });
             const remoteRev = (typeof remote.rev === 'number') ? remote.rev : 0;
-            tx.update(docRef, {
+            tx.update(docRef, Object.assign(keepPushStamp(remote), {
                 players: players,
                 rev: remoteRev + 1,
                 updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-            });
+            }));
             return code;
         })).catch(err => { console.error('ensureInvite:', err); noteWriteErr(err); return null; });
     }
