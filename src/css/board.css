@@ -167,6 +167,21 @@ body.board {
     cursor: not-allowed;
 }
 
+/* Cedi il passo / Sono pronto: secondario rispetto a "Fine turno". */
+#board-cede {
+    background: var(--bg-inset);
+    border: 1px solid var(--gold-edge);
+    color: var(--gold);
+    font-family: inherit;
+    font-size: .95rem;
+    padding: 8px 12px;
+    border-radius: 7px;
+    white-space: nowrap;
+    cursor: pointer;
+    flex: 0 0 auto;
+}
+#board-cede:disabled { color: var(--ok-soft); border-color: var(--rule-strong); cursor: default; }
+
 #board-switch {
     background: transparent;
     border: 1px solid var(--rule-strong);
@@ -3719,6 +3734,7 @@ body.mobile-lite .reinf-badge .reinf-label { display: none; }
 body.mobile-lite .turn-time { font-size: .72rem; padding: 3px 6px; }
 body.mobile-lite #board-turn-state,
 body.mobile-lite #board-end-turn,
+body.mobile-lite #board-cede,
 body.mobile-lite #board-spectate,
 body.mobile-lite #board-faith,
 body.mobile-lite #board-terrain,

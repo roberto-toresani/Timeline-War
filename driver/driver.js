@@ -272,6 +272,14 @@ async function runOnce() {
               return (window.GameRules && GameRules.turnActiveMs)
                 ? GameRules.turnActiveMs(start, Date.now()) : Date.now() - start;
             })(),
+            // CEDI IL PASSO (GameActions.cediPasso): soglia, tempo già consumato
+            // prima di cedere, e se il giocatore ha aperto questo turno. Col sito
+            // ancora vecchio i campi mancano e non si cede niente.
+            cediMs: (window.GameRules && GameRules.CEDI_MS) || 0,
+            usatoMs: (window.GameRules && GameRules.turnUsedMs) ? GameRules.turnUsedMs(p) : 0,
+            rientro: !!(p.cedi && !p.cedi.attesa && p.cedi.turno === turnGlobal),
+            visto: (R.turnSeen) ? R.turnSeen(p) : true,
+            puoCedere: !!(window.GameActions && GameActions.canCede && GameActions.canCede(p).ok),
             // Pausa notturna (23:30-8:30, ora italiana): la mail aspetta le 8:30.
             quiet: !!(window.GameRules && GameRules.isTurnQuietTime && GameRules.isTurnQuietTime(Date.now()))
           };
@@ -280,7 +288,9 @@ async function runOnce() {
         if (s.stato) { log('·', s.stato); return; }
         log('· turno di', s.chi, s.bot ? '(bot — lo muovo io)' : '(umano — aspetto la sua mossa)');
 
-        var key = s.turnGlobal + ':' + s.turnoDi;
+        // ':r' = rientro dopo aver ceduto il passo: è un'altra mail. Senza, se nel
+        // mezzo ha giocato un regno che non riceve mail, risulterebbe già mandata.
+        var key = s.turnGlobal + ':' + s.turnoDi + (s.rientro ? ':r' : '');
 
         // Seed al PRIMO heartbeat dopo un (ri)avvio: registro la chiave
         // corrente come "già mailata" senza mandare mail — così un restart
@@ -362,7 +372,9 @@ async function runOnce() {
             toEmail: s.email,
             regno: s.chi,
             playUrl: playUrl,
-            turnLabel: s.turnLabel
+            turnLabel: s.turnLabel,
+            cediTurno: s.puoCedere ? s.turnGlobal : 0,
+            rientro: s.rientro
           }).catch(function (e) {
             log('mail: eccezione', (e && e.message) || e);
             return { ok: false };
@@ -379,12 +391,40 @@ async function runOnce() {
           sending.finally(function () { pendingMails.delete(sending); });
         }
 
+        // CEDI IL PASSO (regola dell'utente, 2026-12-21): 2 ore di tempo che conta
+        // senza aprire il turno → gioca il regno seguente, e questo rientra nello
+        // stesso giro appena si fa vivo (o per ultimo). Una volta a giro. Scrittura
+        // forzata come l'auto-turno: il motore non è lo scrittore di questo turno.
+        if (!appenaConsegnato && s.cediMs && s.puoCedere && !s.visto && !s.quiet
+            && s.turnActiveMs > s.cediMs) {
+          const res = await page.evaluate(function (id) {
+            try {
+              const p = Risiko.players().find(function (x) { return x.id === id; });
+              // Riletto adesso: può averlo aperto mentre partiva la mail.
+              if (!p || Risiko.turnSeen(p)) return { ok: false, msg: 'turno appena aperto' };
+              const r = window.GameActions.cediPasso(p, { auto: true });
+              if (r && r.ok && Risiko.engine && Risiko.engine.saveForced) Risiko.engine.saveForced();
+              return r;
+            } catch (e) { return { ok: false, msg: (e && e.message) || String(e) }; }
+          }, s.turnoDi);
+          log('· 2h senza aprire il turno:', s.chi, res && res.ok ? 'cede il passo' : 'resta (' + ((res && res.msg) || '?') + ')');
+          if (res && res.ok && mailer && mailer.sendCedeMail && s.email) {
+            const sending = mailer.sendCedeMail({
+              toEmail: s.email, regno: s.chi, turnLabel: s.turnLabel,
+              playUrl: PLAY_BASE_URL + (PLAY_BASE_URL.indexOf('?') >= 0 ? '&' : '?') + 'p=' + encodeURIComponent(s.invite)
+            }).catch(function (e) { log('mail: eccezione', (e && e.message) || e); });
+            pendingMails.add(sending);
+            sending.finally(function () { pendingMails.delete(sending); });
+          }
+          if (res && res.ok) return;
+        }
+
         // TIMEOUT 6h — chiude il turno secondo la preferenza salvata. Le ore
         // fra le 23:30 e le 8:30 (ora italiana) non contano: il cronometro di
         // notte è fermo (s.turnActiveMs le ha già tolte).
         // Se il player ha rimesso mano al motore in mezzo (autoTurno cambiato)
         // rispetta la sua ultima scelta.
-        if (!appenaConsegnato && s.turnStartedAt && s.turnActiveMs > TURN_DEADLINE_MS) {
+        if (!appenaConsegnato && s.turnStartedAt && s.turnActiveMs + (s.usatoMs || 0) > TURN_DEADLINE_MS) {
           if (key !== lastAutoTurnKey) {
             lastAutoTurnKey = key;
             log('· 6h scadute per', s.chi, '— chiudo il turno (' + s.autoTurno + ')');

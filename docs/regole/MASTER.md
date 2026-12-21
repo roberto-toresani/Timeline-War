@@ -4,6 +4,7 @@
 `schiera → costruisci → attacca → sposta`
 Solo `game-actions.js` muta lo stato. Mai mutare `PLAYERS` direttamente.
 `prepareGame` (`turnoDi=null`) → `beginMatch` (sorteggia ordine).
+**Cedi il passo** (online, solo regni 🔗 Player, 1 volta a giro): 2 ore attive senza aprire il turno, o bottone prima di muovere → gioca il seguente, si rientra nello stesso giro. `GameActions.cediPasso`, soglia `GameRules.CEDI_MS` → `docs/sync/MULTIPLAYER_SYNC.md`.
 Admin vs giocatore: `Risiko.isAdmin()`. `?local=1` → modalità locale + admin.
 
 ## Battaglia

@@ -27,9 +27,49 @@ function links(ctx) {
     return {
         gioca: ctx.playUrl,
         confini: ctx.playUrl + sep + 'autoplay=confini',
-        capitale: ctx.playUrl + sep + 'autoplay=capitale'
+        capitale: ctx.playUrl + sep + 'autoplay=capitale',
+        cedi: ctx.cediTurno ? ctx.playUrl + sep + 'cedi=' + ctx.cediTurno : ''
     };
 }
+
+// CEDI IL PASSO (GameActions.cediPasso): c'è solo quando si può ancora cedere.
+const CEDI_RIGHE = [
+    'Fai andare avanti il prossimo regno e il tuo turno slitta di uno.',
+    'Quando sarà di nuovo il tuo turno ti arriverà una mail e avrai 4 ore per giocare.'
+];
+function cediText(ctx, l) {
+    if (!l.cedi) return [];
+    return [
+        '----------------------------------------------',
+        ' ⏩ PIÙ TARDI? CEDI IL PASSO',
+        '----------------------------------------------',
+        '',
+        '  ' + CEDI_RIGHE[0],
+        '  ' + CEDI_RIGHE[1],
+        '',
+        '    ' + l.cedi,
+        '',
+        ''
+    ];
+}
+function cediHtml(l) {
+    if (!l.cedi) return '';
+    return '<div style="margin:22px 0;padding:16px;border:1px solid #8a5a12;border-radius:10px;background:#fdf9ee;text-align:center;">'
+        +   '<div style="font-size:13px;letter-spacing:1px;color:#8a5a12;font-weight:bold;margin-bottom:8px;">PIÙ TARDI?</div>'
+        +   '<a href="' + esc(l.cedi) + '" style="display:inline-block;background:#ffffff;color:#8a5a12;text-decoration:none;'
+        +     'font-weight:bold;font-size:16px;padding:11px 22px;border-radius:8px;border:2px solid #8a5a12;">⏩ Cedi il passo</a>'
+        +   '<div style="font-size:13px;color:#5b4632;margin-top:10px;">' + esc(CEDI_RIGHE[0]) + '<br>' + esc(CEDI_RIGHE[1]) + '</div>'
+        + '</div>';
+}
+// Le ore a disposizione: 6, o 4 al rientro dopo aver ceduto il passo.
+function oreFrasi(ctx) {
+    return [
+        'Hai ' + (ctx.rientro ? 4 : 6) + ' ore per giocare (di notte, dalle 23:30 alle 8:30, il tempo non scorre).',
+        ctx.cediTurno ? 'Se non apri il turno entro 2 ore, il passo si cede da solo.' : '',
+        'Se non fai niente, alla scadenza il motore chiude il turno secondo la preferenza scelta sulla plancia (di default: senza schierare).'
+    ].filter(Boolean);
+}
+function oreText(ctx) { return oreFrasi(ctx); }
 
 function footerText(ctx) {
     const l = links(ctx);
@@ -46,6 +86,7 @@ function footerText(ctx) {
         '  si apre da sé la vista semplice.',
         '',
         '',
+        ...cediText(ctx, l),
         '----------------------------------------------',
         ' ✋ NON PUOI GIOCARE? (il turno si chiude subito)',
         '----------------------------------------------',
@@ -61,9 +102,7 @@ function footerText(ctx) {
         '    ' + l.capitale,
         '',
         '',
-        'Hai 6 ore per giocare (di notte, dalle 23:30 alle 8:30, il tempo non',
-        'scorre). Se non fai niente, alla scadenza il motore chiude il turno',
-        'secondo la preferenza scelta sulla plancia (di default: senza schierare).',
+        ...oreText(ctx),
         '',
         '— Il consiglio del regno'
     ].join('\n');
@@ -93,6 +132,7 @@ function footerHtml(ctx) {
         +   '<a href="' + esc(l.gioca) + '" style="' + btnBig + '">▶ Gioca il turno</a>'
         +   '<div style="font-size:13px;color:#5b4632;margin-top:12px;">Lo stesso link vale <b>da PC e da telefono</b>: sul telefono si apre da sé la vista semplice.</div>'
         + '</div>'
+        + cediHtml(l)
         + '<div style="margin:22px 0;padding:16px;border:1px dashed #b9a888;border-radius:10px;background:#f4f1ea;">'
         +   '<div style="font-size:13px;letter-spacing:1px;color:#6b6257;font-weight:bold;margin-bottom:6px;">✋ NON PUOI GIOCARE?</div>'
         +   '<div style="font-size:13px;color:#7a2a1a;margin-bottom:10px;"><b>Attenzione:</b> questi link <b>non servono per giocare</b>. '
@@ -100,8 +140,7 @@ function footerHtml(ctx) {
         +   '<a href="' + esc(l.confini) + '" style="' + btnSmall + '">Schiera ai confini e passa il turno</a><br>'
         +   '<a href="' + esc(l.capitale) + '" style="' + btnSmall + '">Schiera in Capitale e passa il turno</a>'
         + '</div>'
-        + '<p style="font-size:12px;color:#6b6257;margin:0 0 14px;">Hai 6 ore per giocare (di notte, dalle 23:30 alle 8:30, il tempo non scorre). '
-        +   'Se non fai niente, alla scadenza il motore chiude il turno secondo la preferenza scelta sulla plancia (di default: senza schierare).</p>'
+        + '<p style="font-size:12px;color:#6b6257;margin:0 0 14px;">' + esc(oreFrasi(ctx).join(' ')) + '</p>'
         + '<p style="margin:0;color:#5b4632;"><i>— Il consiglio del regno</i></p>';
 }
 
@@ -113,6 +152,23 @@ function compose(tpl, ctx) {
         text: intro + footerText(ctx),
         html: '<div style="font-family:Georgia,serif;font-size:15px;line-height:1.5;color:#2b2118;max-width:560px;">'
             + bodyHtml(intro) + footerHtml(ctx) + '</div>'
+    };
+}
+
+// CEDI IL PASSO: il motore ha fatto passare avanti il regno seguente. Il turno
+// non è perso: basta aprire la plancia per rientrare.
+function composeCede(ctx) {
+    const testo = 'Non avete ancora aperto il vostro turno (' + ctx.turnLabel + '), così intanto gioca il regno che vi segue.\n\n' +
+        'Non avete perso niente: reclute ed entrate sono già nel tesoro. Aprite la plancia e giocherete appena ' +
+        'finisce il regno di turno. Se non vi fate vivi, giocherete per ultimi in questo giro.';
+    return {
+        subject: ctx.regno + ': il vostro turno è in attesa — turno ' + ctx.turnLabel,
+        text: testo + '\n\nEccomi, voglio rientrare:\n  ' + ctx.playUrl + '\n\n— Il consiglio del regno',
+        html: '<div style="font-family:Georgia,serif;font-size:15px;line-height:1.5;color:#2b2118;max-width:560px;">'
+            + bodyHtml(testo)
+            + '<p style="text-align:center;margin:22px 0;"><a href="' + esc(ctx.playUrl) + '" style="display:inline-block;background:#8a5a12;'
+            + 'color:#ffffff;text-decoration:none;font-weight:bold;font-size:18px;padding:14px 28px;border-radius:8px;">Eccomi, rientro</a></p>'
+            + '<p style="margin:0;color:#5b4632;"><i>— Il consiglio del regno</i></p></div>'
     };
 }
 
@@ -248,4 +304,4 @@ function pick(regno) {
     return TEMPLATES._default;
 }
 
-module.exports = { pick, compose };
+module.exports = { pick, compose, composeCede };

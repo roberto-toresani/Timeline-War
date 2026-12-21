@@ -42,9 +42,17 @@ const GUIDA = [
   vedi: ['capitale', 'popolarita', 'tasse'] },
 
 { id: 'asincrono', cat: 'Primi passi', titolo: 'Turni online e mail',
-  tag: 'mail email notifica ordine dei turni timeout turno automatico',
+  tag: 'mail email notifica ordine dei turni timeout turno automatico cedi il passo pronto attesa',
   testo: `<p>Si gioca <b>uno alla volta</b>, in un ordine sorteggiato all'inizio che resta fisso per tutta la partita.</p>
-<p>Quando tocca a te arriva una <b>mail</b>. Hai qualche ora per giocare. Se non giochi in tempo, il turno viene giocato in automatico in modo <b>difensivo</b> (produzione sì, attacchi mai). Non si viene mai eliminati per assenza.</p>`,
+<p>Quando tocca a te arriva una <b>mail</b>. Hai <b>6 ore</b> per giocare; di notte, dalle 23:30 alle 8:30, il tempo non scorre. Se non giochi in tempo, il turno viene giocato in automatico in modo <b>difensivo</b> (produzione sì, attacchi mai). Non si viene mai eliminati per assenza.</p>
+<p><b>⏩ Cedi il passo.</b> Serve a non fermare gli altri quando non puoi giocare subito:</p>
+<ul>
+<li>Se non apri il turno entro <b>2 ore</b>, gioca intanto il regno dopo di te. Puoi anche cedere tu, dalla mail o col bottone <b>⏩ Cedi</b>, ma solo prima di aver mosso.</li>
+<li>Se cedi tu, il tuo turno <b>slitta di uno</b>: rigiochi appena un altro regno ha finito.</li>
+<li>Se ti ha scavalcato il gioco, basta aprire la plancia e toccarla: giochi appena finisce il regno di turno. Se non ti fai vivo, giochi per <b>ultimo</b> in quel giro.</li>
+<li>Quando tocca di nuovo a te arriva un'altra mail e hai <b>4 ore</b>. Vale <b>una volta a giro</b>.</li>
+<li>Reclute ed entrate del turno sono già tue, ma mentre aspetti gli altri possono <b>attaccarti</b>.</li>
+</ul>`,
   vedi: ['fasi'] },
 
 { id: 'livello-ia', cat: 'Primi passi', titolo: 'Livello degli avversari (partita in solitaria)',

@@ -67,6 +67,9 @@ function initMailer(env) {
         auth: { user, pass }
     });
 
+    // Al regno che il motore ha scavalcato (Cedi il passo).
+    function sendCedeMail(opts) { return sendTurnMail(Object.assign({}, opts, { cede: true })); }
+
     async function sendTurnMail(opts) {
         const to = (opts && opts.toEmail || '').trim();
         if (!to) return { ok: false, reason: 'no-address' };
@@ -74,8 +77,8 @@ function initMailer(env) {
         const playUrl = opts.playUrl || '';
         const turnLabel = opts.turnLabel || '';
         const tpl = templates.pick(regno);
-        const ctx = { regno, playUrl, turnLabel };
-        const m = templates.compose(tpl, ctx);
+        const ctx = { regno, playUrl, turnLabel, cediTurno: opts.cediTurno || 0, rientro: !!opts.rientro };
+        const m = opts.cede ? templates.composeCede(ctx) : templates.compose(tpl, ctx);
         try {
             const info = await transporter.sendMail({ from, to, subject: m.subject, text: m.text, html: m.html });
             log('inviata a', mask(to), '·', regno, '·', turnLabel, '·', info.messageId || '');
@@ -94,7 +97,7 @@ function initMailer(env) {
         catch (err) { log('SMTP verify FALLITO:', (err && err.message) || err); return false; }
     }
 
-    return { sendTurnMail, verify };
+    return { sendTurnMail, sendCedeMail, verify };
 }
 
 module.exports = { initMailer };

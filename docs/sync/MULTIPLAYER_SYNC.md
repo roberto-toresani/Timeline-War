@@ -39,6 +39,15 @@
 - `Risiko.markPresence(player)` la scrive dalla plancia quando `invitePinned`, saltando se è admin.
 - Badge "👤 Preso dal giocatore" solo se `!p.bot`.
 
+## Cedi il passo (2026-12-21)
+Con 21 regni umani un giro durava 33-60 ore e i turni oltre le 2 ore ne occupavano l'85%. Gioca sempre un regno solo alla volta: cambia chi viene dopo.
+- **Stato**: `player.cedi = {turno, attesa, auto, usato, maturo}`. `turno` = turno globale in cui ha ceduto (vale anche da "già usato": una volta a giro); `attesa` finché non rientra; `usato` = 2h tolte dalle 6 (`GameRules.turnUsedMs`: al rientro sempre 4 ore), così un assente non tiene fermo il giro più di prima.
+- **Chi segue** (`prossimoNelGiro` in game-actions.js, usato da `endTurn` SOLO se nel giro c'è stata una cessione; se no vale l'ordine per posizione): chi attende ed è pronto (chi ha ceduto da sé: `maturo`, cioè un altro regno ha finito il turno = slitta di uno; scavalcato dal motore: `turnReady`) → chi non ha ancora giocato (`beginStamp !== turno`) → chi attende e non si è fatto vivo. Il giro si chiude quando non manca nessuno.
+- **Produzione**: già fatta all'apertura; al rientro `beginTurn` è idempotente. `rientra()` azzera `turnClockAt/For`, quindi il motore riconsegna il turno e rimanda la mail.
+- **Segnali sulla presenza**, mai su `games/main` (lo sta scrivendo chi gioca): `presence/{codice}.visto` = turno aperto con un gesto vero, il motore non lo scavalca; `.pronto` = tornato. `Risiko.markTurnFlag/turnSeen/turnReady`. Servono solo a chi è stato scavalcato dal motore: diventa pronto al primo tocco. Chi ha ceduto da sé rientra senza segnali.
+- **Motore** (`driver.js`): cede dopo `CEDI_MS` di tempo attivo, mai di notte, e manda `sendCedeMail`. La mail del turno ha il bottone «Cedi il passo» (`?cedi=TURNO`, vale solo per quel turno); quella del rientro ha chiave `turno:id:r` e dice 4 ore.
+- **Schede con codice vecchio**: chiudendo il turno seguono la posizione e salterebbero chi attende. Dopo un deploy che tocca questa parte: 🔄 Aggiorna tutti.
+
 ## Chat (`chat/{id}`)
 - Regola Firestore: `match /chat/{id}` aperta a tutti.
 - Ascolto sugli ultimi `CHAT_KEEP = 60` messaggi (era 300: consumava la quota di letture). I messaggi visti si accumulano in `chatAll` (per id), così non spariscono quando escono dalla finestra.
