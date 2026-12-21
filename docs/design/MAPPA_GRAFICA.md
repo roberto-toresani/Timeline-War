@@ -5,6 +5,17 @@
 - `fetch` di `assets/world_map_optimized.svg` è solo fallback.
 - **Non usare `querySelectorAll('path.state')` crudo**: il clone `#map-group` di `map-decor.js` ha la stessa `class="state"` → prende nodi fantasma. Usa `provincePaths()`.
 
+## Geografia già calcolata (`data/geografia.js` + `js/geo.js`)
+- Riquadri, ancore, posto delle risorse, confini, griglia del mare e portate delle navi sono **calcolati una volta** e salvati nel file: prima ogni browser li rifaceva a ogni apertura.
+- Si rigenera con `node scripts/genera-geografia.js` quando cambia la mappa o un algoritmo geometrico; `--check` dice se è aggiornato. Poi alzare `?v=`.
+- Il file porta l'impronta della mappa: se non combacia si ignora e si calcola dal vivo (lento, mai sbagliato). `?nogeo=1` lo spegne per le prove.
+- L'impronta copre la MAPPA, non il codice: cambiato un algoritmo, il file va rigenerato a mano. Fanno eccezione le misure di icone/pedine (`resKey`) e `landNotAdjacent`, che valgono subito.
+- Gli approdi (`seaAnchor`) nel file sono assegnati nell'ordine delle province: uguali per tutti, non più dipendenti da chi vara prima.
+- Misure (turno 45, Chrome headless): script all'avvio 4,6 → 1,4 s; prima Fedeltà delle città 1-3 s → 4 ms.
+
+## Mappa leggera (`MapDecor.setLight`)
+- `html.map-light`: niente fumo, grana, rilievo e onde animate. Di serie sui touch, a scelta sul PC (🪶 in barra e nel menu ⋯). Preferenza in `localStorage.tw_mappa_leggera`.
+
 ## map-anchors.js — ancoraggi
 - **`landAnchor(id)`**: dove si posano pedine e icone (punto interno sicuro del poligono).
 - **`seaAnchor(id)`**: approdo navale (centro della prima costa disponibile).
@@ -16,7 +27,7 @@
 - Stile "carta antica": texture grana, colore mare, alone costiero.
 - L'alone costiero è un clone di `#map-group` con `class="state"` → non usare `querySelectorAll` crudo.
 - **Telefono/tablet (`pointer: coarse`)**: alone e rilievo si cuociono una volta in un'immagine
-  (`bakeCoast` → `#decor-coast-baked`), i due cloni escono dal DOM. Onde, nave e serpente
+  (`bakeLayer` → `#decor-coast-baked`, `#decor-relief-baked`), i cloni escono dal DOM. Onde, nave e serpente
   animati solo con `pointer: fine`: animati, ridisegnavano tutta la mappa (11 fps da fermi).
 
 ## Zoom e pan col dito (`wireMapZoom`, app.js)
@@ -39,7 +50,7 @@
 
 ## Portata delle navi (`js/sea-routes.js`)
 - Distanza calcolata **sull'acqua** via Dijkstra, non in linea d'aria.
-- Griglia (~1.5 unità per cella): due rasterizzazioni su canvas (`prepare()`, asincrona ~0.5 s).
+- Griglia (~1.5 unità per cella): letta da `data/geografia.js`; senza file, due rasterizzazioni su canvas (`prepare()`, asincrona ~0.5 s).
 - **`reachCached` obbligatorio** nei cicli di render: una portata da veliero costa ~30 ms senza cache.
 - Portate in `SeaRoutes.RANGE`: Nave 12, Veliero 170.
 - **Mari interni** (`INNER_SEAS`): Mediterraneo+Mar Nero, Baltico, Mar Arabico+Golfo, Caspio → ogni passo costa `INNER_COST = 12/18` (la Nave arriva a 18, non 12). Solo per la Nave.

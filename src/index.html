@@ -9,7 +9,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600&display=swap">
     <link rel="stylesheet" href="css/tokens.css?v=83">
-    <link rel="stylesheet" href="css/style.css?v=104">
+    <link rel="stylesheet" href="css/style.css?v=105">
 </head>
 
 <body>
@@ -295,12 +295,15 @@
     <script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore-compat.js"></script>
     <script src="js/firebase-config.js"></script>
-    <script src="js/sync.js?v=17"></script>
+    <script src="js/sync.js?v=18"></script>
 
     <!-- Scripts -->
     <script src="data/map_data.js?v=85"></script>
     <script src="data/id_mapping.js?v=85"></script>
     <script src="data/embedded_map.js?v=84"></script>
+    <!-- Geografia già calcolata (scripts/genera-geografia.js) e chi la legge. -->
+    <script src="data/geografia.js?v=1"></script>
+    <script src="js/geo.js?v=1"></script>
     <script src="data/resource_icons.js?v=83"></script>
     <script src="data/piece_icons.js?v=126"></script>
     <script src="data/default_state.js?v=84"></script>
@@ -318,21 +321,21 @@
          da player-board. Nessun effetto sulla mappa. -->
     <script src="js/chronicles.js?v=1"></script>
     <script src="js/terrain.js?v=83"></script>
-    <script src="js/map-decor.js?v=91"></script>
+    <script src="js/map-decor.js?v=92"></script>
     <script src="js/battle.js?v=130"></script>
     <!-- Voce della battaglia: urla, acciaio, tamburo — sintetizzati con
          WebAudio, nessun file audio. Puro effetto, letto da app.js. -->
     <script src="js/audio.js?v=83"></script>
     <script src="js/politics.js?v=4"></script>
     <script src="js/kingdom-stats.js?v=84"></script>
-    <script src="js/game-rules.js?v=147"></script>
+    <script src="js/game-rules.js?v=148"></script>
     <!-- PRIMA di app.js: `const TAX_LEVELS = Popularity.TAX_LEVELS` sta in cima
          alla closure di app.js e non è protetto da guardia — se questo file non
          c'è, app.js muore e con lui tutto il gioco. -->
     <script src="js/popularity.js?v=83"></script>
     <script src="js/cities.js?v=5"></script>
-    <script src="js/map-anchors.js?v=83"></script>
-    <script src="js/sea-routes.js?v=85"></script>
+    <script src="js/map-anchors.js?v=84"></script>
+    <script src="js/sea-routes.js?v=86"></script>
     <!-- Spie (§9.3): puro, e serve ad app.js per la nebbia. Prima di app.js. -->
     <script src="js/spies.js?v=91"></script>
     <!-- Diplomazia (alleanze): puro, serve a game-actions/app/bot. Prima di app.js. -->
@@ -340,12 +343,12 @@
     <script src="js/wars.js?v=9"></script>
     <script src="js/doctrines.js?v=106"></script>
     <!-- Obiettivi di prestigio (§10): catalogo puro, letto da app.js. Prima di app.js. -->
-    <script src="js/objectives.js?v=115"></script>
+    <script src="js/objectives.js?v=116"></script>
     <script src="js/objectives-solo.js?v=5"></script>
     <script src="js/mazzi-solo.js?v=2"></script>
     <script src="js/flags.js?v=5"></script>
-    <script src="js/app.js?v=165"></script>
-    <script src="js/game-actions.js?v=170"></script>
+    <script src="js/app.js?v=167"></script>
+    <script src="js/game-actions.js?v=171"></script>
     <script src="js/bot.js?v=156"></script>
     <script src="js/setup.js?v=85"></script>
     <script src="js/start-map.js?v=83"></script>

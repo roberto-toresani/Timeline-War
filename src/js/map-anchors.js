@@ -123,7 +123,15 @@ const MapAnchors = (() => {
 
     // BBox del CORPO PRINCIPALE: la mediana dei punti del bordo scarta le isole
     // lontane, così ancore e figure non finiscono su un arcipelago remoto.
+    // Prima si guarda nel file già calcolato (js/geo.js); se no si calcola, una volta.
     function mainBodyBBox(path) {
+        if (path.__mainBBox === undefined) {
+            const g = window.Geo && path.id ? Geo.bbox(path.id) : undefined;
+            path.__mainBBox = g !== undefined ? g : computeMainBodyBBox(path);
+        }
+        return path.__mainBBox ? Object.assign({}, path.__mainBBox) : null;
+    }
+    function computeMainBodyBBox(path) {
         let b; try { b = path.getBBox(); } catch (e) { return null; }
         if (!b || (!b.width && !b.height)) return null;
 
@@ -234,6 +242,8 @@ const MapAnchors = (() => {
     // lontano dal bordo (a parità, il più vicino al centro).
     function landAnchor(path) {
         if (path.__landAnchor) return path.__landAnchor;
+        const pronta = window.Geo && path.id ? Geo.land(path.id) : null;
+        if (pronta) return (path.__landAnchor = pronta);
         const bb = mainBodyBBox(path);
         if (!bb) return null;
         const cx = bb.x + bb.w / 2, cy = bb.y + bb.h / 2;
@@ -381,6 +391,10 @@ const MapAnchors = (() => {
 
     function seaAnchor(path) {
         if (path.__seaAnchor !== undefined) return path.__seaAnchor;
+        // Dal file gli approdi sono uguali per tutti: calcolati dal vivo dipendevano
+        // dall'ORDINE in cui le navi comparivano (chi arriva prima prende il posto).
+        const pronta = window.Geo && path.id ? Geo.sea(path.id) : undefined;
+        if (pronta !== undefined) return (path.__seaAnchor = pronta);
         const svg = path.ownerSVGElement;
         const bb = mainBodyBBox(path);
         let cands = seaCandidates(path, false);

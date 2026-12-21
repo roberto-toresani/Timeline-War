@@ -9,8 +9,8 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600&display=swap">
     <link rel="stylesheet" href="css/tokens.css?v=90">
-    <link rel="stylesheet" href="css/style.css?v=104">
-    <link rel="stylesheet" href="css/board.css?v=165">
+    <link rel="stylesheet" href="css/style.css?v=105">
+    <link rel="stylesheet" href="css/board.css?v=167">
 </head>
 
 <!-- data-mode="player" dice ad app.js di comportarsi da plancia: niente reset del
@@ -58,6 +58,8 @@
                 <option value="capitale">Se scadono le 6h: schiera in Capitale</option>
             </select>
             <button id="board-end-turn" type="button" disabled>Fine turno</button>
+            <!-- Cedi il passo / Sono pronto: lo mostra e lo scrive renderCede. -->
+            <button id="board-cede" type="button" style="display:none"></button>
             <!-- Vista generale: toglie la nebbia e mostra tutta la mappa, per
                  guardare i regni dell'IA giocare. Non dà poteri: le azioni
                  restano quelle del proprio regno e del proprio turno. -->
@@ -72,6 +74,9 @@
                  interruttore è un suono che si finisce per odiare: la scelta
                  resta nel browser di chi guarda, non nella partita. -->
             <button id="board-sound" type="button" title="Urla della battaglia">🔊 Suono</button>
+            <!-- Mappa leggera (js/map-decor.js): niente fumo, grana e rilievo. Di
+                 serie sui telefoni; scelta di chi guarda, resta nel browser. -->
+            <button id="board-light" type="button">🪶</button>
             <!-- Guida della plancia: si apre da sola al primo turno, da qui quando si vuole. -->
             <button id="board-help" type="button" title="Rivedi la guida della plancia">❓ Guida</button>
             <!-- Regolamento consultabile per parola chiave (guida.html), in una scheda a parte
@@ -611,6 +616,8 @@
         </div>
         <div id="lite-menu" style="display:none;">
             <button type="button" id="lm-sound">🔊 Suono</button>
+            <button type="button" id="lm-light">🪶 Mappa leggera</button>
+            <button type="button" id="lm-cede" style="display:none"></button>
             <button type="button" id="lm-goals">🎯 Obiettivi</button>
             <button type="button" id="lm-help">❓ Guida</button>
             <button type="button" id="lm-rules">📖 Regolamento</button>
@@ -627,11 +634,14 @@
     <script src="js/firebase-config.js"></script>
     <!-- Single player (?solo=N): va letto PRIMA di sync.js, che resta locale. -->
     <script src="js/solo.js?v=5"></script>
-    <script src="js/sync.js?v=17"></script>
+    <script src="js/sync.js?v=18"></script>
 
     <script src="data/map_data.js?v=92"></script>
     <script src="data/id_mapping.js?v=92"></script>
     <script src="data/embedded_map.js?v=91"></script>
+    <!-- Geografia già calcolata (scripts/genera-geografia.js) e chi la legge. -->
+    <script src="data/geografia.js?v=1"></script>
+    <script src="js/geo.js?v=1"></script>
     <script src="data/resource_icons.js?v=90"></script>
     <script src="data/piece_icons.js?v=126"></script>
     <script src="data/default_state.js?v=91"></script>
@@ -649,19 +659,19 @@
          da player-board. Nessun effetto sulla mappa. -->
     <script src="js/chronicles.js?v=1"></script>
     <script src="js/terrain.js?v=90"></script>
-    <script src="js/map-decor.js?v=91"></script>
+    <script src="js/map-decor.js?v=92"></script>
     <script src="js/battle.js?v=130"></script>
     <!-- Voce della battaglia: urla, acciaio, tamburo — sintetizzati con
          WebAudio, nessun file audio. Puro effetto, letto da app.js. -->
     <script src="js/audio.js?v=90"></script>
     <script src="js/politics.js?v=4"></script>
     <script src="js/kingdom-stats.js?v=91"></script>
-    <script src="js/game-rules.js?v=147"></script>
+    <script src="js/game-rules.js?v=148"></script>
     <!-- PRIMA di app.js: vedi la nota in index.html. -->
     <script src="js/popularity.js?v=90"></script>
     <script src="js/cities.js?v=5"></script>
-    <script src="js/map-anchors.js?v=90"></script>
-    <script src="js/sea-routes.js?v=92"></script>
+    <script src="js/map-anchors.js?v=91"></script>
+    <script src="js/sea-routes.js?v=93"></script>
     <!-- Spie (§9.3): puro, e serve ad app.js per la nebbia. Prima di app.js. -->
     <script src="js/spies.js?v=91"></script>
     <!-- Diplomazia (alleanze): puro, serve a game-actions/app/bot. Prima di app.js. -->
@@ -669,18 +679,18 @@
     <script src="js/wars.js?v=9"></script>
     <script src="js/doctrines.js?v=108"></script>
     <!-- Obiettivi di prestigio (§10): catalogo puro, letto da app.js. Prima di app.js. -->
-    <script src="js/objectives.js?v=115"></script>
+    <script src="js/objectives.js?v=116"></script>
     <script src="js/objectives-solo.js?v=5"></script>
     <script src="js/mazzi-solo.js?v=2"></script>
     <script src="js/flags.js?v=5"></script>
-    <script src="js/app.js?v=165"></script>
-    <script src="js/game-actions.js?v=170"></script>
+    <script src="js/app.js?v=167"></script>
+    <script src="js/game-actions.js?v=171"></script>
     <script src="js/bot.js?v=156"></script>
     <!-- Servono solo alla partita nuova del single player (js/solo.js). -->
     <script src="js/setup.js?v=1"></script>
     <script src="js/start-map.js?v=1"></script>
     <script src="js/ai-chat.js?v=7"></script>
-    <script src="js/player-board.js?v=200"></script>
+    <script src="js/player-board.js?v=202"></script>
     <!-- ✝ Il Papa: la finestra dell'admin, solo senza codice d'invito (js/pope-chat.js). -->
     <script src="js/pope-chat.js?v=5"></script>
 </body>

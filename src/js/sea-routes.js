@@ -127,6 +127,15 @@
                 ready: false,
                 pending: null
             };
+            // Griglia già calcolata (js/geo.js): niente raster, pronta subito.
+            const g = svg.__seaGrid;
+            const ids = global.Geo ? Geo.grid(g.kind, g.prov) : null;
+            if (ids) {
+                ids.forEach(id => indexOfProvince(g, id));
+                buildInnerSeas(g);
+                g.diagOnly = buildDiagOnly(g);
+                g.ready = true;
+            }
         }
         return svg.__seaGrid;
     }
@@ -588,7 +597,8 @@
 
     // Set degli id raggiungibili entro `radius` (esclusa la provincia di partenza).
     function reach(svg, provId, radius) {
-        const out = new Set(distances(svg, provId, radius).keys());
+        const pronta = global.Geo ? Geo.reach(provId, radius) : undefined;
+        const out = new Set(pronta || distances(svg, provId, radius).keys());
         // Rotte dirette (regola dell'utente): Norvegia e Scozia si raggiungono
         // per mare a prescindere dalla portata della griglia. Vale per ogni nave.
         (SEA_LINKS[provId] || []).forEach(id => out.add(id));
@@ -637,10 +647,11 @@
         CELL, prepare, reach, reachCached, distances, hasSeaAccess,
         reachFromPoint, reachFromPointCached, sail,
         INNER_SEAS, INNER_COST, VESSEL_SEA_RANGE, VESSEL_SEA_COST,
-        isInnerSea: (svg, x, y) => { const g = svg && svg.__seaGrid; return !!(g && g.inner && g.inner[Math.floor(y / CELL) * GW + Math.floor(x / CELL)]); },
+        isInnerSea: (svg, x, y) => { const g = svg && (global.SeaRoutes.isReady(svg) ? gridOf(svg) : svg.__seaGrid); return !!(g && g.inner && g.inner[Math.floor(y / CELL) * GW + Math.floor(x / CELL)]); },
         // Portate di §9.2. Chi ne vuole una nuova la aggiunge qui, non sparsa.
         RANGE: { barca: 12, vascello: 170 },
         rangeOf: tipo => (global.SeaRoutes.RANGE[tipo] || 0),
-        isReady: svg => !!(svg && svg.__seaGrid && svg.__seaGrid.ready)
+        isReady: svg => !!(svg && ((global.Geo && Geo.ready()) || (svg.__seaGrid && svg.__seaGrid.ready))),
+        gridOf
     };
 })(window);

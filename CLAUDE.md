@@ -30,6 +30,7 @@ src/
 │  ├─ events.js          eventi storici datati: calendario + ciclo di vita — puro
 │  ├─ chronicles.js      cronache di colore sul contesto del regno — puro
 │  ├─ terrain.js         terreno chiuso/aperto: esponente battaglia — puro
+│  ├─ geo.js             legge la geografia già calcolata (data/geografia.js) — puro
 │  ├─ sea-routes.js      portata navi via acqua (Dijkstra su griglia) — puro
 │  ├─ doctrines.js       carattere storico dei regni d'evento — puro
 │  ├─ objectives.js      obiettivi §10: binario storico, generatore, leva — puro
@@ -54,6 +55,7 @@ src/
 │  └─ firebase-config.js chiavi Firebase + UID admin
 ├─ data/
 │  ├─ embedded_map.js    mappa SVG inline in RAW_SVG_CONTENT  ← MAI leggere per intero
+│  ├─ geografia.js       GENERATO: ancore, confini, griglia del mare, portate ← non leggere né modificare a mano
 │  ├─ map_data.js        dati province
 │  ├─ city_names.js      provincia → città storica
 │  ├─ historic_battles.js battaglie verificate: anno + provincia
@@ -66,6 +68,7 @@ src/
 └─ assets/               mappe SVG sorgente
 firebase/firestore.rules  regole di sicurezza Firestore
 scripts/serve.ps1        server locale dependency-free
+scripts/genera-geografia.js  rigenera data/geografia.js (`--check` controlla soltanto)
 driver/                  motore headless Node+Puppeteer per turni bot
 worker/chat-ia/           Cloudflare Worker: custodisce la chiave dell'API di Claude
 docs/                    documentazione per topic (non auto-caricata)
@@ -107,6 +110,7 @@ Queste regole si applicano a OGNI modifica — leggerle prima di toccare il codi
 - **`ownsBoard(player)`** su ogni pop-up che muta stato: un admin che sbircia un regno preso non deve consumare le pergamene (editti, eventi, conquiste, ecc.) al posto del giocatore vero.
 - **`GA_MUTATORS`** in `player-board.js`: ogni nuovo mutatore di `GameActions` usato dalla plancia va aggiunto a quell'elenco, o il gate anti-admin non lo coprirà.
 - **`reachCached`** obbligatorio per le portate delle navi nei cicli di render: `prepare()` in `sea-routes.js` è asincrona (~0.5 s) e ogni portata da Veliero costa ~30 ms senza cache.
+- **Mappa modificata → rigenera la geografia**: dopo ogni modifica a `data/embedded_map.js` (o agli algoritmi/costanti geometrici di `map-anchors.js`, `sea-routes.js`, e di risorse/confini in `app.js`) lancia UNA volta `node scripts/genera-geografia.js` e alza `?v=` di `data/geografia.js` (e di `embedded_map.js`) in `index.html` e `play.html`. Se lo dimentichi il gioco funziona, ma torna lento (avviso `[geo]` in console).
 - **`salvataggi/`** è git-ignored: non committare file JSON di partite.
 - **`Risiko.confirm`** scrive `textContent`, non `innerHTML`: no tag HTML nelle stringhe passate. Per a-capo usare `\n` e assicurarsi che `#ui-confirm .uc-text` abbia `white-space: pre-line`.
 

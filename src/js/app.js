@@ -735,7 +735,8 @@ document.addEventListener('DOMContentLoaded', () => {
         // Griglia delle rotte di mare (§9.2): ~0,5 s una volta sola, in sottofondo.
         // Finché non è pronta le portate restano vuote, quindi appena arriva si
         // ridipinge — è lì che compaiono le province in nebbia leggera.
-        if (window.SeaRoutes) {
+        // Col file della geografia (js/geo.js) è già pronta: niente da preparare.
+        if (window.SeaRoutes && !SeaRoutes.isReady(svg)) {
             SeaRoutes.prepare(svg).then(() => { try { refreshMapDisplay(); } catch (e) {} });
         }
 
@@ -963,12 +964,22 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         });
 
-        // Compute adjacency graph once (deferred so it doesn't block first paint).
-        setTimeout(() => {
-            const g = computeNeighborGraph(svg);
+        // Confini fra province: già calcolati (js/geo.js), oppure — se il file non
+        // c'è o non corrisponde alla mappa — calcolati qui, dopo il primo disegno.
+        const pronti = window.Geo ? Geo.neighbors(provincePaths(svg).map(p => p.id)) : null;
+        const setNeighbors = (g) => {
+            landNotAdjacent().forEach(([a, b]) => {
+                if (g.land[a]) g.land[a].delete(b);
+                if (g.land[b]) g.land[b].delete(a);
+            });
             NEIGHBORS = g.full;
             NEIGHBORS_LAND = g.land;
             neighborsReady = true;
+        };
+        if (pronti) setNeighbors(pronti);
+        setTimeout(() => {
+            if (pronti) { refreshMapDisplay(); return; }
+            setNeighbors(computeNeighborGraph(svg));
             renderResourceMarkers(svg);
             renderPieceMarkers(svg, true);
             renderRoads(svg);
@@ -1189,12 +1200,9 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         });
 
-        const land = graphFromCells(cellsLand, ids);
-        landNotAdjacent().forEach(([a, b]) => {
-            if (land[a]) land[a].delete(b);
-            if (land[b]) land[b].delete(a);
-        });
-        return { full: graphFromCells(cellsFull, ids), land };
+        // Le correzioni a mano (landNotAdjacent) le applica chi riceve i grafi,
+        // così valgono anche sul file già calcolato senza rigenerarlo.
+        return { full: graphFromCells(cellsFull, ids), land: graphFromCells(cellsLand, ids) };
     }
 
     // CONFINI CHE LA GRIGLIA VEDE MA NON CI SONO (regola dell'utente). La griglia
@@ -1277,13 +1285,55 @@ document.addEventListener('DOMContentLoaded', () => {
     // da DUE (truppe + un edificio) si evita se la provincia ha spazio. Dove non
     // c'è spazio per niente (province minuscole) vince il minimo di sovrapposizione.
     // Memoizzato sul path per misura: la geografia non cambia mai.
+    // Le misure da cui dipende il posto delle risorse: se cambiano, i posti nel
+    // file della geografia non valgono più e si ricalcolano.
+    function resourceKeyOfSizes() {
+        return [RES_SIZE, RES_SIZE_MIN, RES_FIT, RES_SHRINK, PIECE_SIZE, PIECE_SIZE_MIN, PIECE_FIT].join();
+    }
+
+    // Tutta la geografia calcolata DAL VIVO, per scripts/genera-geografia.js
+    // (che apre la pagina con ?nogeo=1). Gli approdi si assegnano nell'ordine
+    // delle province, una volta per tutte.
+    function geoDump() {
+        const svg = mapSvg();
+        const all = Array.from(svg.querySelectorAll('#map-group path.state')).filter(p => p.id);
+        const ids = all.map(p => p.id), pos = new Map(ids.map((id, i) => [id, i]));
+        const n4 = v => Math.round(v * 1e4) / 1e4;
+        const lista = set => Array.from(set || []).map(id => Geo.enc(pos.get(id))).join('');
+        svg.__seaSpots = [];
+        all.forEach(p => { delete p.__seaAnchor; });
+        const pt = a => a ? [n4(a.x), n4(a.y), n4(a.r)] : null;
+        const g = SeaRoutes.gridOf(svg);
+        if (!g.ready || g.ids.join() !== ids.join()) throw new Error('griglia del mare non pronta');
+        const graph = computeNeighborGraph(svg);
+        const reach = {};
+        Object.values(SeaRoutes.RANGE).forEach(r => {
+            reach[r] = ids.map(id => lista(SeaRoutes.distances(svg, id, r).keys()));
+        });
+        return {
+            mappa: Geo.hash(RAW_SVG_CONTENT),
+            giocabili: Geo.hash(provincePaths(svg).map(p => p.id).join()),
+            resKey: resourceKeyOfSizes(),
+            ids,
+            bbox: all.map(p => { const b = mainBodyBBox(p); return b ? [n4(b.x), n4(b.y), n4(b.w), n4(b.h)] : null; }),
+            landAnchor: all.map(p => pt(MapAnchors.landAnchor(p))),
+            seaAnchor: all.map(p => pt(MapAnchors.seaAnchor(p))),
+            res: all.map(p => { const a = markerAnchor(p); return a ? [n4(a.x), n4(a.y), n4(a.size)] : null; }),
+            full: ids.map(id => lista(graph.full[id])),
+            land: ids.map(id => lista(graph.land[id])),
+            reach,
+            grid: Geo.encodeGrid(g.kind, g.prov)
+        };
+    }
+
     function markerAnchor(path) {
         const bb = mainBodyBBox(path);
         if (!bb) return null;
         const size = Math.max(RES_SIZE_MIN, Math.min(Math.min(bb.w, bb.h) * RES_FIT, RES_SIZE));
         const memo = path.__resAnchor;
         if (memo && memo.key === size) return memo.out;
-        const out = resourceSpot(path, bb, size) || cornerAnchor(path, bb, size);
+        const out = (window.Geo && Geo.resource(path.id, resourceKeyOfSizes())) ||
+            resourceSpot(path, bb, size) || cornerAnchor(path, bb, size);
         path.__resAnchor = { key: size, out };
         return out;
     }
@@ -7933,6 +7983,22 @@ const OFF_MAP = '#board-rail, #map-leaderboard, #map-order-hud, #map-deploy-hud,
             });
         },
 
+        // CEDI IL PASSO: due segnali sulla presenza (non sulla partita, che la sta
+        // scrivendo chi gioca). `visto` = turno globale che il giocatore ha aperto:
+        // il motore non lo scavalca più. `pronto` = ha ceduto ed è tornato: gli tocca
+        // appena finisce il regno di turno. Promise<boolean>. Li scrive solo la
+        // plancia del giocatore (presenceSelf), mai l'admin che sbircia.
+        turnSeen: (p) => !!(p && p.invite && (presenceMap[p.invite] || {}).visto === currentTurn),
+        turnReady: (p) => !!(p && p.invite && (presenceMap[p.invite] || {}).pronto === currentTurn),
+        markTurnFlag(p, campo) {
+            if (!p || !p.invite || (campo !== 'visto' && campo !== 'pronto')) return Promise.resolve(false);
+            const segno = { [campo]: currentTurn };
+            const qui = () => { presenceMap[p.invite] = Object.assign({}, presenceMap[p.invite], segno); return true; };
+            if (!MultiplayerSync.isConfigured) return Promise.resolve(qui());
+            if (!presenceSelf || presenceSelf.invite !== p.invite) return Promise.resolve(false);
+            return MultiplayerSync.setPresence(p.invite, segno).then(ok => ok ? qui() : false);
+        },
+
         // Interventi admin a partita in corso (creare regni, prendere bot, editti):
         // si edita congelati e le modifiche entrano al prossimo cambio turno.
         beginIntervention, commitIntervention, cancelIntervention,
@@ -8394,6 +8460,8 @@ const OFF_MAP = '#board-rail, #map-leaderboard, #map-order-hud, #map-deploy-hud,
         // le spie (§9.3) si mandano solo dove quel regno NON vede già.
         seenBy: (playerName) => computeVisibleProvinces(playerName),
         // Confini pronti? Finché è false le adiacenze sono vuote (vedi neighborsReady).
-        neighborsReady: () => neighborsReady
+        neighborsReady: () => neighborsReady,
+        // Solo per scripts/genera-geografia.js.
+        geoDump
     };
 });

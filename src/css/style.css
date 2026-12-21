@@ -906,6 +906,14 @@ svg.map-interacting #decor-relief-layer { display: none; }
     .settle-smoke .smoke-puff:not(:first-child) { display: none; }
 }
 
+/* MAPPA LEGGERA (js/map-decor.js, setLight): via tutto ciò che si muove o si
+   sfuma sopra la carta. Di serie sui dispositivi touch, a scelta sul PC. */
+html.map-light .settle-smoke,
+html.map-light #decor-grain-layer,
+html.map-light #decor-relief-layer,
+html.map-light #decor-relief-baked { display: none !important; }
+html.map-light #decor-ornaments * { animation: none !important; }
+
 /* Il contorno delle province (0,25 su 1,2 MB di tracciato, ogni confine
    ripassato due volte) era la voce più cara di ogni frame di zoom e pan: con
    l'antialiasing spento il frame costa circa un terzo (misurato in Chrome

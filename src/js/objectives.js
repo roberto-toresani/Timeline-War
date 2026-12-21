@@ -3150,9 +3150,15 @@
     //  ha trenta. Qui sta solo il CONTO (modulo puro); a versare gli uomini è
     //  GameActions.closeCycle, l'unico punto che chiude un ciclo.
     const LEVA_PER_PUNTO = 1;
+    // Il quarto obiettivo BONUS dei regni nati tardi (tier 'Bonus') vale solo
+    // prestigio, mai uomini (regola dell'utente, 2026-12-20).
     function leva(snap) {
         if (!snap || typeof snap.punti !== 'number') return 0;
-        return Math.max(0, Math.round(snap.punti * LEVA_PER_PUNTO));
+        const bonus = Array.isArray(snap.items)
+            ? snap.items.filter(i => i && i.completato && i.tier === 'Bonus')
+                .reduce((s, i) => s + (i.punti || 0), 0)
+            : 0;
+        return Math.max(0, Math.round((snap.punti - bonus) * LEVA_PER_PUNTO));
     }
 
     const api = {

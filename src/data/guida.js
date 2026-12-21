@@ -681,8 +681,9 @@ const GUIDA = [
 <table><tr><th>Obiettivo</th><th>Prestigio</th><th>Soldati bonus</th></tr>
 <tr><td>Primario</td><td>5</td><td>5</td></tr>
 <tr><td>Secondario</td><td>3</td><td>3</td></tr>
-<tr><td>Terziario</td><td>2</td><td>2</td></tr></table>
-<p>I soldati bonus arrivano come reclute libere <b>all'inizio del ciclo dopo</b>. Gli obiettivi si vedono dal pulsante 🎯.</p>`,
+<tr><td>Terziario</td><td>2</td><td>2</td></tr>
+<tr><td>Bonus (solo regni nati nel Trecento)</td><td>5</td><td>—</td></tr></table>
+<p>Il quarto obiettivo <b>Bonus</b> dei regni nati tardi dà solo prestigio, nessun soldato. I soldati bonus arrivano come reclute libere <b>all'inizio del ciclo dopo</b>. Gli obiettivi si vedono dal pulsante 🎯.</p>`,
   vedi: ['prestigio'] }
 
 ];

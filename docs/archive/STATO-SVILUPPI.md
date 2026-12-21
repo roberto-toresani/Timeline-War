@@ -4,7 +4,7 @@ Documento di stato **condiviso tra tutte le chat**. Riporta la versione attuale 
 e dei suoi sistemi. Va aggiornato **ogni volta che si fa un progresso** (in qualunque chat),
 e in particolare al momento del commit.
 
-- **Ultimo aggiornamento:** 2026-10-19 (scelta post-invasione affidabile online)
+- **Ultimo aggiornamento:** 2026-12-21 (geografia già calcolata, mappa leggera)
 - **Branch corrente:** `main`
 - **Ultimo commit:** vedi `git log` — Conquista: le azioni rileggono il regno vivo
 
@@ -12,6 +12,8 @@ e in particolare al momento del commit.
 
 - **Mappa interattiva** — SVG storica embeddata (`data/embedded_map.js`), province
   selezionabili, colori, nomi ingranditi, scaling del pannello col ridimensionamento.
+- **Geografia già calcolata** — ancore, confini, griglia del mare e portate in `src/data/geografia.js`, generato una volta da `scripts/genera-geografia.js` (da rilanciare a ogni modifica della mappa).
+- **Mappa leggera** — senza fumo, grana e rilievo: di serie sui telefoni, a scelta sul PC (🪶).
 - **Giocatori e turni** — gestione giocatori, turni, colori, UI.
 - **Risorse** — sistema risorse per provincia; nebbia via terra.
 - **Cavaliere** — unità acquistabile in fase Costruzioni dal ciclo II (turno 11 = 1100; 50 monete + 1 Bestiame), schierata nella provincia d'acquisto, permanente. In battaglia vale 1,45 fanti (sempre in difesa), 0,9 all'assalto di Città/Capitale, 0,7 di una Fortezza; in terreno chiuso ogni valore ×0,75. Fanti e cavalieri sono reparti distinti: in attacco, sbarco, spedizione, spostamento e ripartizione della conquista si sceglie quanti di ciascuno (sulla nave si scambiano il posto). Pedina propria sulla mappa (scudo senza croce). I bot li comprano col Bestiame in eccesso e mandano prima i fanti contro le mura.

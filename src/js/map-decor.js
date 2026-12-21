@@ -402,6 +402,18 @@
         //    province l'aria di essere sollevate dalla pergamena. Stesso patto
         //    dell'alone: copia inerte (niente id duplicati, così provincePaths
         //    la ignora) e spenta durante zoom/pan via `svg.map-interacting`.
+        //    Con la mappa leggera non si crea nemmeno (vedi setLight).
+        landLayer = land;
+        document.documentElement.classList.toggle('map-light', isLight());
+        if (!isLight()) addRelief();
+
+        // 5. Sul telefono alone e rilievo diventano un'immagine (vedi bakeLayer).
+        if (isTouch()) setTimeout(() => bakeLayer(land, halo, 'decor-coast', ''), 1200);
+    }
+
+    function addRelief() {
+        const land = landLayer;
+        if (!land || document.querySelector('#decor-relief-layer, #decor-relief-baked')) return;
         const relief = land.cloneNode(true);
         relief.id = 'decor-relief-layer';
         relief.setAttribute('filter', 'url(#decor-relief)');
@@ -409,11 +421,28 @@
         relief.setAttribute('pointer-events', 'none');
         relief.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
         land.before(relief);
+        if (isTouch()) setTimeout(() => bakeLayer(land, relief, 'decor-relief', 'translate(1.4,1.9)'), 1200);
+    }
 
-        // 5. Sul telefono alone e rilievo diventano un'immagine (vedi bakeCoast).
-        if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) {
-            setTimeout(() => bakeCoast(land, halo, relief), 1200);
-        }
+    /* ------------------------------------------------------------------
+       MAPPA LEGGERA (2026-12-21): niente fumo delle città, grana della carta,
+       rilievo e onde animate — sono quel che costringe il browser a ridisegnare
+       la mappa di continuo. Accesa da sé sui dispositivi touch, spenta sul PC;
+       la scelta di chi guarda (🪶, plancia) resta nel suo browser. Il CSS sta in
+       style.css sotto `html.map-light`.
+       ------------------------------------------------------------------ */
+    const LIGHT_KEY = 'tw_mappa_leggera';
+    let landLayer = null;
+    function isTouch() { return !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches); }
+    function isLight() {
+        let v = null;
+        try { v = localStorage.getItem(LIGHT_KEY); } catch (e) { /* privato */ }
+        return v === null ? isTouch() : v === '1';
+    }
+    function setLight(on) {
+        try { localStorage.setItem(LIGHT_KEY, on ? '1' : '0'); } catch (e) { /* privato */ }
+        document.documentElement.classList.toggle('map-light', on);
+        if (!on) addRelief();
     }
 
     /* ------------------------------------------------------------------
@@ -421,14 +450,15 @@
        I due cloni filtrati vanno ricalcolati a ogni ridisegno della mappa:
        sul telefono era più di metà del costo di ogni rilascio del dito
        (CPU 4×, misurato 2026-12-08: 544 → 112 ms senza i due strati).
-       Qui si disegnano UNA volta, con gli stessi filtri, in un SVG a parte
-       trasformato in bitmap; poi i cloni escono dal DOM e resta un'<image>.
+       Qui si disegnano UNA volta, uno per volta e con gli stessi filtri, in un
+       SVG a parte trasformato in bitmap; poi il clone esce dal DOM e resta
+       un'<image>.
        Sono sfocature: ingrandite non perdono niente, le coste vere restano
        vettoriali sopra. Se qualcosa non va (canvas, decode) restano i cloni.
        ------------------------------------------------------------------ */
-    function bakeCoast(land, halo, relief) {
+    function bakeLayer(land, layer, filter, transform) {
         try {
-            if (!halo.isConnected || !relief.isConnected) return;
+            if (!layer.isConnected) return;
             const b = land.getBBox();
             if (!b || !b.width || !b.height) return;
             const PAD = 24;   // la sfocatura larga (7) arriva a ~3σ
@@ -438,9 +468,9 @@
             const PW = Math.round(w * k), PH = Math.round(h * k);
             const src = '<svg xmlns="' + SVG_NS + '" width="' + PW + '" height="' + PH + '"' +
                 ' viewBox="' + x + ' ' + y + ' ' + w + ' ' + h + '"><defs>' + DEFS +
-                '<g id="L">' + halo.innerHTML + '</g></defs>' +
-                '<use href="#L" filter="url(#decor-coast)"/>' +
-                '<use href="#L" filter="url(#decor-relief)" transform="translate(1.4,1.9)"/></svg>';
+                '<g id="L">' + layer.innerHTML + '</g></defs>' +
+                '<use href="#L" filter="url(#' + filter + ')"' +
+                (transform ? ' transform="' + transform + '"' : '') + '/></svg>';
             const svgUrl = URL.createObjectURL(new Blob([src], { type: 'image/svg+xml' }));
             const img = new Image();
             img.onload = () => {
@@ -451,18 +481,16 @@
                     ctx.drawImage(img, 0, 0, PW, PH);
                     URL.revokeObjectURL(svgUrl);
                     canvas.toBlob(png => {
-                        if (!png || !halo.isConnected) return;
+                        if (!png || !layer.isConnected) return;
                         const im = document.createElementNS(SVG_NS, 'image');
-                        im.id = 'decor-coast-baked';
+                        im.id = filter + '-baked';
                         im.setAttribute('x', x); im.setAttribute('y', y);
                         im.setAttribute('width', w); im.setAttribute('height', h);
                         im.setAttribute('preserveAspectRatio', 'none');
                         im.setAttribute('pointer-events', 'none');
                         im.setAttribute('href', URL.createObjectURL(png));
                         if (land.getAttribute('transform')) im.setAttribute('transform', land.getAttribute('transform'));
-                        halo.before(im);
-                        halo.remove();
-                        relief.remove();
+                        layer.replaceWith(im);
                     }, 'image/png');
                 } catch (e) { URL.revokeObjectURL(svgUrl); }
             };
@@ -471,5 +499,5 @@
         } catch (e) { /* restano i cloni filtrati */ }
     }
 
-    window.MapDecor = { decorate };
+    window.MapDecor = { decorate, isLight, setLight };
 })();

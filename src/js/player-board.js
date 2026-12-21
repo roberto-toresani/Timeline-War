@@ -64,7 +64,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // dimenticato. Le letture (bersagli, fasi, inbox) restano quelle vere.
     const GA_MUTATORS = new Set([
         'deploy', 'undeploy', 'deployBound', 'deployAllBound', 'autoDeploy', 'autoPlayTurn',
-        'nextPhase', 'endTurn', 'build', 'buildRoad', 'buildWelfare', 'moveCapital', 'recruit',
+        'nextPhase', 'endTurn', 'cediPasso', 'build', 'buildRoad', 'buildWelfare', 'moveCapital', 'recruit',
         'destroyMarket', 'destroyShip', 'attack', 'sendReinforcements', 'finalMove',
         'sendCorps', 'recallCorps', 'corpsAttack', 'showFront', 'hideFront',
         'resolveConquest', 'resolveCapital', 'launchExpedition', 'expeditionLand',
@@ -474,8 +474,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 : oss ? '👁 Osservi' : 'Non è il tuo turno');
             setText('lb-hint', oss ? SPECTATE_MSG : (t === null || t === undefined)
                 ? 'Quando l\'admin avvia la partita e tocca a te, ti arriva la mail.'
+                : GA().inAttesa(player) ? cedeWaitText(player)
                 : 'Tocca a ' + ((R.players().find(p => p.id === t) || {}).name || '…') + '. Puoi guardare la mappa intanto.');
             next.style.display = 'none';
+            if (!oss && GA().inAttesa(player) && !R.turnReady(player)) liteButton(acts, '✋ Sono pronto', 'main', dichiaraPronto);
             return;
         }
         next.style.display = '';
@@ -1067,6 +1069,7 @@ document.addEventListener('DOMContentLoaded', () => {
             state.className = 'turn-wait';
             endBtn.disabled = true;
         }
+        renderCede(player);
 
         // La plancia si apre sulla sola mappa (richiesta dell'utente): quando
         // tocca a te la linguetta del turno si accende, così non la si cerca.
@@ -1083,6 +1086,80 @@ document.addEventListener('DOMContentLoaded', () => {
         // l'unico che il motore chiude d'ufficio dopo 6 ore.
         renderTurnDeadline(player, turnoDi === player.id && !player.bot && player.controllo === 'player');
     }
+
+    // ---------- CEDI IL PASSO (GameActions.cediPasso) ----------
+    // Un bottone solo, due usi: nel proprio turno, prima di muovere, cede il passo;
+    // dopo averlo ceduto dice "sono pronto" e si rientra al prossimo cambio.
+    function cedeWaitText(player) {
+        return R.turnReady(player)
+            ? 'Sei pronto: giochi appena finisce il regno di turno.'
+            : 'Hai ceduto il passo. Premi «Sono pronto» per rientrare, se no giochi per ultimo.';
+    }
+    function dichiaraPronto() {
+        const pl = currentPlayer();
+        if (!pl) return;
+        R.markTurnFlag(pl, 'pronto').then(ok => {
+            showNotice(ok ? 'Sei pronto: giochi appena finisce il regno di turno.'
+                : 'Segnale non inviato: controlla la connessione e riprova.', ok);
+            render();
+        });
+    }
+    function askCede() {
+        R.confirm({
+            title: 'Cedere il passo?',
+            text: 'Gioca subito il regno dopo di te e tu rientri in questo stesso giro, quando premi «Sono pronto».\n' +
+                'Si può fare una volta a giro. Mentre aspetti gli altri possono attaccarti.',
+            ok: 'Cedi il passo'
+        }, () => {
+            const pl = currentPlayer();
+            if (pl) run(GA().cediPasso(pl));
+            if (R.driveBots) R.driveBots();
+        });
+    }
+    function renderCede(player) {
+        const attesa = !observing(player) && GA().inAttesa(player);
+        const puo = !attesa && isPlaying(player) && GA().canCede(player).ok;
+        const pronto = attesa && R.turnReady(player);
+        [$('board-cede'), $('lm-cede')].forEach(b => {
+            if (!b) return;
+            b.style.display = (attesa || puo) ? '' : 'none';
+            b.disabled = pronto;
+            b.textContent = attesa ? (pronto ? '✓ Pronto' : '✋ Sono pronto') : '⏩ Cedi il passo';
+            b.title = attesa ? cedeWaitText(player)
+                : 'Lascia giocare il prossimo e rientra più tardi in questo giro (una volta a giro)';
+        });
+    }
+    [$('board-cede'), $('lm-cede')].forEach(b => {
+        if (b) b.addEventListener('click', () => {
+            const pl = currentPlayer();
+            if (!pl) return;
+            if (b.id === 'lm-cede') showLiteMenu(false);
+            if (GA().inAttesa(pl)) dichiaraPronto(); else askCede();
+        });
+    });
+    // TURNO APERTO: conta un gesto vero (un tocco, un tasto, la scheda tornata in
+    // primo piano), non la pagina rimasta aperta su un altro schermo. Chi è stato
+    // scavalcato dal motore rientra da sé appena si fa vivo; chi ha ceduto col
+    // bottone lo dice lui.
+    let segnoInviato = '';
+    function segnaPresente() {
+        if (document.visibilityState !== 'visible' || !invitePinned) return;
+        const pl = currentPlayer();
+        if (!pl || pl.controllo !== 'player') return;
+        const campo = pl.id === R.turnoDi() ? 'visto'
+            : (GA().inAttesa(pl) && pl.cedi.auto) ? 'pronto' : null;
+        if (!campo) return;
+        const chiave = campo + R.turn();
+        if (segnoInviato === chiave) return;
+        if (campo === 'visto' ? R.turnSeen(pl) : R.turnReady(pl)) { segnoInviato = chiave; return; }
+        segnoInviato = chiave;
+        R.markTurnFlag(pl, campo).then(ok => {
+            if (!ok) { segnoInviato = ''; return; }   // si riprova al prossimo gesto
+            if (campo === 'pronto') { showNotice('Bentornato: giochi appena finisce il regno di turno.', true); render(); }
+        });
+    }
+    ['pointerdown', 'keydown'].forEach(ev => window.addEventListener(ev, segnaPresente, true));
+    document.addEventListener('visibilitychange', segnaPresente);
 
     // SISTEMA MAIL — riquadro tempo rimanente + preferenza auto-turno.
     // Non è un'azione: è un promemoria + una preferenza salvata sul record del
@@ -1125,9 +1202,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 ? GameRules.turnClockStart(player) : (player.turnStartedAt || 0);
             if (!started) { timeEl.textContent = 'timer non partito'; return; }
             const now = Date.now();
-            const left = (window.GameRules && GameRules.turnTimeLeft)
+            const left = ((window.GameRules && GameRules.turnTimeLeft)
                 ? GameRules.turnTimeLeft(started, now)
-                : TURN_DEADLINE_MS - (now - started);
+                : TURN_DEADLINE_MS - (now - started))
+                - ((window.GameRules && GameRules.turnUsedMs) ? GameRules.turnUsedMs(player) : 0);
             const paused = !!(window.GameRules && GameRules.isTurnQuietTime && GameRules.isTurnQuietTime(now));
             if (left <= 0) {
                 timeEl.textContent = 'tempo scaduto — il motore chiuderà il turno';
@@ -1241,6 +1319,25 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!muto) A().battleCry({ scala: 0.35 });
             sync();
         });
+        sync();
+    })();
+
+    // ---------- mappa leggera ----------
+    // Interruttore degli effetti pesanti (js/map-decor.js), sulla barra in alto e
+    // nel menu ⋯ della vista semplice. Preferenza di chi guarda, come il suono.
+    (function wireLightBtns() {
+        const btns = [$('board-light'), $('lm-light')].filter(Boolean);
+        if (!window.MapDecor || !MapDecor.setLight) { btns.forEach(b => { b.style.display = 'none'; }); return; }
+        function sync() {
+            const on = MapDecor.isLight();
+            btns.forEach(b => {
+                // In barra solo l'icona: con la scritta «Regole» usciva dallo schermo.
+                b.textContent = (on ? '🎨' : '🪶') + (b.id === 'lm-light' ? (on ? ' Mappa ricca' : ' Mappa leggera') : '');
+                b.title = on ? 'Riaccendi fumo, grana e rilievo della mappa (più lenta)'
+                    : 'Spegni fumo, grana e rilievo: la mappa risponde più in fretta';
+            });
+        }
+        btns.forEach(b => b.addEventListener('click', () => { MapDecor.setLight(!MapDecor.isLight()); sync(); }));
         sync();
     })();
 

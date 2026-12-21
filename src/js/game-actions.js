@@ -833,6 +833,7 @@
             // beginTurn). Senza, un beginStamp di una partita vecchia potrebbe
             // combaciare col turno 1 nuovo e SALTARE la produzione del primo turno.
             pl.beginStamp = -1;
+            delete pl.cedi;
             E().ownedPaths(pl.name).forEach(path => {
                 const cur = E().countPiece(path, 'soldato');
                 E().addPiece(path, 'soldato', 5 - cur);
@@ -1354,6 +1355,84 @@
         return { ciclo: chiuso, esiti: esiti };
     }
 
+    // ---------- CEDI IL PASSO (regola dell'utente, 2026-12-21) ----------
+    // Un regno affidato a un 🔗 Player può lasciar giocare il seguente e rientrare
+    // più tardi NELLO STESSO GIRO. Una volta a giro, e solo prima di aver mosso.
+    // Lo fa il motore dopo GameRules.CEDI_MS se il turno non è stato aperto, o il
+    // giocatore col bottone. Gioca sempre un regno solo alla volta.
+    //   player.cedi = { turno, attesa, auto, usato }
+    //     turno  = turno globale in cui ha ceduto (è anche il "già usato")
+    //     attesa = true finché deve ancora rientrare
+    //     usato  = ms già consumati delle 6 ore (GameRules.turnUsedMs)
+    // La produzione è già stata fatta all'apertura: al rientro beginTurn è
+    // idempotente e non la ripete. Il giro non si chiude finché c'è chi attende.
+    function inAttesa(p) {
+        return !!(p && p.cedi && p.cedi.attesa && p.cedi.turno === R().turn());
+    }
+    function cessioniNelGiro() {
+        const t = R().turn();
+        const ord = R().ordine();
+        return R().players().some(p => p.cedi && p.cedi.turno === t && ord.includes(p.id));
+    }
+    // Chi gioca dopo `uscente` quando in questo giro qualcuno ha ceduto: prima chi
+    // attende ed è pronto, poi chi non ha ancora giocato, infine chi attende e non
+    // si è fatto vivo. null = hanno giocato tutti.
+    function prossimoNelGiro(uscente) {
+        const ord = R().ordine(), primo = R().primoDelGiro() || 0, t = R().turn();
+        const fila = ord.slice(primo).concat(ord.slice(0, primo))
+            .filter(id => id !== uscente)
+            .map(id => R().players().find(p => p.id === id)).filter(Boolean);
+        const attesa = fila.filter(inAttesa);
+        const pronto = attesa.find(p => R().turnReady && R().turnReady(p));
+        if (pronto) return { id: pronto.id, assente: false };
+        const nuovo = fila.find(p => p.beginStamp !== t);
+        if (nuovo) return { id: nuovo.id, assente: false };
+        return attesa.length ? { id: attesa[0].id, assente: true } : null;
+    }
+    // Il turno torna a chi attendeva: cronometro da capo (lo riconsegna il motore),
+    // meno il tempo già usato.
+    function rientra(id) {
+        const p = R().players().find(x => x.id === id);
+        if (!inAttesa(p)) return;
+        p.cedi.attesa = false;
+        p.turnStartedAt = Date.now();
+        p.turnClockAt = 0;
+        p.turnClockFor = -1;
+    }
+    // Voci del registro che nascono da sole all'apertura: non sono mosse.
+    const VOCI_D_UFFICIO = new Set(['inizio', 'leva', 'diserzione', 'consiglio', 'opzioni']);
+    function canCede(player) {
+        if (!player || player.id !== R().turnoDi()) return fail('Puoi cedere il passo solo quando tocca a te.');
+        if (player.bot || player.controllo !== 'player' || (R().solo && R().solo()))
+            return fail('Cedere il passo vale solo per i regni affidati a un giocatore online.');
+        const t = R().turn();
+        if (player.beginStamp !== t) return fail('Il turno non è ancora stato aperto.');
+        if (player.cedi && player.cedi.turno === t) return fail('Hai già ceduto il passo in questo giro.');
+        if (phaseOf(player) !== PHASES[0] || (player.registro || []).some(v => v.t === t && !VOCI_D_UFFICIO.has(v.az)))
+            return fail('Hai già cominciato a giocare: il passo si cede solo prima di muovere.');
+        const chi = prossimoNelGiro(player.id);
+        if (!chi || chi.assente) return fail('Gli altri hanno già giocato: non c\'è nessuno a cui cedere il passo.');
+        return done('', { a: chi.id });
+    }
+    function cediPasso(player, opts) {
+        const ok = canCede(player);
+        if (!ok.ok) return ok;
+        const auto = !!(opts && opts.auto);
+        const start = GR().turnClockStart(player);
+        player.cedi = {
+            turno: R().turn(), attesa: true, auto,
+            usato: Math.min(GR().CEDI_MS, start ? GR().turnActiveMs(start, Date.now()) : 0)
+        };
+        turnLog(player, { az: 'cede-passo', auto });
+        rientra(ok.a);
+        R().setTurnState(ok.a, R().ordine(), R().primoDelGiro());
+        beginTurn();
+        E().refresh();
+        E().save();
+        const chi = R().players().find(p => p.id === ok.a);
+        return done(player.name + ' cede il passo: ora tocca a ' + (chi ? chi.name : '…') + '.', { a: ok.a, auto });
+    }
+
     function endTurn() {
         const ordine = R().ordine();
         if (!ordine.length) return fail('La partita non è stata avviata.');
@@ -1381,7 +1460,11 @@
         const nextIdx = (idx + 1) % ordine.length;
 
         // Giro completo quando si torna a chi lo ha aperto.
-        const giroFinito = nextIdx === primo;
+        // Se in questo giro qualcuno ha ceduto il passo la posizione non basta:
+        // si guarda chi manca (prossimoNelGiro).
+        const cessioni = cessioniNelGiro();
+        const dopo = cessioni ? prossimoNelGiro(R().turnoDi()) : null;
+        const giroFinito = cessioni ? !dopo : nextIdx === primo;
         let neutrali = null;
         let scadute = 0;
         let razzie = null;
@@ -1468,7 +1551,8 @@
             const ordAfter = R().ordine();
             R().setTurnState(ordAfter[primo], ordAfter, primo);
         } else {
-            R().setTurnState(ordine[nextIdx], ordine, primo);
+            if (dopo) rientra(dopo.id);
+            R().setTurnState(dopo ? dopo.id : ordine[nextIdx], ordine, primo);
         }
 
         const res = beginTurn();
@@ -8177,6 +8261,7 @@
     root.GameActions = {
         startGame, prepareGame, beginMatch, beginTurn, endTurn,
         autoPlayTurn,
+        canCede, cediPasso, inAttesa,
         autoDeploy,
         // EVENTI STORICI (js/events.js): il calendario datato. Chiamati da endTurn;
         // esposti anche qui per poterli guidare a mano nei test.
