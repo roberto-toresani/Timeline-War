@@ -98,7 +98,7 @@ Verificato sullo stato vivo del turno 39: nessuna voce nasce compiuta.
 | Polonia | **Vitoldo sul Dnepr** — Kiev, Smolensk e Mogilev | **Gli ussari alati** — 10 cavalieri | **Le vie della Vistola** — 4 tipi di risorsa collegati |
 | Bizantini | **Il mare dei Paleologi** — Creta con 10 uomini, Cipro, e una fra Libia, Matruh e Basso Egitto | **I dynatoi** — Sicurezza 4, politica verso la Nobiltà | **I granai di Tessalonica** — 3 scorte di ogni risorsa |
 | Rus' | **Il Gran Principato** — Novgorod, Tobolsk, Surgut, Ob, Alto Enisej | **La reggia di Ivan III** — 4 Città (2 nuove) e Popolarità 4 | **Le fiere di Novgorod** — 4 scambi |
-| Ungheria | **Mattia Corvino a Vienna** — Austria | **L'Esercito Nero** — 4 uomini su ogni provincia di confine coi nemici (alleati e non belligeranza esclusi) | **Il rinascimento di Mattia** — Benessere 4 |
+| Ungheria | **Mattia Corvino a Vienna** — Austria | **L'Esercito Nero** — 4 uomini su ogni provincia di confine coi regni senza alleanza esplicita (la non belligeranza non basta) | **Il rinascimento di Mattia** — Benessere 4 |
 | Inghilterra | **Azincourt** — Bassi Paesi francesi, e 2 province sul continente in tutto | **Le Due Rose** — Popolarità 4, politica verso il Popolo | **Cabot a Terranova** — Terranova con 10 uomini |
 | Francia | **Giovanna d'Arco** — nessuna provincia inglese in Francia, Paesi Bassi e Germania | **Le compagnie d'ordinanza** — 10 cavalieri e 2 cannoni | **L'universale ragno** — Popolarità 4, politica verso il Popolo |
 | Mori | **L’emiro contro gli imperi africani** — la Capitale del Mali (Mali orientale) o dell'Etiopia (Amhara) con 10 uomini *(rivisto il 2026-12-19: la Nubia era già quasi presa)* | **I mamelucchi di Barsbay** — 10 cavalieri | **Le carovane del Cairo** — 7 scambi |

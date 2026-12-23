@@ -6136,9 +6136,9 @@ const OFF_MAP = '#board-rail, #map-leaderboard, #map-order-hud, #map-deploy-hud,
             // di NESSUNO non contano (regola dell'utente): è un obiettivo contro
             // i nemici, non contro le neutrali — un vicino senza proprietario
             // (`data-owner` vuoto/assente) viene ignorato.
-            // `nonAlleati` (Ungheria C5, regola dell'utente): contano solo i NEMICI.
-            // Un alleato o un regno con la non belligeranza non può attaccare,
-            // quindi quel confine non va presidiato.
+            // `nonAlleati` (Ungheria C5, regola dell'utente 2026-12-23): si
+            // saltano SOLO gli alleati con un'alleanza esplicita; la non
+            // belligeranza non basta, quel confine va presidiato lo stesso.
             borderIds: (nonAlleati) => ids.filter(id => {
                 const ns = NEIGHBORS_LAND[id];
                 if (!ns || !ns.size) return false;
@@ -6148,7 +6148,7 @@ const OFF_MAP = '#board-rail, #map-leaderboard, #map-order-hud, #map-deploy-hud,
                     if (!ow || ow === player.name) continue;
                     if (nonAlleati && typeof Diplomacy !== 'undefined') {
                         const altro = PLAYERS.find(q => q.name === ow);
-                        if (altro && (Diplomacy.areAllied(player, altro) || Diplomacy.grantsNonAggression(player, altro))) continue;
+                        if (altro && Diplomacy.areAllied(player, altro)) continue;
                     }
                     return true;
                 }
