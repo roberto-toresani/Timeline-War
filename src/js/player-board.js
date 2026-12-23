@@ -816,7 +816,10 @@ document.addEventListener('DOMContentLoaded', () => {
         const t = R.turnoDi();
         if (t === null || t === undefined || t === currentPlayerId) return false;
         // Col codice d'invito si comanda un regno solo: mai seguire i turni altrui.
-        if (invitePinned) return false;
+        // Conta il LINK, non solo `invitePinned`: quello si accende quando il codice è
+        // risolto, e fra l'arrivo della partita e il ritentativo di `boot` la plancia
+        // entrava nel regno di turno mostrandone mappa e pop-up (bug dei Mori, 2026-12-23).
+        if (invitePinned || new URLSearchParams(location.search).get('p')) return false;
         if (t === lastFollowed) return false;   // si sta guardando un altro regno apposta
         if (!followEnabled()) return false;
         const next = R.players().find(p => p.id === t);
