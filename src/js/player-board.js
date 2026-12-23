@@ -750,8 +750,17 @@ document.addEventListener('DOMContentLoaded', () => {
         return R.players().find(p => p.id === currentPlayerId) || null;
     }
 
+    // ONLINE si entra in un regno solo col proprio link d'invito, o da admin
+    // (regola dell'utente 2026-12-23): senza codice, o con un codice sbagliato, la
+    // plancia faceva vedere — e scegliere — i regni degli altri. In locale e nel
+    // single player `isConfigured` è falso e non cambia niente.
+    function linkRequired() {
+        return typeof MultiplayerSync !== 'undefined' && MultiplayerSync.isConfigured
+            && !invitePinned && !R.isAdmin();
+    }
+
     function enterKingdom(player) {
-        if (!player) return;
+        if (!player || linkRequired()) return;
         currentPlayerId = player.id;
         // Solitaria: si segna il turno per cui si è entrati qui. Vale sia per il
         // passaggio automatico sia per una scelta col cambio regno — così, se si
@@ -820,6 +829,7 @@ document.addEventListener('DOMContentLoaded', () => {
         // risolto, e fra l'arrivo della partita e il ritentativo di `boot` la plancia
         // entrava nel regno di turno mostrandone mappa e pop-up (bug dei Mori, 2026-12-23).
         if (invitePinned || new URLSearchParams(location.search).get('p')) return false;
+        if (linkRequired()) return false;
         if (t === lastFollowed) return false;   // si sta guardando un altro regno apposta
         if (!followEnabled()) return false;
         const next = R.players().find(p => p.id === t);
@@ -849,7 +859,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function showPicker(keepText) {
         const box = $('board-picker');
         const list = $('board-picker-list');
-        if (!box || !list) return;
+        if (!box || !list || linkRequired()) return;
         if (keepText !== true) {
             const h = box.querySelector('h2'), p = box.querySelector('p');
             if (h) h.textContent = 'Quale regno stai giocando?';
@@ -10025,6 +10035,9 @@ document.addEventListener('DOMContentLoaded', () => {
         if (SM && SM.active && SM.error) { showSoloWait(SM.error); return; }
         let player = resolvePlayer();
         const hasCode = !!new URLSearchParams(location.search).get('p');
+        // Online senza codice: solo l'admin. Il ruolo arriva dopo (login Firebase),
+        // quindi si ricontrolla finché non c'è, senza mai aprire un regno.
+        if (!hasCode && linkRequired()) { showLinkRequired(); setTimeout(() => boot(0), 400); return; }
         // Più regni tuoi (solitaria, o 2+ regni con l'IA sugli altri): la plancia si
         // apre senza codice d'invito. Si entra nel regno umano di turno; se al
         // caricamento tocca a un bot, si entra nel primo regno umano e Bot.run()
@@ -10104,6 +10117,8 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!loaded) { showInviteWait(false); setTimeout(() => boot(0), 250); return; }
             if (attempt < 40) { setTimeout(() => boot(attempt + 1), 250); return; }
             showInviteWait(true);
+            // Chi non è admin resta sul cartello: si ritenta, il codice può arrivare.
+            if (linkRequired()) setTimeout(() => boot(attempt), 1000);
             return;
         }
         if (attempt < maxAttempts) { setTimeout(() => boot(attempt + 1), 120); return; }
@@ -10129,6 +10144,23 @@ document.addEventListener('DOMContentLoaded', () => {
         box.style.display = 'flex';
     }
 
+    // Cartello di chi apre la plancia online senza codice e non è admin. Finché il
+    // login non ha risposto non si sa ancora chi è: si dice solo di aspettare.
+    let authKnown = false;
+    if (typeof MultiplayerSync !== 'undefined') MultiplayerSync.authReady.then(() => { authKnown = true; });
+    function showLinkRequired() {
+        const box = $('board-picker');
+        if (!box) return;
+        const h = box.querySelector('h2'), p = box.querySelector('p');
+        if (h) h.textContent = authKnown ? 'Serve il tuo link d\'invito' : 'Un momento…';
+        if (p) p.textContent = authKnown
+            ? 'Apri la partita dal link che ti ha mandato l\'admin (o da quello nella mail del turno): porta dritto al tuo regno.'
+            : 'Controllo chi sta entrando.';
+        const list = $('board-picker-list');
+        if (list) list.innerHTML = '';
+        box.style.display = 'flex';
+    }
+
     let inviteWaitFrom = 0;
     // Attesa del link d'invito: il riquadro della scelta del regno fa da
     // cartello. `sbagliato` = la partita è arrivata ma il codice non è di
@@ -10140,7 +10172,10 @@ document.addEventListener('DOMContentLoaded', () => {
         if (sbagliato) {
             if (h) h.textContent = 'Questo link non porta a nessun regno';
             if (p) p.textContent = 'Il codice del link non corrisponde a un regno della partita in corso: chiedi all\'admin il link aggiornato.';
-            showPicker(true);
+            const list = $('board-picker-list');
+            if (list) list.innerHTML = '';
+            box.style.display = 'flex';
+            showPicker(true);   // la scelta a mano resta solo all'admin
             return;
         }
         // Secondi d'attesa ed eventuale errore di Firebase in chiaro: il giocatore
