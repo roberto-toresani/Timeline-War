@@ -1,5 +1,5 @@
 ﻿<!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="solo-admin">
 
 <head>
     <meta charset="UTF-8">
@@ -10,6 +10,28 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600&display=swap">
     <link rel="stylesheet" href="css/tokens.css?v=83">
     <link rel="stylesheet" href="css/style.css?v=105">
+    <!-- HOMEPAGE RISERVATA ALL'ADMIN (regola dell'utente 2026-12-23): online l'editor
+         mostra la mappa senza nebbia e le schede di tutti i regni. Nasce chiuso e si
+         apre solo con l'admin o in locale (script dopo sync.js). `visibility` e non
+         `display`: la mappa deve potersi misurare (getBBox) anche da nascosta. -->
+    <style>
+        #porta-admin { display: none; }
+        html.solo-admin { overflow: hidden; }
+        html.solo-admin body { visibility: hidden; }
+        html.solo-admin #porta-admin {
+            visibility: visible; display: flex; position: fixed; inset: 0; z-index: 900;
+            flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+            padding: 24px; box-sizing: border-box; text-align: center;
+            background: #14100b; color: #e9dcc0;
+        }
+        html.solo-admin #admin-login-modal { visibility: visible; }
+        #porta-admin h2, #porta-admin p { margin: 0; max-width: 34em; }
+        #porta-admin .porta-azioni { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
+        #porta-admin a, #porta-admin button {
+            font: inherit; padding: 10px 18px; border: 1px solid #b8923f; border-radius: 6px;
+            background: transparent; color: #e6c473; text-decoration: none; cursor: pointer;
+        }
+    </style>
 </head>
 
 <body>
@@ -22,6 +44,14 @@
             return false;
         };
     </script>
+    <div id="porta-admin">
+        <h2>TIMELINE WAR</h2>
+        <p>Giochi una partita online? Entra dal link d'invito che ti ha mandato l'admin, o da quello nella mail del turno.</p>
+        <div class="porta-azioni">
+            <a href="gioca.html">Single player</a>
+            <button type="button" id="porta-login">Accesso admin</button>
+        </div>
+    </div>
     <div id="app-container">
         <h1>TIMELINE WAR</h1>
         <p>Interactive Map. Click regions to identify them.</p>
@@ -296,6 +326,16 @@
     <script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore-compat.js"></script>
     <script src="js/firebase-config.js"></script>
     <script src="js/sync.js?v=20"></script>
+    <script>
+        // La porta della homepage: aperta in locale e all'admin, chiusa a tutti gli altri.
+        (function () {
+            const porta = chiusa => document.documentElement.classList.toggle('solo-admin', chiusa);
+            if (!MultiplayerSync.isConfigured) { porta(false); return; }
+            MultiplayerSync.onRoleChange(admin => porta(!admin));
+            document.getElementById('porta-login').addEventListener('click',
+                () => document.getElementById('admin-login-btn').click());
+        })();
+    </script>
 
     <!-- Scripts -->
     <script src="data/map_data.js?v=85"></script>
