@@ -57,7 +57,7 @@
         guarnigione: '+2 soldati di rinforzo: restano per sempre, sono truppe normali.',
         cavaliere:   'Dal ciclo II (turno 11, anno 1100). +1 cavaliere che resta per sempre: in attacco vale 1,4 fanti in campo aperto e 0,8 in terreno chiuso (monti, foreste, paludi); all\'assalto delle mura rende meno di un fante (0,75 contro Città e Capitale, 0,65 contro una Fortezza). In difesa vale 1, come un fante. È un reparto a sé: in attacco, conquista e spostamento scegli quanti fanti e quanti cavalieri muovere.',
         spia:        'Perlustra un territorio lontano: per 3 turni vedi di chi sono quella provincia e le sue limitrofe — le bandiere, non le guarnigioni (§9.3).',
-        cannone:     'Dal ciclo V (turno 41, anno 1400). +1 cannone che resta per sempre: devastante in attacco e in difesa, soprattutto contro le mura (vale 3 fanti contro Città/Capitale, 3,5 contro una Fortezza — l\'unica truppa che le mura rafforzano invece di frenare). In campo aperto vale 2 fanti, 1,5 in terreno chiuso. In difesa vale 1,5. È un reparto a sé: in attacco, conquista e spostamento scegli quanti fanti e quanti cannoni muovere. Resta a casa di default: parte solo se lo scegli.'
+        cannone:     'Dal ciclo V (turno 41, anno 1400). +1 cannone che resta per sempre: devastante in attacco e in difesa, soprattutto contro le mura (vale 3 fanti contro Città/Capitale, 3,5 contro una Fortezza — l\'unica truppa che le mura rafforzano invece di frenare). In campo aperto vale 2,5 fanti, 2 in terreno chiuso. In difesa vale 2. È un reparto a sé: in attacco, conquista e spostamento scegli quanti fanti e quanti cannoni muovere. Resta a casa di default: parte solo se lo scegli.'
     };
 
     // MIGLIORIE CIVICHE (§6.1): Sanità e Felicità. Una tantum, si costruiscono

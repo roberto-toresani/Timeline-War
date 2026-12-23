@@ -116,6 +116,7 @@ const GUIDA = [
 <ul>
 <li><b>Tipo A</b>: fino a <b>3 spostamenti</b>, ognuno verso una provincia confinante (o via nave), <b>massimo 5 uomini</b> ciascuno.</li>
 <li><b>Tipo B</b>: <b>1 solo spostamento a catena</b>, verso una tua provincia lontana collegata via terra, <b>senza limite</b> di uomini. Esclude i Tipo A.</li>
+<li><b>In nave</b> verso una tua costa puoi usare l'uno o l'altro: fino a 3 viaggi da <b>5 uomini</b> (Tipo A, una nave per viaggio), oppure <b>1 solo viaggio</b> con più di 5 uomini, fino al carico delle navi (Tipo B: una Nave ne porta 8).</li>
 </ul>
 <p>Con il <b>Generale</b> uno spostamento Tipo A non ha il tetto di 5 uomini.</p>
 <p>I <b>cannoni</b> si spostano solo verso una provincia confinante (Tipo A), una volta a turno: mai a catena, in nave o col corpo di spedizione.</p>
@@ -156,6 +157,19 @@ const GUIDA = [
 <tr><td>Difesa</td><td>1 fante</td></tr></table>
 <p>Mura e terreno chiuso insieme: vale il peggiore. Mantenimento: 1 Bestiame ogni 5 cavalieri ogni 7 turni.</p>`,
   vedi: ['terreno', 'manutenzione', 'politica'] },
+
+{ id: 'cannoni', cat: 'Truppe', titolo: 'Cannoni',
+  tag: 'cannone artiglieria assedio mura bombarda',
+  testo: `<p>Disponibili <b>dal turno 41</b>. Costo: <b>400 monete + 1 Pietra + 2 Argilla</b>.</p>
+<table><tr><th>Situazione</th><th>Vale</th></tr>
+<tr><td>Attacco in terreno aperto</td><td>2,5 fanti</td></tr>
+<tr><td>Attacco in terreno chiuso</td><td>2 fanti</td></tr>
+<tr><td>Assalto a Città / Capitale</td><td>3 fanti</td></tr>
+<tr><td>Assalto a Fortezza</td><td>3,5 fanti</td></tr>
+<tr><td>Difesa</td><td>2 fanti</td></tr></table>
+<p>Mura e terreno chiuso insieme: vale il migliore. Non consuma Grano né Bestiame e la peste non lo colpisce.</p>
+<p>Resta a casa finché non scegli tu di mandarlo. Si sposta solo verso una provincia confinante, una volta a turno.</p>`,
+  vedi: ['terreno', 'spostamenti', 'cavalieri'] },
 
 { id: 'guarnigione', cat: 'Truppe', titolo: 'Guarnigione',
   tag: 'rinforzo due soldati',
@@ -255,6 +269,7 @@ const GUIDA = [
 <tr><td>Mercenario</td><td>100</td><td>—</td></tr>
 <tr><td>Guarnigione</td><td>—</td><td>1 Bestiame, 1 Grano, 1 Argilla</td></tr>
 <tr><td>Cavaliere</td><td>50</td><td>1 Bestiame</td></tr>
+<tr><td>Cannone</td><td>400</td><td>1 Pietra, 2 Argilla</td></tr>
 <tr><td>Spia</td><td>200</td><td>—</td></tr>
 <tr><td>Miglioria civica</td><td>—</td><td>3 della risorsa indicata</td></tr>
 <tr><td>Ampliare il magazzino</td><td>1000</td><td>—</td></tr></table>
@@ -313,7 +328,7 @@ const GUIDA = [
   testo: `<p>Costo: <b>600 monete + 3 soldati</b>.</p>
 <ul>
 <li>Apre la <b>banca</b>: 2 unità di una risorsa → 1 di un'altra a scelta.</li>
-<li>Apre le <b>carovane</b> e le <b>rotte commerciali</b> con gli altri regni.</li>
+<li>Apre le <b>carovane</b> e le <b>rotte commerciali</b> con gli altri regni. Serve anche per le <b>rotte navali</b>.</li>
 <li>Non può stare nella stessa provincia di una Fortezza.</li>
 </ul>`,
   vedi: ['banca', 'rotte'] },
@@ -371,6 +386,7 @@ const GUIDA = [
 { id: 'magazzino', cat: 'Risorse ed economia', titolo: 'Magazzino (tetto delle scorte)',
   tag: 'tetto limite eccedenza vendita automatica ampliare',
   testo: `<p>Puoi tenere al massimo un certo numero di unità <b>per ogni tipo</b> di risorsa.</p>
+<p>Accanto a ogni scorta vedi quanta ne <b>entra o esce</b> al prossimo raccolto: conta raccolto, carovane e mantenimento in scadenza. La voce <b>popolarità</b> è il bonus o malus del regno (−2 unità in tutto a livello 1, −1 a 2, +1 a 4, +2 a 5): toglie dalle risorse più abbondanti e aggiunge alle più scarse fra quelle raccolte.</p>
 <table><tr><th>Livello</th><th>Tetto per tipo</th><th>Costo</th></tr>
 <tr><td>1</td><td>10</td><td>—</td></tr>
 <tr><td>2</td><td>20</td><td>1000 monete</td></tr>
@@ -547,7 +563,8 @@ const GUIDA = [
 
 { id: 'rapporti', cat: 'Diplomazia', titolo: 'Rapporti fra regni',
   tag: 'standing reputazione relazioni fiducia rancore',
-  testo: `<p>Ogni coppia di regni ha un punteggio di rapporti. Migliorano con: stessa fede, scambi conclusi, rotte, rinforzi ricevuti, patti rispettati.</p>
+  testo: `<p>La mappa del foglio <b>Diplomazia</b> colora ogni regno in contatto secondo il rapporto con te; i fili sono patti e guerre. Clicca un regno per aprirne la scheda.</p>
+<p>Ogni coppia di regni ha un punteggio di rapporti. Migliorano con: stessa fede, scambi conclusi, rotte, rinforzi ricevuti, patti rispettati.</p>
 <p>Peggiorano con: province prese, attacchi, patti traditi, confini armati senza accordi, fedi rivali.</p>
 <p>Con rapporti molto bassi i patti non si firmano.</p>`,
   vedi: ['patti', 'fede'] },
@@ -631,7 +648,8 @@ const GUIDA = [
 /* ---------------- COMMERCIO ---------------- */
 { id: 'banca', cat: 'Commercio', titolo: 'Banca 2:1',
   tag: 'cambio scambio risorse banca',
-  testo: `<p>Con un Mercato cambi <b>2 unità</b> di una risorsa in <b>1</b> di un'altra a scelta. Sempre disponibile, in qualunque fase del tuo turno.</p>`,
+  testo: `<p>Con un Mercato cambi <b>2 unità</b> di una risorsa in <b>1</b> di un'altra a scelta. Sempre disponibile, in qualunque fase del tuo turno.</p>
+<p>In cima al foglio <b>Mercato</b> vedi quanto rende il regno a ogni turno e da dove viene: province, città, popolarità, carovane. La mappa mostra risorse, città specializzate, carovane e rotte navali: le risorse sbiadite sono in province <b>non collegate</b> e non si raccolgono.</p>`,
   vedi: ['mercato', 'carovane'] },
 
 { id: 'carovane', cat: 'Commercio', titolo: 'Carovane fra regni',
@@ -646,7 +664,23 @@ const GUIDA = [
 <p>Servono: un Mercato a testa, un patto di <b>commercio preferenziale</b> e un <b>corridoio di terra</b> fra i due Mercati. Ogni Mercato regge al massimo 2 rotte (1 per regno).</p>
 <p>Chi possiede una provincia del corridoio può <b>lasciar passare</b> o <b>razziare</b> (si prende il carico, ma peggiora i rapporti con entrambi).</p>
 <p>Se uno dei due Mercati cade, la rotta si scioglie.</p>`,
-  vedi: ['mercato', 'patti'] },
+  vedi: ['mercato', 'patti', 'rottenavali'] },
+
+{ id: 'rottenavali', cat: 'Commercio', titolo: 'Rotte navali',
+  tag: 'mare lotto ordine prezzo dazio snodo stretto approdo embargo',
+  testo: `<p>Quattro rotte fisse sul mare: Tratta Boreale, Rotta del Levante, Via delle Spezie e Seta Orientale. Compri e vendi con chiunque sia sulla stessa rotta, anche se non vi conoscete.</p>
+<p>Ti servono un <b>Mercato attivo</b> nel regno e, in un approdo o su una sponda di uno snodo, un <b>Mercato, una Città o la Capitale</b> con <b>una nave in porto</b>. La Fortezza non vale.</p>
+<ul>
+<li><b>Lotto</b>: metti in vendita una risorsa. Accetti sempre monete e, se vuoi, fino a 2 altre risorse.</li>
+<li><b>Ordine</b>: cerchi una risorsa e dici quanto paghi al massimo (100, 150 o 200 l'una). Le monete restano in custodia, quel che avanza torna a te.</li>
+<li>Al massimo <b>3 voci aperte</b> per approdo. Scadono dopo <b>3 turni</b> e tutto torna a casa.</li>
+</ul>
+<table><tr><th>Merce sulla rotta</th><th>Prezzo</th></tr>
+<tr><td>Abbondante</td><td>100</td></tr><tr><td>Normale</td><td>150</td></tr><tr><td>Rara</td><td>200</td></tr></table>
+<p><b>Dazi.</b> Chi possiede <b>entrambe le sponde</b> di uno snodo, con una Città, una Fortezza o la Capitale su almeno una, può chiedere 0, 50 o 100 monete a scambio. Paga chi compra e più snodi si sommano. Gli alleati passano gratis; col commercio preferenziale si paga un gradino in meno. Lo snodo si può anche <b>chiudere</b> a un regno: è un atto ostile.</p>
+<p><b>Chi compra</b> vede per <b>3 turni</b> gli approdi e gli snodi lungo il viaggio: colore del regno e risorse, mai le truppe.</p>
+<p>Dopo <b>3 scambi</b> con lo stesso regno, contandone uno a turno, siete <b>in contatto</b> e potete trattare.</p>`,
+  vedi: ['mercato', 'banca', 'patti'] },
 
 /* ---------------- EVENTI ---------------- */
 { id: 'peste', cat: 'Eventi', titolo: 'Peste Nera',

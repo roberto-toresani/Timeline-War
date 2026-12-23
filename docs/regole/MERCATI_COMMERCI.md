@@ -87,10 +87,10 @@ Se un regno terzo possiede una provincia del corridoio, nella sua **sezione Merc
 - Avere una rotta attiva con un regno → +10 standing (vedi `DIPLOMAZIA_FEDE.md § Criteri di standing`, criterio 3b).
 - Razziare → `aggressione` verso entrambi i capi → penalità standing automatica.
 
-## Rotte commerciali navali — mercato di rotta [PROGETTO, utente 2026-12-04, non implementato]
+## Rotte commerciali navali — mercato di rotta [REGOLA, utente 2026-12-23; dal 2026-12-24 anche online]
 
 Una rotta navale è un **mercato condiviso**: tracciato fisso che attraversa certi mari e tocca
-certi porti storici. Chi ha un **Mercato su un mare attraversato dalla rotta** vende e compra con
+certi porti storici. Chi ha un **approdo attivo** (vedi Accesso) vende e compra con
 tutti i regni collegati alla stessa rotta. Distinta dalle rotte inter-regno (bilaterali, via terra).
 
 ### Lotto (vendere)
@@ -126,14 +126,62 @@ Per ogni risorsa, per rotta:
 - Es. Grano 200, Legno 100 → 1 Grano = 2 Legno. Grano 150, Legno 100 → 1 Grano = 1 Legno + 50 monete.
 
 ### Limiti
-- Max **3 voci aperte per Mercato** (lotti + ordini insieme).
+- Max **3 voci aperte per approdo** (lotti + ordini insieme).
 - Lotti e ordini **scadono dopo 3 turni**: merce invenduta e monete non spese tornano a chi le aveva messe.
 
+### Tracciati (utente 2026-12-23)
+Snodi fra parentesi quadre: sono gli stretti dei dazi e dividono la rotta in tratti. Disegno: `src/_diag-rotte.html` (pagina di lavoro).
+- **Tratta Boreale**: Uusimaa · East Prussia · Mecklenburg · [Zealand/Scania] · Western Norway · Holland · East Anglia
+- **Rotta del Levante**: East Anglia · Holland · Brittany · Beira · [Andalusia/Al Rif] · Catalonia · [Sicily/Calabria], poi si divide:
+  - Albania · Venetia
+  - Crete · Lower Egypt
+  - Crete · [Eastern Thrace/Hudavendigar] · Crimea
+- **Via delle Spezie**: Upper Egypt · [Eritrea/Yemen], poi si divide:
+  - Kenya
+  - Gujarat · Travancore · Pegu
+  - [Oman/Laristan] · Basra
+- **Seta Orientale**: Bombay · [North Sumatra/Malaya] · Mekong · Guangdong · Fujian · Kansai
+
+### Accesso (utente 2026-12-23)
+- Le quattro rotte sono **aperte da subito**, senza epoche.
+- Si opera solo da un **approdo** o da una **sponda di snodo** elencati sopra. Le altre province costiere non bastano.
+- Lì servono **una struttura attiva: Mercato, Città o Capitale** (la **Fortezza no**) e **una nave in porto**, Nave o Veliero, non dormiente (utente 2026-12-24).
+- Nel regno serve comunque **un Mercato attivo**, anche in un'altra provincia.
+- **Upper Egypt** è un porto per decisione dell'utente (2026-12-24): `PORTI` in `map-anchors.js`, sul Mar Rosso.
+- Se la nave salpa non si commercia finché non torna, ma le voci già aperte restano. Se cade la struttura si chiudono e la custodia torna.
+
+### Visione di rotta (utente 2026-12-23)
+- Il premio per i viaggi lunghi: le province coinvolte nello scambio **escono dalla nebbia** come con una spia. Si vedono proprietario (colore) e risorse, **mai truppe e pedine** (`haze` in `computeVisibleProvinces`).
+- Province coinvolte: gli **approdi e le sponde di snodo lungo il percorso** fra i due Mercati, estremi compresi. Non le limitrofe.
+- Vede **solo chi compra** (chi paga i dazi); chi vende non vede nulla. Su un ordine d'acquisto compra chi l'ha messo. Dura **3 turni** (come la spia); un nuovo scambio la rinnova.
+
+### Contatto diplomatico (utente 2026-12-23)
+- Sulla rotta si commercia anche con regni **non in contatto**.
+- Dopo **3 scambi** sulle rotte fra gli stessi due regni (in qualunque direzione) i due entrano **in contatto**, per sempre: `regniConosciuti`, come dopo un confine o una nave (vedi `DIPLOMAZIA_FEDE.md § Con chi si può trattare`).
+- Per il conto vale al massimo **1 scambio a turno** per coppia di regni: se no basta comprare un lotto da 3 a pezzi.
+
+### Dazi negli stretti (utente 2026-12-23)
+- Ogni rotta è divisa in **tratti** separati dagli **stretti**; ogni Mercato appartiene al tratto del suo mare.
+- Scambio nello stesso tratto: nessun dazio. Fra tratti diversi: un dazio per **ogni stretto attraversato**.
+- **Riscuote** solo chi possiede **entrambe le sponde** dello snodo, con **Città, Fortezza o Capitale** su almeno una. Sponde di regni diversi (o una neutrale): **nessun dazio**, si passa liberi.
+- **Ordini d'acquisto**: i dazi escono dalle monete in custodia e il tetto dell'ordine li **comprende**; se merce + dazi lo superano, da quel Mercato l'ordine non si può evadere.
+- **Paga chi compra**, pedaggio fisso **a scambio** (non a unità); il totale si vede prima di confermare.
+- Livello scelto da chi controlla lo stretto, modificabile nel proprio turno: **Libero 0** (di partenza: il dazio è una facoltà, non un obbligo), **Moderato 50**, **Pesante 100** monete.
+- **Chiuso**: blocco verso un regno preciso (embargo); conta come **aggressione** per lo standing, come la razzia.
+- **Esenzioni**: alleanza → nessun dazio; commercio preferenziale → **un gradino in meno** (100 → 50, 50 → 0).
+- Più snodi sul percorso: i dazi **si sommano** (confermato dall'utente), ognuno al regno che lo controlla. Gli snodi non controllati non costano nulla; i propri nemmeno.
+
+### Dove sta nel codice
+- `js/naval-routes.js` (puro): tracciati, percorsi, prezzi, dazi, visione. Prove: `node scripts/test-naval-routes.js`.
+- `js/game-actions.js`: `navalPlace`, `navalWithdraw`, `buyLot`, `fillOrder`, `setStraitToll`, `setStraitClosed`; `navalQuote` è il preventivo usato da plancia e bot. Scadenze e Mercati persi: `navalSweep`.
+- `navalOn()` accende le rotte: single player e partita online.
+- Stato sul record del regno: `rottaVoci`, `rottaAcquisti`, `rottaVisione`, `rottaScambi`, `rottaDazi`.
+- Per storico, standing e obiettivi conta **1 scambio a turno per coppia** (`commerciCiclo`), se no basta spezzare un lotto.
+- L'embargo non si può mettere a un alleato o a chi ha il commercio preferenziale.
+- **Bot** (`navalMoves`, `navalMarketSite` in `bot.js`): dal 5° turno aprono un Mercato su un approdo se non vi hanno altre strutture, e ci mettono una Nave; evadono ordini, comprano entro il loro prezzo massimo, vendono le eccedenze, mettono dazio Moderato. Non chiudono mai uno snodo.
+
 ### Ancora da decidere
-1. Tracciato delle rotte (Hansa, Levante, Spezie, Seta di mare…), porti toccati, apertura per epoche.
-2. Accesso: Mercato costiero sul mare della rotta; vantaggi del porto storico.
-3. Dazi negli stretti (vedi sotto, in progettazione).
-4. Pirateria: Vascelli che bloccano un tratto (più avanti).
+1. Pirateria: Vascelli che bloccano un tratto (più avanti).
 
 ## Costi costruzioni (fonte: `COSTS` in `js/game-rules.js`)
 | Edificio | Monete | Risorse / soldati |

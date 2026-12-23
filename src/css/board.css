@@ -782,21 +782,13 @@ body.spectating #map-wrapper { box-shadow: inset 0 0 0 2px var(--gold-edge); }
     padding-right: 6px;
 }
 
-/* ---------- il foglio 🕊 lascia scoperta la mappa ----------
-   (richiesta dell'utente) "Intanto, sulla mappa sempre visibile, sarebbe bello
-   fossero evidenziati i confini con regni di giocatori": la diplomazia è
-   l'unico foglio che PARLA con la mappa — passando sopra la scheda di un regno
-   si accendono i suoi confini — e coprirla tutta renderebbe muto quel gesto.
-   Quindi questo foglio si ferma prima, il fondo non si oscura e i clic sulla
-   striscia di mappa scoperta passano. Corona e Mercato restano a tutta visuale:
-   loro con la mappa non c'entrano. */
+/* ---------- fogli che lasciano scoperta la mappa ----------
+   Corona, Obiettivi e Chat si fermano prima: il fondo non si oscura e i clic
+   sulla striscia di mappa passano. Mercato e Diplomazia stanno a tutta visuale
+   perché la mappa ce l'hanno dentro (.sm-host, js/sheet-map.js). */
 
 @media (min-width: 1200px) {
-    .sheet-diplo { right: 38%; }
-    .sheet-diplo .sheet-body.cols,
-    .sheet-diplo .sheet-body.cols:has(.sheet-col.wide) { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
-
-    /* La chat, come la diplomazia, non copre tutta la mappa: si chiacchiera
+    /* La chat non copre tutta la mappa: si chiacchiera
        guardando la partita. È una colonna stretta a sinistra. */
     .sheet-chat { right: 55%; }
 
@@ -1128,12 +1120,12 @@ body.spectating #map-wrapper { box-shadow: inset 0 0 0 2px var(--gold-edge); }
 .bps-r-n {
     display: block;
     color: var(--gold);
-    font-size: 1.05rem;
-    line-height: 1.25;
+    font-size: 1.3rem;
+    line-height: 1.2;
     font-variant-numeric: tabular-nums;
 }
 
-.bps-r-g { display: block; font-size: .72rem; color: var(--ok-soft); }
+.bps-r-g { display: block; font-size: .95rem; color: var(--ok-soft); }
 .bps-r-g.zero { color: var(--parchment-muted); }
 .bps-r-g.neg { color: var(--danger-text); }
 
@@ -3081,7 +3073,6 @@ svg path.state.spied {
     margin-bottom: 11px;
 }
 
-.rel-card.hot { box-shadow: 0 0 0 1px var(--gold-edge) inset; }
 
 .rel-head {
     display: flex;
@@ -3263,7 +3254,7 @@ svg path.state.spied {
     background: linear-gradient(180deg, rgba(120, 88, 48, .5), rgba(0, 0, 0, 0));
 }
 
-/* ---------- il polso del commercio (#bp-market-pulse) ---------- */
+/* ---------- riquadri della linguetta Registro ---------- */
 
 .mk-block {
     background: rgba(20, 14, 9, .55);
@@ -3283,21 +3274,6 @@ svg path.state.spied {
     margin-bottom: 9px;
 }
 
-/* i tre numeri del banco: ricevute, inviate, concluse */
-.mk-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-
-.mk-tile {
-    text-align: center;
-    background: rgba(0, 0, 0, .25);
-    border: 1px solid var(--rule);
-    border-radius: 6px;
-    padding: 8px 4px;
-}
-
-.mk-tile b { display: block; color: var(--gold-coin); font-size: 1.5rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
-.mk-tile.hot b { color: var(--danger-text); }
-.mk-tile i { display: block; font-style: normal; font-size: .72rem; color: var(--parchment-muted); margin-top: 2px; }
-
 /* classifica dei partner: una barra lunga quanto il traffico fatto insieme */
 .mk-rank { display: flex; align-items: center; gap: 9px; padding: 5px 0; }
 .mk-rank .mk-dot { width: 11px; height: 11px; border-radius: 50%; flex: 0 0 auto; border: 1px solid rgba(0,0,0,.5); }
@@ -3305,20 +3281,6 @@ svg path.state.spied {
 .mk-rank .mk-track { flex: 1 1 auto; height: 8px; background: rgba(0, 0, 0, .35); border-radius: 4px; overflow: hidden; }
 .mk-rank .mk-fill { height: 100%; border-radius: 4px; }
 .mk-rank .mk-n { flex: 0 0 auto; font-size: .78rem; color: var(--parchment-muted); font-variant-numeric: tabular-nums; }
-
-/* magazzino: cosa ti avanza e cosa ti manca, per decidere cosa trattare */
-.mk-stock { display: flex; flex-wrap: wrap; gap: 7px; }
-.mk-good {
-    display: flex; align-items: baseline; gap: 5px;
-    background: rgba(0, 0, 0, .25);
-    border: 1px solid var(--rule);
-    border-radius: 6px;
-    padding: 4px 8px;
-    font-size: .82rem;
-    color: var(--parchment-dim);
-}
-.mk-good b { color: var(--gold-coin); font-weight: 400; font-variant-numeric: tabular-nums; }
-.mk-good.zero { opacity: .5; }
 
 /* ============================================================
    COSTI ED EFFETTI — il pop-up (#bp-costs-pop)
@@ -3815,6 +3777,7 @@ body.mobile-lite.lite-build #board-right { max-height: 66%; }
 body.mobile-lite.lite-build #bp-status { padding: 0 10px 6px; }
 body.mobile-lite.lite-build .bps-strip i,
 body.mobile-lite.lite-build #bp-faith-item,
+body.mobile-lite.lite-build .bps-r .stk,
 body.mobile-lite.lite-build .bps-r-g { display: none; }
 body.mobile-lite.lite-build .bps-r {
     display: flex; align-items: center; justify-content: center; gap: 4px;
@@ -4388,3 +4351,259 @@ body.mobile-lite #board-solo-menu { display: none !important; }
 /* guerra: schierato ma non ancora entrato (primo attacco mancante) */
 .bp-war-member.pledged .bp-war-name { font-style: italic; opacity: .75; }
 .bp-war-member.pledged .bp-war-quota { color: var(--parchment-muted); }
+
+/* ROTTE NAVALI: il listino delle cinque merci (js/naval-routes.js) */
+.bp-nave-listino {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 6px;
+    margin: 10px 0;
+}
+.bp-nave-prezzo {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 6px 2px;
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+    font-size: .8rem;
+    color: var(--parchment-muted);
+}
+.bp-nave-prezzo b { font-size: 1.05rem; color: var(--parchment-dim); }
+.bp-nave-prezzo.abbondante b { color: var(--ok-soft); }
+.bp-nave-prezzo.rara b { color: var(--danger-text); }
+.bp-nave-conto { color: var(--parchment-dim); }
+#bp-nave .bp-trade-head.sub { margin-top: 14px; }
+#bp-nave .bp-trade-leg { margin-top: 6px; }
+
+/* ============================================================
+   FOGLI CON LA MAPPA DENTRO — ⚖ Mercato e 🕊 Diplomazia
+   (richiesta dell'utente, 2026-12-24) Striscia dei numeri in alto, mappa a
+   sinistra (js/sheet-map.js), linguette a destra. Sotto i 1100px, come gli
+   altri fogli, tutto si impila e scorre il corpo.
+   ============================================================ */
+.sheet .sheet-body.cols.sm-cols {
+    grid-template-columns: minmax(0, 1.45fr) minmax(330px, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 14px 18px;
+    padding-top: 12px;
+}
+.sm-strip { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1.3fr) repeat(5, minmax(0, 1fr)); gap: 9px; }
+.sheet-diplo .sm-strip { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.sm-left { display: flex; flex-direction: column; gap: 10px; overflow: hidden; padding-right: 0; }
+.sm-right { scrollbar-gutter: stable; }
+
+/* --- tessere della striscia --- */
+.sm-tile {
+    background: rgba(20, 14, 9, .55);
+    border: 1px solid var(--rule-strong);
+    border-radius: 8px;
+    padding: 6px 11px;
+    min-width: 0;
+}
+.sm-tile-top { display: flex; align-items: center; gap: 7px; }
+.sm-tile-n { color: var(--gold); font-size: .9rem; }
+.res-ico { width: 22px; height: 22px; flex: none; }
+.sm-coin { font-size: 1.05rem; line-height: 22px; }
+.sm-tile-num { display: flex; align-items: baseline; gap: 5px; margin-left: auto; white-space: nowrap; }
+.rel-tile .sm-tile-num { margin: 0; }
+.sm-tile-num b { color: var(--gold-coin); font-size: 1.45rem; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.sm-tile-num i { font-style: normal; font-size: .76rem; color: var(--parchment-muted); }
+.sm-tile.zero .sm-tile-num b { color: var(--parchment-muted); }
+.sm-tile.neg .sm-tile-num b { color: var(--danger-text); }
+.sm-tile-gain { margin-left: auto; white-space: nowrap; font-size: .76rem; color: var(--parchment-muted); }
+.sm-tile-gain i { font-style: normal; }
+.sm-tile-gain b { font-size: 1.25rem; color: var(--ok-soft); font-variant-numeric: tabular-nums; }
+.sm-tile.zero .sm-tile-gain b { color: var(--parchment-muted); }
+.sm-tile.neg .sm-tile-gain b { color: var(--danger-text); }
+.sm-stock { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sm-stock i { font-style: normal; font-size: .76rem; color: var(--parchment-muted); }
+.sm-ho b { font-size: 1.7rem; line-height: 1.15; color: var(--gold-coin); }
+.sm-ho i { font-size: .95rem; }
+.sm-tile.over .sm-ho b { color: #e07a5f; }
+/* barra della scorta: pieno = c'è, tratteggio = arriva, rosso = se ne va */
+.stk { position: relative; display: block; height: 7px; margin: 3px 0; border-radius: 4px; overflow: hidden; background: rgba(255, 255, 255, .1); }
+.stk i { position: absolute; left: 0; top: 0; bottom: 0; }
+.stk .su { background: repeating-linear-gradient(135deg, var(--c) 0 3px, transparent 3px 6px); }
+.stk .giu { background: #a8433a; }
+.sm-tile-src { display: flex; flex-wrap: wrap; gap: 0 9px; margin-top: 3px; font-size: .74rem; color: var(--parchment-muted); }
+.sm-tile-src b { font-weight: 600; color: var(--parchment-dim); font-variant-numeric: tabular-nums; }
+
+/* --- la mappa --- */
+.sm-host { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 7px; }
+.sm-bar { display: flex; flex-wrap: wrap; gap: 6px; }
+.sm-gap { flex: 1 1 auto; }
+.sm-chip {
+    background: transparent;
+    border: 1px solid var(--rule-strong);
+    border-radius: 14px;
+    color: var(--parchment-dim);
+    font: inherit;
+    font-size: .8rem;
+    padding: 4px 11px;
+    cursor: pointer;
+}
+.sm-chip:hover { border-color: var(--gold-edge); }
+.sm-chip.on { background: rgba(192, 160, 98, .22); border-color: var(--gold-edge); color: var(--gold-bright); }
+.sm-box { position: relative; flex: 1 1 auto; min-height: 180px; border: 1px solid var(--gold-edge); border-radius: 8px; overflow: hidden; background: #b9ccd1; }
+.sm-svg { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: pan-y; user-select: none; }
+.sm-svg:active { cursor: grabbing; }
+.sm-zoom { position: absolute; right: 8px; top: 8px; display: flex; flex-direction: column; gap: 4px; }
+.sm-zoom button {
+    width: 30px; height: 30px;
+    background: var(--bg-panel);
+    border: 1px solid var(--gold-edge);
+    border-radius: 6px;
+    color: var(--gold);
+    font: inherit;
+    font-size: 1rem;
+    line-height: 1;
+    cursor: pointer;
+}
+.sm-land path { stroke: #7d6c50; stroke-width: .6; stroke-linejoin: round; }
+.sm-land path.mia { stroke: #3a2c18; stroke-width: 1.3; }
+.sm-land path.scelta { stroke: #2b2118; stroke-width: 1.8; }
+.sm-land path.fronte { stroke: #2b2118; stroke-width: 3; }
+.sm-line path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.sm-line .presa { stroke: transparent; stroke-width: 16; }
+.sm-line .bordo { stroke: rgba(20, 13, 6, .7); stroke-width: 0; }
+.sm-line.strada .tratto { stroke: #5a4326; stroke-width: 2; stroke-dasharray: 1 5; }
+.sm-line.nave .tratto { stroke: #2c5a78; stroke-width: 2; stroke-dasharray: 6 5; }
+.sm-line.navale .tratto { stroke-width: 2.4; stroke-dasharray: 8 6; opacity: .8; }
+.sm-line.navale.scelta .tratto { stroke-width: 3.6; opacity: 1; }
+.sm-line.carovana .bordo { stroke-width: 7; }
+.sm-line.carovana .tratto { stroke: #ffd76a; stroke-width: 4; }
+.sm-line.carovana.ferma .tratto { stroke: #d99a5b; stroke-dasharray: 5 7; }
+.sm-line.patto .tratto { stroke-width: 2.6; }
+.sm-line.patto.guerra .tratto { stroke-dasharray: 7 6; }
+.sm-svg .go { cursor: pointer; }
+.sm-mark { font-size: 13px; }
+.sm-mark text { text-anchor: middle; font-weight: 700; font-family: inherit; }
+.sm-mark .fondo { fill: #fbf5e4; stroke: #6f5f45; stroke-width: 1; }
+.sm-mark.off { opacity: .5; }
+.sm-mark .pill { fill: #2b2118; stroke: #6b5b45; stroke-width: 1.6; }
+.sm-mark text.in { fill: #b9e08f; }
+.sm-mark text.out { fill: #ffa08f; }
+.sm-mark.porto path, .sm-mark.porto circle { fill: #f3ead3; stroke: #2b2118; stroke-width: 1.5; }
+.sm-mark.porto.mio circle { fill: rgba(243, 234, 211, .4); stroke: #6b5b45; stroke-width: 2; stroke-dasharray: 4 3; }
+.sm-mark.porto.mio.attivo circle { stroke: #b8860b; stroke-width: 3; stroke-dasharray: none; }
+.sm-mark.regno circle { fill: #f3ead3; stroke-width: 3; }
+.sm-mark.regno.on circle { fill: #ffe9a8; stroke-width: 5; }
+.sm-mark.regno.io circle { fill: #ffe9a8; }
+.sm-mark.regno text { fill: #f3ead3; font-size: 12px; }
+.sm-key { display: flex; flex-wrap: wrap; gap: 3px 14px; font-size: .76rem; color: var(--parchment-muted); }
+.sm-key span { display: inline-flex; align-items: center; gap: 5px; }
+.sm-key i { width: 15px; height: 10px; border-radius: 2px; border: 1px solid rgba(0, 0, 0, .5); }
+.sm-key .k-off { background: #d9d2c2; }
+.sm-key .k-strada, .sm-key .k-navale, .sm-key .k-carovana { height: 0; border: 0; border-radius: 0; width: 20px; }
+.sm-key .k-strada { border-top: 2px dotted #c9a878; }
+.sm-key .k-navale { border-top: 2px dashed #9fc0d0; }
+.sm-key .k-carovana { border-top: 4px solid #ffd76a; }
+.sm-key .in { color: var(--ok-soft); }
+.sm-key .out { color: var(--danger-text); }
+
+/* --- le città, sotto la mappa --- */
+#bp-market-cities { flex: 0 0 auto; }
+#bp-market-cities .bp-title { margin: 0 0 6px; padding-bottom: 3px; }
+#bp-market-cities .bp-title-hint { display: inline; margin-left: 8px; }
+.sm-cities { display: grid; grid-template-columns: repeat(auto-fill, minmax(205px, 1fr)); gap: 6px; max-height: 116px; overflow-y: auto; }
+.sm-city {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 8px; align-items: center;
+    background: rgba(20, 14, 9, .55);
+    border: 1px solid var(--rule-strong);
+    border-radius: 7px;
+    padding: 5px 9px;
+    font: inherit;
+    text-align: left;
+    color: var(--parchment-dim);
+    cursor: pointer;
+    min-width: 0;
+}
+.sm-city:hover:not(:disabled) { border-color: var(--gold-edge); }
+.sm-city:disabled { cursor: default; }
+.sm-city-n { color: var(--gold); font-size: .9rem; grid-column: 1 / -1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sm-city-oro { font-size: .76rem; color: var(--parchment-muted); }
+.sm-spec { display: inline-flex; align-items: center; gap: 5px; font-size: .78rem; color: var(--ok-soft); }
+.sm-spec .res-ico { width: 17px; height: 17px; }
+.sm-spec.off { color: var(--parchment-muted); }
+.sm-spec.todo { color: var(--gold-bright); }
+.sm-spec.bad { color: var(--danger-text); }
+
+/* --- le linguette --- */
+.sm-tabs { position: sticky; top: 0; z-index: 2; display: flex; gap: 4px; background: var(--bg-panel-solid); border-bottom: 1px solid var(--gold-edge); }
+.sheet-market .sm-tabs { background: #32251a; }
+.sm-tab {
+    flex: 1 1 auto;
+    background: transparent;
+    border: 0;
+    border-bottom: 3px solid transparent;
+    color: var(--parchment-muted);
+    font: inherit;
+    font-size: .95rem;
+    padding: 8px 6px;
+    cursor: pointer;
+}
+.sm-tab:hover { color: var(--gold); }
+.sm-tab.on { color: var(--gold-bright); border-bottom-color: var(--gold-coin); }
+.sm-tab:focus-visible, .sm-chip:focus-visible, .sm-city:focus-visible, .rel-head:focus-visible,
+.rel-type:focus-visible, .rel-tile:focus-visible, .sm-zoom button:focus-visible { outline: 2px solid var(--gold-bright); outline-offset: -2px; }
+
+/* --- i regni della Diplomazia --- */
+.rel-tile { font: inherit; text-align: left; cursor: pointer; display: flex; align-items: center; gap: 9px; }
+.rel-tile:hover { border-color: var(--gold-edge); }
+.rel-tile.allied b { color: var(--ok-soft); }
+.rel-tile.hostile b, .rel-tile.guerra b { color: var(--danger-text); }
+.rel-tile.hot { border-color: var(--gold-coin); }
+#bp-relations .rel-card { padding: 0 13px; margin: 8px 0 0; scroll-margin-top: 46px; }
+#bp-relations .bp-trade-row { flex-wrap: nowrap; align-items: stretch; margin-top: 9px !important; }
+#bp-relations .bp-trade-row .bp-trade-sel { flex: 1 1 0; min-width: 0; }
+#bp-relations .bp-trade-row .bp-mini { flex: none; width: auto; min-width: 11.5em; height: auto; white-space: nowrap; }
+#bp-relations .rel-card.open { padding-bottom: 13px; border-color: var(--gold-edge); }
+button.rel-head {
+    width: 100%;
+    align-items: center;
+    margin: 0;
+    padding: 9px 0;
+    background: transparent;
+    border: 0;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+button.rel-head .rel-level { margin: 0; flex: none; }
+button.rel-head .rel-score { min-width: 2.4em; text-align: right; }
+.rel-icos { display: inline-flex; gap: 4px; flex: none; font-size: .9rem; color: var(--parchment-muted); }
+.rel-propose { margin-top: 12px; padding-top: 9px; border-top: 1px solid var(--rule); }
+.rel-sub { color: var(--gold); font-size: .92rem; margin-bottom: 7px; }
+.rel-types { display: flex; flex-wrap: wrap; gap: 6px; }
+.rel-type {
+    background: rgba(0, 0, 0, .22);
+    border: 1px solid var(--rule-strong);
+    border-radius: 7px;
+    color: var(--parchment-dim);
+    font: inherit;
+    font-size: .82rem;
+    padding: 6px 9px;
+    cursor: pointer;
+}
+.rel-type.no { opacity: .5; }
+.rel-type.on { border-color: var(--gold-coin); color: var(--gold-bright); opacity: 1; }
+
+@media (max-width: 1100px), (max-height: 620px) {
+    .sm-strip { margin-bottom: 14px; }
+    .sheet-market .sm-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .sm-left { display: block; }
+    .sm-box { height: min(56vh, 460px); }
+    .sm-cities { max-height: none; }
+}
+@media (max-width: 820px) {
+    .sheet.sheet-market .sm-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+    .sheet-diplo .sm-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .sheet-market .sm-strip .sm-tile:first-child { grid-column: 1 / -1; }
+    .sheet-market .sm-strip .sm-tile:not(:first-child) .sm-tile-gain i { display: none; }
+    .sm-gap { flex-basis: 100%; }
+    .rel-tile { flex-direction: column; align-items: flex-start; gap: 0; }
+    .sm-zoom button { width: 40px; height: 40px; }
+    .sm-chip { padding: 8px 13px; }
+    .sm-tab { padding: 12px 4px; }
+}

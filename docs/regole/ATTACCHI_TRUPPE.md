@@ -34,6 +34,7 @@
 ## Spostamento finale (`moveArmed`)
 - Solo nella fase `sposta`: trascina truppe da A a B adiacente o via nave.
 - Dal ciclo III: **3 Tipo A** (confinante o nave, max 5 uomini) **oppure 1 Tipo B** a catena (non confinante, senza limite). Il banner di conferma dice «Ne hai altri N» (A) o «Non hai altri spostamenti» (B).
+- **In nave** (regola dell'utente 2026-12-23): verso una propria costa fino a 5 uomini è Tipo A (3 viaggi, una nave ciascuno); **oltre 5, fino al carico delle navi, è Tipo B** (`_traversata` in `finalMove`), l'unico spostamento del turno. Tetto per la plancia: `GameActions.moveCap`. Verso un alleato sempre max 5.
 - **Generale** (`finalMove(..., conGenerale)`): con lui un Tipo A non ha il tetto di 5; può fare **2 spostamenti di fila** (conto in `player.generaliMossi`, azzerato a inizio turno), ognuno fra i 3 del turno. Mai a catena, mai verso un alleato o dove c'è già un Generale.
 - Conquista: il Generale della provincia presa cade con lei (non passa al vincitore).
 - **In attacco** (`attack(..., conGenerale)`, regola dell'utente 2026-12-02): il Generale della partenza può guidare l'assalto, vale **+2 uomini** (`genA` in `battle.js`) e cade **per ultimo** — muore solo se non torna nessuno (rotta totale, sbarco perso). Vinta la provincia avanza, respinto rientra. Bot: non lo usano ancora.
@@ -44,7 +45,7 @@
 ## Cannoni (dal ciclo V, turno 41)
 - Quota di `soldato` come i Cavalieri (`data-cann` su `app.js`, non un `PIECES` a sé): `cannOf`/`cannEngaged`/`addCann` nel motore.
 - Costo: 400 monete + 1 Pietra + 2 Argilla (`COSTS.cannone`). Nessun limite per provincia, nessun prerequisito.
-- Valore (`battle.js`, `cannonAttackValue`/`cannonDefenceValue`): 2 fanti in campo aperto, 1,5 in terreno chiuso; **3 contro Città/Capitale, 3,5 contro Fortezza** — l'unica truppa che le mura RAFFORZANO invece di frenare (`Math.max(campo, mura)`, al contrario del Cavaliere che usa `Math.min`). In difesa vale sempre 1,5.
+- Valore (`battle.js`, `cannonAttackValue`/`cannonDefenceValue`): 2,5 fanti in campo aperto, 2 in terreno chiuso (utente 2026-12-23); **3 contro Città/Capitale, 3,5 contro Fortezza** — l'unica truppa che le mura RAFFORZANO invece di frenare (`Math.max(campo, mura)`, al contrario del Cavaliere che usa `Math.min`). In difesa vale sempre 2.
 - **Resta a casa di default** (regola dell'utente): a differenza dei Cavalieri (che partono per primi se non scelti), un Cannone marcia solo se il giocatore lo sceglie esplicitamente nel cursore d'ordine (`cannWanted` in `GameRules.troopsLeaving`). Stesso principio su attacco, spostamento, corpi di spedizione, conquista (UI a 3 reparti in `player-board.js`: fanti/cavalieri/cannoni).
 - **Spostamento** **[REGOLA, utente 2026-12-14]**: il cannone si sposta solo con uno spostamento **Tipo A** verso una provincia **confinante via terra**, e **una volta sola a turno** (`player.cannoniMossi`, azzerato in `beginTurn`; `cannonMoveFail`/`cannonsFree` in `game-actions.js`). Niente spostamento a catena (Tipo B), niente corpo di spedizione, niente nave.
 - **Immune alla Peste** (`plagueVictims` lo esclude dal lotto dei morti) e **niente consumo di Grano/Bestiame** (`upkeepInventory` lo sottrae dal conto dei fanti): è una macchina, non un uomo.

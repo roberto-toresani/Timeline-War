@@ -185,17 +185,18 @@
     // (vale meno contro Città/Fortezza); il cannone è fatto apposta per
     // sfondarle, quindi le mura lo rendono PIÙ forte, non meno. Stesso schema di
     // KNIGHT_*, segno invertito sulla componente mura.
-    //   attacco in campo aperto 2,0 fanti · in terreno chiuso 1,5 (un pezzo
+    //   attacco in campo aperto 2,5 fanti · in terreno chiuso 2 (un pezzo
     //   fisso soffre meno la marcia di un cavaliere, ma non è comunque agile)
     //   assalto a Città/Capitale 3,0 · a Fortezza 3,5 — l'unica truppa che le
     //   mura rafforzano invece di frenare.
-    //   in DIFESA vale 1,5: una batteria che para il colpo, non solo lo tira.
-    const CANNON_VALUE = 2.0;      // in attacco, in campo aperto
+    //   in DIFESA vale 2: una batteria che para il colpo, non solo lo tira.
+    //   (campo e difesa alzati dall'utente il 2026-12-23: erano 2 / 1,5 / 1,5)
+    const CANNON_VALUE = 2.5;      // in attacco, in campo aperto
     const CANNON_VS_CITY = 3.0;    // all'assalto di una Città o di una Capitale
     const CANNON_VS_FORT = 3.5;    // all'assalto di una Fortezza
-    const CANNON_DEFENCE = 1.5;    // in difesa, ovunque
+    const CANNON_DEFENCE = 2.0;    // in difesa, ovunque
 
-    const CANNON_TERRAIN = { aperto: CANNON_VALUE, chiuso: 1.5 };
+    const CANNON_TERRAIN = { aperto: CANNON_VALUE, chiuso: 2.0 };
     function cannonTerrain(terreno) {
         const t = CANNON_TERRAIN[terreno];
         return t > 0 ? t : CANNON_VALUE;

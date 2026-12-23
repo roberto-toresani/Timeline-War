@@ -5,7 +5,7 @@
 - **Colonna del turno a destra** (`#board-right`, `--turn-col`): linguetta, aperta/chiusa.
 - **Dock** (`#board-dock`, dentro la cornice mappa): pulsanti che aprono fogli a tutta visuale.
 - **Fogli** (`#board-sheets`, `showSheet()`): 👑 Corona, 🕊 Diplomazia, ⚖ Mercato. Esc chiude.
-  - **Diplomazia** è `peek` (non copre la mappa): passando sopra scheda regno si accendono i confini.
+  - Corona, Obiettivi e Chat sono `peek` (non coprono la mappa). Mercato e Diplomazia stanno a tutta visuale: la mappa ce l'hanno dentro.
 - **Pop-up costi** (`#bp-costs-pop` 📜): apribile/richiudibile in qualsiasi momento, anche sopra un foglio.
 
 ## Comandi dalla mappa
@@ -58,8 +58,19 @@
 
 ## Fogli
 - **👑 Corona**: Popolarità + obiettivi (sinistra, `#board-left` / `.bp-crown`), regno in numeri + regni in gioco + registro IA (destra).
-- **🕊 Diplomazia**: standing per scheda-regno + pannello araldi a destra.
-- **⚖ Mercato**: commerci + banca. Comandi accesi in tutto il proprio turno, in qualunque fase (come 🕊).
+- **⚖ Mercato** e **🕊 Diplomazia** (rivisti 2026-12-24) hanno la stessa struttura `.sm-cols`: striscia dei numeri
+  in alto, mappa a sinistra, linguette a destra (`sheetTabs`). Sotto i 1100px si impilano.
+  - **Mercato**: striscia = resa a turno di oro e risorse, con la provenienza di ogni unità
+    (`GameActions.productionForecast`, stessi conti di `beginTurn`); in grande la scorta col tetto, in alto
+    quanto entra o esce (`stockForecast`: raccolto, carovane, mantenimento in scadenza; niente somma finale) e la barra
+    (pieno = c'è, tratteggio = arriva, rosso = se ne va). Stessi numeri nel riquadro Magazzino del cruscotto; mappa = risorse (spente se non collegate),
+    città e specializzazione, strade, carovane con le merci, rotte navali con lotti ▲ e ordini ▼; sotto, le città
+    (clic = scheda città). Linguette: Scambi · Carovane · Mare (solo `navalOn`) · Registro.
+    Comandi accesi in tutto il proprio turno, in qualunque fase.
+  - **Diplomazia**: mappa colorata secondo il rapporto (`standing`), fili dei patti e delle guerre. Linguette:
+    Regni (clic = scheda con patti, proposta, concessioni, rinforzi, fronti) · Araldi · Guerre.
+  - **La mappa** è `js/sheet-map.js`: copia le province una volta sola, senza `id` né `class="state"`, e a ogni render
+    cambia solo i riempimenti. La nebbia la applica chi chiama (`R.isVisible`).
 
 ## Confini sulla mappa
 - `Risiko.markBorders` su layer `#border-marks` (separato da `#order-marks`).

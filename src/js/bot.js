@@ -1209,8 +1209,10 @@
         const rete = GA().connectedOf(player);
         const buone = prov.filter(p => rete.has(p.id));
         const pool = buone.length ? buone : prov;
+        // Un Mercato su una ROTTA NAVALE rende di più: a pari sicurezza vince.
+        const rotta = id => (type === 'mercato' && GA().navalOn && GA().navalOn() && root.NavalRoutes.routesAt(id).length) ? 0 : 1;
         return pool.slice().sort((a, b) =>
-            (kingdomBorder(player, a.id) - kingdomBorder(player, b.id)) || (a.minaccia - b.minaccia))[0] || null;
+            (kingdomBorder(player, a.id) - kingdomBorder(player, b.id)) || (rotta(a.id) - rotta(b.id)) || (a.minaccia - b.minaccia))[0] || null;
     }
     // 1 se la provincia confina con un regno (non in pace con noi), 0 se no.
     function kingdomBorder(player, id) {
@@ -1802,6 +1804,11 @@
             if ((scorte.legno || 0) < serveLegno) need.legno = Math.max(need.legno, 0.9);
         }
 
+        // ...e così la nave che apre la ROTTA NAVALE a chi ha già struttura e Mercato.
+        if (((scorte.legno || 0) < ((GR().COSTS[BOAT] || {}).legno || 3)) && navalShipSite(player)) {
+            need.legno = Math.max(need.legno, 0.7);
+        }
+
         // Il LEGNAME DEL VELIERO: un regno COLONIALE (js/doctrines.js) ne vuole
         // dieci per la rotta lunga (§9.2), e il Veliero non sta in `s.build` più
         // di quanto ci stia la barca. Senza questa riga il Portogallo aspetterebbe
@@ -1907,6 +1914,92 @@
             }
         });
         return mosse;
+    }
+
+    // Dove aprire il Mercato di rotta: solo con l'oro che avanza oltre la
+    // prossima costruzione e coi soldati oltre il presidio, lontano dai regni
+    // ostili se si può.
+    const NAVAL_FROM_AGE = 5;
+    function navalMarketSite(player, s, og) {
+        if (!GA().navalOn || !GA().navalOn() || !R().getCapitalPathFor(player)) return null;
+        if (R().turn() - (player.nato || 1) < NAVAL_FROM_AGE) return null;
+        // Una struttura su una rotta c'è già (anche la Capitale): basta la nave.
+        if (GA().navalPorts(player).some(x => x.manca !== 'struttura')) return null;
+        const costo = GR().COSTS.mercato;
+        if ((player.monete || 0) < (costo.monete || 0) + Math.min(400, coinReserve(player, s, og))) return null;
+        const sito = survey(player).filter(p => {
+            const u = root.NavalRoutes.routesAt(p.id).length ? unitsAt(p.id) : null;
+            return u && !u.capitale && !u.citta && !u.fortezza && !u.mercato &&
+                p.mobili >= (costo.soldati || 0) && canBuild(player, 'mercato', p.id);
+        }).sort((a, b) => (kingdomBorder(player, a.id) - kingdomBorder(player, b.id)) || (a.minaccia - b.minaccia))[0];
+        return sito ? sito.id : null;
+    }
+
+    // La NAVE del mercante: se l'unica cosa che manca a un approdo è lo scafo.
+    function navalShipSite(player) {
+        if (!GA().navalOn || !GA().navalOn() || !GA().hasMarket(player) || GA().navalMarkets(player).length) return null;
+        const porti = new Set(GA().navalPorts(player).filter(x => x.manca === 'nave').map(x => x.id));
+        const serve = (GR().COSTS[BOAT] || {}).soldati || 1;
+        const sito = survey(player).filter(p => porti.has(p.id) && p.mobili >= serve)
+            .sort((a, b) => a.minaccia - b.minaccia)[0];
+        return sito ? sito.id : null;
+    }
+
+    // ROTTE NAVALI (js/naval-routes.js): il bot fa il mercante con poche regole.
+    //   evade gli ordini con quel che gli avanza; compra dai lotti quel che gli
+    //   manca, se merce e dazi stanno nel suo prezzo massimo; mette in vendita le
+    //   eccedenze; ordina quel che nessuno vende; tiene un dazio moderato.
+    // Ogni mossa rilegge scorte e listino: la precedente li ha cambiati.
+    function* navalMoves(player, s, st, og) {
+        if (!GA().navalOn || !GA().navalOn()) return;
+        for (const nodo of GA().straitsHeld(player)) {
+            if (!(player.rottaDazi || {})[nodo]) yield GA().setStraitToll(player, nodo, 50);
+        }
+        const mercati = GA().navalMarkets(player);
+        if (!mercati.length) return;
+        const N = root.NavalRoutes;
+        const ho = k => (player.scorte || {})[k] || 0;
+        const need = () => resourceNeed(player, s, st, og);
+        const altrui = tipo => GA().navalBoard().filter(x => x.v.tipo === tipo && x.owner.id !== player.id);
+
+        for (const x of altrui('ordine')) {
+            const n = Math.min(x.v.n, ho(x.v.res) - 2);
+            if (n > 0 && need()[x.v.res] < 0.3 && GA().navalQuote(player, x.v.id, n).ok) yield GA().fillOrder(player, x.v.id, n);
+        }
+
+        const riserva = coinReserve(player, s, og);
+        const mancano = GR().RES.filter(k => need()[k] > 0.3 && ho(k) < 3).sort((a, b) => need()[b] - need()[a]);
+        for (const k of mancano) {
+            let best = null;
+            altrui('lotto').filter(x => x.v.res === k).forEach(x => {
+                const n = Math.min(x.v.n, 3);
+                ['monete'].concat(x.v.accetta || []).forEach(paga => {
+                    if (paga !== 'monete' && need()[paga] >= 0.3) return;
+                    const q = GA().navalQuote(player, x.v.id, n, paga);
+                    if (!q.ok) return;
+                    const oro = q.pago.monete + q.viaggio.totale;
+                    if (oro && (player.monete || 0) - oro < riserva) return;
+                    // La merce che avanza vale poco per chi la dà: metà del prezzo.
+                    const costo = oro + (q.pago.res ? q.pago.n * 50 : 0);
+                    if (costo <= n * prezzoMax(player, k, need()) && (!best || costo < best.costo)) best = { id: x.v.id, n, paga, costo };
+                });
+            });
+            if (best) yield GA().buyLot(player, best.id, best.n, best.paga);
+        }
+
+        // Al più due voci proprie alla volta, una nuova per tipo a turno.
+        const mie = () => player.rottaVoci || [];
+        const rottaDi = m => N.routesAt(m)[Math.floor(Math.random() * N.routesAt(m).length)];
+        const posto = mercati[Math.floor(Math.random() * mercati.length)];
+        const merce = GR().RES.filter(k => ho(k) >= 4 && need()[k] < 0.3).sort((a, b) => ho(b) - ho(a))[0];
+        if (merce && mie().length < 2 && !mie().some(v => v.tipo === 'lotto' && v.res === merce)) {
+            const accetta = GR().RES.filter(k => k !== merce && ho(k) < 6).sort((a, b) => need()[b] - need()[a]).slice(0, N.MAX_ACCETTA);
+            yield GA().navalPlace(player, { tipo: 'lotto', rotta: rottaDi(posto), prov: posto, res: merce, n: Math.min(5, ho(merce) - 2), accetta });
+        }
+        const cerco = mancano.find(k => ho(k) < 3 && !mie().some(v => v.tipo === 'ordine' && v.res === k));
+        if (cerco && mie().length < 2 && (player.monete || 0) - riserva >= 300) {
+            yield GA().navalPlace(player, { tipo: 'ordine', rotta: rottaDi(posto), prov: posto, res: cerco, n: 2, max: 150 });
+        }
     }
 
     // PROPONE carovane agli altri regni (§7). Prima ne partiva UNA sola, verso un
@@ -3774,6 +3867,11 @@
         yield* advanceTo(player, 'costruisci');
 
         // --- FASE 2 · costruzioni ---
+        // ROTTE NAVALI per prime: dopo la banca (2:1) e i cantieri non resterebbe
+        // merce da vendere, e la rotta paga meglio della banca.
+        if (GA().phaseOf(player) === 'costruisci') {
+            for (const res of navalMoves(player, s, st, og)) yield res;
+        }
         let costruite = GA().phaseOf(player) === 'costruisci' ? 0 : 99;
 
         // La banca PRIMA di costruire (§7): il Mercato esiste per comprare la
@@ -3843,6 +3941,14 @@
             yield GA().build(player, sito.id, type);
             costruite++;
         }
+        // Il MERCATO DI ROTTA: chi possiede un approdo o una sponda e non ha
+        // ancora un Mercato lì ne apre uno, anche se è il secondo.
+        if (costruite < 3) {
+            const porto = navalMarketSite(player, s, og);
+            if (porto) { yield GA().build(player, porto, 'mercato'); costruite++; }
+        }
+        const molo = navalShipSite(player);
+        if (molo && canBuild(player, BOAT, molo)) yield GA().build(player, molo, BOAT);
 
         // Migliorie civiche (§6.1): dopo gli edifici veri, le eccedenze di risorsa
         // vanno in Sanità/Felicità sulla Capitale — Benessere a poco prezzo.

@@ -817,6 +817,7 @@
             pl.temporanei = {};
             pl.offerte = [];
             pl.spie = [];
+            ['rottaVoci', 'rottaAcquisti', 'rottaVisione', 'rottaScambi', 'rottaDazi'].forEach(k => { delete pl[k]; });
             // MAGAZZINO E MANUTENZIONE: si riparte dal livello 1, senza debiti
             // né strutture dormienti.
             pl.magazzino = 1;
@@ -1499,6 +1500,8 @@
             // ...le carovane delle rotte commerciali partono (§7): scambio di merci,
             // +50 monete a testa, razzie dei terzi, corridoi interrotti.
             runTradeRoutes(turnoPrima);
+            // ...lotti e ordini delle rotte navali scaduti tornano a casa.
+            navalSweep(true);
             // ...e i gridi d'aiuto rimasti senza risposta si spengono (§Diplomazia).
             expireHelpRequests();
             // Aggiorna ULTIMO CONFINE (§2A ciclo 3) e REGNI CONOSCIUTI (§3 ciclo 3):
@@ -3329,9 +3332,9 @@
         if (type === 'cannone') {
             const cann = E().cann(path);
             return done('+1 cannone in ' + R().provinceLabel(path) + ' (' + cann +
-                ' in tutto): vale 2 fanti in campo aperto, 1,5 in terreno chiuso, e contro le mura vale ancora ' +
+                ' in tutto): vale 2,5 fanti in campo aperto, 2 in terreno chiuso, e contro le mura vale ancora ' +
                 'più di un fante (3 contro Città/Capitale, 3,5 contro una Fortezza) — l\'unica truppa che le mura ' +
-                'rafforzano invece di frenare. In difesa vale 1,5. Resta a guarnigione finché non scegli di mandarlo: ' +
+                'rafforzano invece di frenare. In difesa vale 2. Resta a guarnigione finché non scegli di mandarlo: ' +
                 'in attacco e negli spostamenti scegli quanti fanti e quanti cannoni muovere.',
                 { prov: provId });
         }
@@ -3514,6 +3517,55 @@
         }
         if (seaOk) geoCache[capitalId] = dist;
         return dist;
+    }
+
+    // IL BILANCIO DEL PROSSIMO TURNO (foglio ⚖ Mercato): gli stessi conti di
+    // beginTurn, senza toccare lo stato. Per ogni voce dice da dove viene.
+    //   risorse[k] = { province, citta, popolarita, rotte, totale }
+    //   monete     = { tasse, rotte, totale }
+    // Le rotte contano solo se la carovana arriva; la peste non si prevede.
+    function productionForecast(player) {
+        const paths = E().ownedPaths(player.name);
+        const hubs = paths.filter(p => E().countPiece(p, 'capitale') > 0 || E().countPiece(p, 'citta') > 0).map(p => p.id);
+        const capital = R().getCapitalPathFor(player);
+        const collegate = connectedOf(player);
+        const pop = capital ? R().computePopularity(player, capital, collegate).totale : null;
+        const rep = cityReport(player);
+        const conto = livello => GR().turnProduction(snapshotOf(player), collegate, unitsOf(paths), player.tassazione,
+            livello, null, policyContext(player, R().turn() + 1), dormantMap(player), rep ? cityTaxMap(rep) : null);
+        const prod = conto(pop), nuda = conto(null);
+        const rotte = KingdomStats.routeIncome(player, GR().ROUTE_BONUS || 0);
+        const spec = {};
+        (rep ? rep.list : []).forEach(c => { if (c.resa) spec[c.resa.risorsa] = (spec[c.resa.risorsa] || 0) + c.resa.qty; });
+        const risorse = {};
+        GR().RES.forEach(k => {
+            const v = { province: nuda.risorse[k], popolarita: prod.risorse[k] - nuda.risorse[k], citta: spec[k] || 0, rotte: rotte.risorse[k] || 0 };
+            v.totale = v.province + v.popolarita + v.citta + v.rotte;
+            risorse[k] = v;
+        });
+        return {
+            risorse, collegate, citta: rep, livelloPop: pop,
+            monete: { tasse: prod.monete, rotte: rotte.monete, totale: prod.monete + rotte.monete },
+            mare: seaLinksOf(paths, hubs)
+        };
+    }
+
+    // LA SCORTA AL PROSSIMO RACCOLTO (tessere del Mercato e riquadro Magazzino).
+    // In ordine, come farà il motore: a fine turno si vende l'eccedenza oltre il
+    // tetto, poi arriva il raccolto (e le carovane), poi si paga il mantenimento
+    // che scade in quel turno. È una stima: non conta quel che si spende prima.
+    function stockForecast(player, prev) {
+        const f = prev || productionForecast(player);
+        const T = R().turn(), turno = player.beginStamp === T ? T + 1 : T;
+        const cap = warehouseCapOf(player), paga = GR().emptyScorte(), risorse = {};
+        upkeepForecast(player).conti.filter(c => c.turno === turno).forEach(c =>
+            GR().RES.forEach(k => { paga[k] += c.risorse[k] || 0; }));
+        GR().RES.forEach(k => {
+            const ho = (player.scorte && player.scorte[k]) || 0, arriva = f.risorse[k].totale;
+            const eccesso = Math.max(0, ho - cap);
+            risorse[k] = { ho, eccesso, arriva, paga: paga[k], stima: Math.max(0, ho - eccesso + arriva - paga[k]) };
+        });
+        return { turno, cap, risorse };
     }
 
     // Fotografia delle città del regno: popolarità, passi dalla Capitale, Fedeltà,
@@ -4481,6 +4533,7 @@
                 tolte++;
             });
         });
+        navalSweep(false);   // e le voci di rotta navale rimaste senza Mercato
         return tolte;
     }
 
@@ -4839,6 +4892,342 @@
         // I flag di razzia valgono un solo giro: ora si azzerano per tutti.
         R().players().forEach(p => { p.razzieRotte = []; });
         return esiti;
+    }
+
+    // ============================================================
+    // ROTTE NAVALI (docs/regole/MERCATI_COMMERCI.md): il mercato di rotta.
+    // Le regole pure (percorsi, prezzi, dazi) stanno in js/naval-routes.js.
+    // Tutto vive sul record del regno, creato solo quando serve:
+    //   rottaVoci     [{ id, rotta, prov, tipo:'lotto'|'ordine', res, n, turno,
+    //                    accetta:[res] | max }]  merce e monete GIÀ in custodia
+    //   rottaAcquisti [{ rotta, res, n, turno }]  la domanda recente
+    //   rottaVisione  [{ prov:[ids], turno }]     cosa ha scoperto comprando
+    //   rottaScambi   { idRegno: { n, turno } }   scambi verso il contatto
+    //   rottaDazi     { snodo: { livello, chiusi:[idRegno] } }
+    // Attive sia in solitaria sia nella partita online (utente 2026-12-24).
+    // ============================================================
+    const NR = () => root.NavalRoutes;
+    function navalOn() { return !!NR(); }
+    function navalList(player, campo) {
+        if (!Array.isArray(player[campo])) player[campo] = [];
+        return player[campo];
+    }
+    // Che cosa manca a un approdo del regno per commerciare: '' se niente.
+    // Servono un Mercato attivo ovunque nel regno, una struttura attiva qui
+    // (Mercato, Città o Capitale; la Fortezza no) e una nave in porto.
+    function navalPort(player, path) {
+        const qui = NR().STRUTTURE.filter(t => E().countPiece(path, t) > 0);
+        if (!qui.length) return 'struttura';
+        if (!qui.some(t => !isDormant(player, path.id, t))) return 'dormiente';
+        if (!hullsOf(path).length) return 'nave';
+        return '';
+    }
+    // Le province del regno toccate da una rotta: [{ id, manca }].
+    function navalPorts(player) {
+        if (!navalOn()) return [];
+        return E().ownedPaths(player.name).filter(p => NR().routesAt(p.id).length)
+            .map(p => ({ id: p.id, manca: navalPort(player, p) }));
+    }
+    // Gli approdi da cui il regno può commerciare (tutti, o su una rotta).
+    function navalMarkets(player, rotta) {
+        const ok = navalPorts(player).filter(x => !x.manca).map(x => x.id)
+            .filter(id => !rotta || NR().routesAt(id).indexOf(rotta) >= 0);
+        return ok.length && marketPaths(player).length ? ok : [];
+    }
+    // Tutte le voci aperte, con il regno che le ha messe.
+    function navalBoard(rotta) {
+        const out = [];
+        R().players().forEach(owner => (owner.rottaVoci || []).forEach(v => {
+            if (!rotta || v.rotta === rotta) out.push({ v, owner });
+        }));
+        return out;
+    }
+    function navalMarket(rotta, res) {
+        const acquisti = [];
+        R().players().forEach(p => (p.rottaAcquisti || []).forEach(q => acquisti.push(q)));
+        return NR().market(rotta, res, navalBoard(rotta).map(x => x.v), acquisti, R().turn());
+    }
+    // Chi controlla uno snodo: un solo regno su ENTRAMBE le sponde, con Città,
+    // Fortezza o Capitale su almeno una. Altrimenti null: si passa liberi.
+    function straitOwner(snodo) {
+        const s = NR().SNODI[snodo];
+        const sponde = s ? s.sponde.map(id => E().path(id)) : [];
+        if (sponde.length !== 2 || sponde.some(p => !p)) return null;
+        const nome = E().owner(sponde[0]);
+        if (!nome || nome !== E().owner(sponde[1])) return null;
+        if (!sponde.some(p => ['citta', 'fortezza', 'capitale'].some(t => E().countPiece(p, t) > 0))) return null;
+        return R().players().find(p => p.name === nome) || null;
+    }
+    function straitToll(player, snodo) {
+        const d = (player.rottaDazi || {})[snodo] || {};
+        return { livello: d.livello || 0, chiusi: d.chiusi || [] };
+    }
+    function straitsHeld(player) {
+        return navalOn() ? Object.keys(NR().SNODI).filter(s => { const o = straitOwner(s); return !!o && o.id === player.id; }) : [];
+    }
+    // Il viaggio della merce fra due Mercati: dazi da pagare e snodi chiusi.
+    function navalPassage(rotta, buyer, provB, seller, provS) {
+        const via = NR().path(rotta, provB, provS);
+        if (!via) return null;
+        const dazi = [];
+        let chiuso = null;
+        via.snodi.forEach(s => {
+            const capo = straitOwner(s);
+            if (!capo) return;
+            const t = straitToll(capo, s);
+            if ([buyer, seller].some(k => t.chiusi.some(id => String(id) === String(k.id)))) chiuso = chiuso || { snodo: s, capo };
+            const rapporto = capo.id === buyer.id ? 'suo'
+                : D().areAllied(capo, buyer) ? 'alleanza'
+                : D().allowsTradeRoute(capo, buyer) ? 'commercio' : null;
+            const n = NR().toll(t.livello, rapporto);
+            if (n) dazi.push({ snodo: s, capo, n });
+        });
+        return { prov: via.prov, snodi: via.snodi, dazi, chiuso, totale: dazi.reduce((a, x) => a + x.n, 0) };
+    }
+    // Il viaggio migliore per `player` verso una voce, fra i Mercati che ha sulla
+    // rotta: aperto prima di chiuso, poi il dazio minore, poi più mappa scoperta.
+    function navalBest(player, x) {
+        const compra = x.v.tipo === 'lotto';
+        return navalMarkets(player, x.v.rotta).map(m => compra
+            ? navalPassage(x.v.rotta, player, m, x.owner, x.v.prov)
+            : navalPassage(x.v.rotta, x.owner, x.v.prov, player, m))
+            .filter(Boolean)
+            .sort((a, b) => (!!a.chiuso - !!b.chiuso) || (a.totale - b.totale) || (b.prov.length - a.prov.length))[0] || null;
+    }
+
+    // IL PREVENTIVO di uno scambio, usato da plancia, bot e azione: comprare `n`
+    // unità di un lotto pagando in `paga` ('monete' o una risorsa accettata),
+    // oppure evadere `n` unità di un ordine. Non muta niente.
+    function navalQuote(player, voceId, n, paga) {
+        if (!navalOn()) return fail('Le rotte navali non sono attive in questa partita.');
+        const x = navalBoard().find(y => y.v.id === voceId);
+        if (!x) return fail('Questa voce non è più sulla rotta.');
+        const v = x.v;
+        n = Math.floor(n || 0);
+        if (x.owner.id === player.id) return fail('È una voce tua: puoi solo ritirarla.');
+        if (n < 1 || n > v.n) return fail('Scegli da 1 a ' + v.n + ' unità.');
+        const viaggio = navalBest(player, x);
+        if (!viaggio) return fail('Non hai un approdo attivo sulla ' + NR().ROTTE[v.rotta].nome + '.');
+        const base = { x, n, viaggio };
+        if (viaggio.chiuso) {
+            return Object.assign(base, fail(viaggio.chiuso.capo.name + ' tiene chiuso lo snodo ' + NR().SNODI[viaggio.chiuso.snodo].nome + ': la merce non passa.'));
+        }
+        const listino = navalMarket(v.rotta, v.res).prezzo;
+        if (v.tipo === 'ordine') {
+            const prezzo = Math.min(listino, v.max);
+            Object.assign(base, { prezzo, pago: { res: null, n: 0, monete: n * prezzo } });
+            if (n * prezzo + viaggio.totale > n * v.max) return Object.assign(base, fail('Merce e dazi superano il prezzo massimo dell\'ordine.'));
+            if (haveGood(player, { tipo: v.res }) < n) return Object.assign(base, fail('Non hai ' + n + ' ' + GR().RES_LABEL[v.res] + '.'));
+            return Object.assign(base, { ok: true });
+        }
+        paga = paga || 'monete';
+        if (paga !== 'monete' && (v.accetta || []).indexOf(paga) < 0) return Object.assign(base, fail(x.owner.name + ' non accetta questa merce.'));
+        const pago = NR().payment(n * listino, paga, paga === 'monete' ? 0 : navalMarket(v.rotta, paga).prezzo);
+        if (!pago) return Object.assign(base, { prezzo: listino }, fail('Un\'unità di ' + GR().RES_LABEL[paga] + ' vale più di quel che compri: prendi più unità o paga in monete.'));
+        Object.assign(base, { prezzo: listino, pago });
+        if (pago.res && haveGood(player, { tipo: pago.res }) < pago.n) return Object.assign(base, fail('Non hai ' + pago.n + ' ' + GR().RES_LABEL[pago.res] + '.'));
+        if ((player.monete || 0) < pago.monete + viaggio.totale) return Object.assign(base, fail('Servono ' + (pago.monete + viaggio.totale) + ' monete.'));
+        return Object.assign(base, { ok: true });
+    }
+
+    // Storico: pezzi dello stesso affare nello stesso turno fanno UNA riga, così
+    // spezzare un lotto non gonfia né lo storico né lo standing (§Diplomazia).
+    function navalLog(player, altro, dato, ricevuto, resto) {
+        const turno = R().turn();
+        const u = tradeHistory(player).find(h => h.via === 'mare' && h.turno === turno && String(h.conId) === String(altro.id) &&
+            h.dato.tipo === dato.tipo && h.ricevuto.tipo === ricevuto.tipo);
+        if (u) { u.dato.n += dato.n; u.ricevuto.n += ricevuto.n; u.resto = (u.resto || 0) + (resto || 0); return; }
+        pushTrade(player, { conId: altro.id, conNome: altro.name, dato: Object.assign({}, dato), ricevuto: Object.assign({}, ricevuto), resto: resto || 0, turno, via: 'mare' });
+    }
+
+    // La chiusura comune di ogni scambio. Restituisce true se nasce il contatto.
+    function navalSettle(q, buyer, seller, assente) {
+        const turno = R().turn(), v = q.x.v;
+        q.viaggio.dazi.forEach(d => {
+            giveGood(d.capo, { tipo: 'monete', n: d.n }, +1);
+            const av = (d.capo.pattiAvvisi || []).find(a => !a.letto && a.tipo === 'rottaNavaleDazio' && a.snodo === d.snodo);
+            if (av) av.monete += d.n;
+            else if (!d.capo.bot) pushRouteNotice(d.capo, { tipo: 'navaleDazio', conNome: buyer.name, snodo: d.snodo, monete: d.n });
+        });
+        const acq = navalList(buyer, 'rottaAcquisti');
+        acq.push({ rotta: v.rotta, res: v.res, n: q.n, turno });
+        buyer.rottaAcquisti = acq.filter(a => turno - a.turno < NR().MEMORIA);
+        // VISIONE: solo chi compra. Lo stesso percorso si rinnova, non si accumula.
+        const chiave = q.viaggio.prov.join();
+        buyer.rottaVisione = navalList(buyer, 'rottaVisione')
+            .filter(w => turno - w.turno < NR().VISIONE && w.prov.join() !== chiave);
+        buyer.rottaVisione.push({ prov: q.viaggio.prov.slice(), turno });
+
+        const merce = { tipo: v.res, n: q.n };
+        const prezzo = q.pago.res ? { tipo: q.pago.res, n: q.pago.n } : { tipo: 'monete', n: q.pago.monete };
+        const resto = q.pago.res ? q.pago.monete : 0;
+        navalLog(buyer, seller, prezzo, merce, resto);
+        navalLog(seller, buyer, merce, prezzo, resto);
+        const av = tradeNotices(assente);
+        av.push(assente === seller
+            ? { letto: false, turno, conNome: buyer.name, dato: merce, ricevuto: prezzo, resto, via: 'mare' }
+            : { letto: false, turno, conNome: seller.name, dato: prezzo, ricevuto: merce, resto, via: 'mare' });
+        while (av.length > TRADE_LOG_MAX) av.shift();
+
+        // CONTATTO: uno scambio a turno per coppia, al terzo ci si conosce.
+        if (!buyer.rottaScambi) buyer.rottaScambi = {};
+        if (!seller.rottaScambi) seller.rottaScambi = {};
+        const s = buyer.rottaScambi[seller.id] || { n: 0, turno: 0 };
+        if (s.n && s.turno === turno) return false;
+        const conto = { n: s.n + 1, turno };
+        buyer.rottaScambi[seller.id] = conto;
+        seller.rottaScambi[buyer.id] = Object.assign({}, conto);
+        buyer.commerciCiclo = (buyer.commerciCiclo || 0) + 1;
+        seller.commerciCiclo = (seller.commerciCiclo || 0) + 1;
+        if (conto.n < NR().CONTATTO || alreadyInContact(buyer, seller)) return false;
+        [[buyer, seller], [seller, buyer]].forEach(([a, b]) => {
+            const noti = navalList(a, 'regniConosciuti');
+            if (!noti.some(id => String(id) === String(b.id))) noti.push(b.id);
+        });
+        if (!assente.bot) pushPactNotice(assente, { tipo: 'contattoRotta', con: (assente === seller ? buyer : seller).id, conNome: (assente === seller ? buyer : seller).name });
+        return true;
+    }
+    function navalTake(x, n) {
+        x.v.n -= n;
+        if (x.v.n < 1) x.owner.rottaVoci = x.owner.rottaVoci.filter(y => y.id !== x.v.id);
+    }
+    function navalDone(q, testo, contatto, altro) {
+        E().refresh(); E().save();
+        return done(testo + (q.viaggio.totale ? ' Dazi: ' + q.viaggio.totale + ' monete.' : '') +
+            (contatto ? ' Dopo ' + NR().CONTATTO + ' scambi sei in contatto con ' + altro.name + ': puoi mandargli i tuoi araldi.' : ''),
+            { prov: q.x.v.prov });
+    }
+
+    function buyLot(player, voceId, n, paga) {
+        const turnErr = requireTurn(player); if (turnErr) return turnErr;
+        const q = navalQuote(player, voceId, n, paga);
+        if (!q.ok) return q;
+        const v = q.x.v, seller = q.x.owner;
+        if (v.tipo !== 'lotto') return fail('Questo è un ordine: si evade, non si compra.');
+        if (q.pago.res) {
+            giveGood(player, { tipo: q.pago.res, n: q.pago.n }, -1);
+            giveGood(seller, { tipo: q.pago.res, n: q.pago.n }, +1);
+        }
+        giveGood(player, { tipo: 'monete', n: q.pago.monete + q.viaggio.totale }, -1);
+        giveGood(seller, { tipo: 'monete', n: q.pago.monete }, +1);
+        giveGood(player, { tipo: v.res, n: q.n }, +1);
+        navalTake(q.x, q.n);
+        const contatto = navalSettle(q, player, seller, seller);
+        turnLog(player, { az: 'rotta-compra', da: seller.name, u: v.res, n: q.n, dazi: q.viaggio.totale || undefined });
+        return navalDone(q, 'Comprato dalla rotta: ' + q.n + ' ' + GR().RES_LABEL[v.res] + ' di ' + seller.name + '.', contatto, seller);
+    }
+
+    function fillOrder(player, voceId, n) {
+        const turnErr = requireTurn(player); if (turnErr) return turnErr;
+        const q = navalQuote(player, voceId, n);
+        if (!q.ok) return q;
+        const v = q.x.v, buyer = q.x.owner;
+        if (v.tipo !== 'ordine') return fail('Questo è un lotto: si compra, non si evade.');
+        giveGood(player, { tipo: v.res, n: q.n }, -1);
+        giveGood(player, { tipo: 'monete', n: q.pago.monete }, +1);
+        giveGood(buyer, { tipo: v.res, n: q.n }, +1);
+        // Dalla custodia (n × max) escono merce e dazi; il resto torna in cassa.
+        giveGood(buyer, { tipo: 'monete', n: q.n * v.max - q.pago.monete - q.viaggio.totale }, +1);
+        navalTake(q.x, q.n);
+        const contatto = navalSettle(q, buyer, player, buyer);
+        turnLog(player, { az: 'rotta-vende', a: buyer.name, u: v.res, n: q.n });
+        return navalDone({ x: q.x, viaggio: { totale: 0 } }, 'Venduto a ' + buyer.name + ': ' + q.n + ' ' + GR().RES_LABEL[v.res] +
+            ' per ' + q.pago.monete + ' monete.', contatto, buyer);
+    }
+
+    // Mettere una voce: { tipo:'lotto', rotta, prov, res, n, accetta } oppure
+    // { tipo:'ordine', rotta, prov, res, n, max }. `navalCheck` serve alla plancia.
+    function navalCheck(player, o) {
+        if (!navalOn()) return fail('Le rotte navali non sono attive in questa partita.');
+        const n = Math.floor((o && o.n) || 0);
+        if (!o || navalMarkets(player, o.rotta).indexOf(o.prov) < 0) return fail('Da qui non puoi commerciare: servono Mercato, Città o Capitale e una nave in porto.');
+        if (GR().RES.indexOf(o.res) < 0) return fail('Scegli una risorsa.');
+        if (n < 1 || n > NR().MAX_UNITA) return fail('Da 1 a ' + NR().MAX_UNITA + ' unità.');
+        if ((player.rottaVoci || []).filter(v => v.prov === o.prov).length >= NR().MAX_VOCI) {
+            return fail('Questo approdo ha già ' + NR().MAX_VOCI + ' voci aperte: ritirane una.');
+        }
+        if (o.tipo === 'ordine') {
+            if (Object.keys(NR().PREZZI).every(k => NR().PREZZI[k] !== o.max)) return fail('Il prezzo massimo è 100, 150 o 200.');
+            if ((player.monete || 0) < n * o.max) return fail('Servono ' + (n * o.max) + ' monete da lasciare in custodia.');
+        } else {
+            const acc = o.accetta || [];
+            if (acc.length > NR().MAX_ACCETTA || acc.some(k => k === o.res || GR().RES.indexOf(k) < 0) || new Set(acc).size !== acc.length) {
+                return fail('Accetta al massimo ' + NR().MAX_ACCETTA + ' risorse, diverse da quella che vendi.');
+            }
+            if (haveGood(player, { tipo: o.res }) < n) return fail('Non hai ' + n + ' ' + GR().RES_LABEL[o.res] + '.');
+        }
+        return { ok: true };
+    }
+    function navalPlace(player, o) {
+        const turnErr = requireTurn(player); if (turnErr) return turnErr;
+        const chk = navalCheck(player, o); if (!chk.ok) return chk;
+        const n = Math.floor(o.n), ordine = o.tipo === 'ordine';
+        giveGood(player, ordine ? { tipo: 'monete', n: n * o.max } : { tipo: o.res, n }, -1);
+        const v = { id: newTradeId(), rotta: o.rotta, prov: o.prov, tipo: ordine ? 'ordine' : 'lotto', res: o.res, n, turno: R().turn() };
+        if (ordine) v.max = o.max; else v.accetta = (o.accetta || []).slice();
+        navalList(player, 'rottaVoci').push(v);
+        turnLog(player, { az: ordine ? 'rotta-ordine' : 'rotta-lotto', p: o.prov, u: o.res, n });
+        E().refresh(); E().save();
+        return done((ordine ? 'Ordine' : 'Lotto') + ' sulla ' + NR().ROTTE[o.rotta].nome + ': ' + n + ' ' + GR().RES_LABEL[o.res] + '.', { prov: o.prov });
+    }
+    function navalRefund(player, v) {
+        giveGood(player, v.tipo === 'ordine' ? { tipo: 'monete', n: v.n * v.max } : { tipo: v.res, n: v.n }, +1);
+        player.rottaVoci = player.rottaVoci.filter(y => y.id !== v.id);
+    }
+    function navalWithdraw(player, voceId) {
+        const turnErr = requireTurn(player); if (turnErr) return turnErr;
+        const v = (player.rottaVoci || []).find(y => y.id === voceId);
+        if (!v) return fail('Questa voce non è più sulla rotta.');
+        navalRefund(player, v);
+        E().refresh(); E().save();
+        return done((v.tipo === 'ordine' ? 'Ordine ritirato: le monete' : 'Lotto ritirato: la merce') + ' in custodia torna a te.', { prov: v.prov });
+    }
+    // Voci da chiudere: scadute (a giro finito) o rimaste senza la loro struttura.
+    // Se parte solo la nave la voce resta: la merce è già in custodia.
+    // Non salva: lo fa l'azione che la chiama.
+    function navalSweep(scadenza) {
+        if (!navalOn()) return 0;
+        let tolte = 0;
+        navalBoard().forEach(({ v, owner }) => {
+            const path = E().path(v.prov);
+            const vivo = !!path && E().owner(path) === owner.name &&
+                NR().STRUTTURE.some(t => E().countPiece(path, t) > 0);
+            if (vivo && !(scadenza && NR().expired(v, R().turn()))) return;
+            navalRefund(owner, v);
+            if (!owner.bot) pushRouteNotice(owner, { tipo: 'navaleScaduta', conNome: NR().ROTTE[v.rotta].nome, voce: v.tipo, res: v.res, n: v.n, perso: !vivo });
+            tolte++;
+        });
+        return tolte;
+    }
+
+    function setStraitToll(player, snodo, livello) {
+        const turnErr = requireTurn(player); if (turnErr) return turnErr;
+        if (straitsHeld(player).indexOf(snodo) < 0) return fail('Per riscuotere servono entrambe le sponde, con una Città, una Fortezza o la Capitale su almeno una.');
+        if (NR().DAZI.indexOf(livello) < 0) return fail('Il dazio è 0, 50 o 100.');
+        const t = straitToll(player, snodo);
+        player.rottaDazi = Object.assign({}, player.rottaDazi, { [snodo]: { livello, chiusi: t.chiusi.slice() } });
+        E().refresh(); E().save();
+        return done('Dazio a ' + NR().SNODI[snodo].nome + ': ' + (livello ? livello + ' monete a scambio.' : 'passaggio libero.'), { prov: NR().SNODI[snodo].sponde[0] });
+    }
+    // Chiudere lo snodo a un regno è un'AGGRESSIONE, come la razzia (§Standing).
+    function setStraitClosed(player, snodo, altroId, on) {
+        const turnErr = requireTurn(player); if (turnErr) return turnErr;
+        if (straitsHeld(player).indexOf(snodo) < 0) return fail('Non controlli questo snodo.');
+        const altro = playerById(altroId);
+        if (!altro || altro.id === player.id) return fail('Regno non valido.');
+        const t = straitToll(player, snodo);
+        const gia = t.chiusi.some(id => String(id) === String(altro.id));
+        if (!!on === gia) return fail(on ? 'È già chiuso a ' + altro.name + '.' : 'Non è chiuso a ' + altro.name + '.');
+        if (on && D().allowsTradeRoute(player, altro)) return fail('Hai un patto con ' + altro.name + ': non puoi chiudergli lo snodo.');
+        const chiusi = t.chiusi.filter(id => String(id) !== String(altro.id));
+        if (on) {
+            chiusi.push(altro.id);
+            recordAggression(altro, E().path(NR().SNODI[snodo].sponde[0]), player.name, 'razzia');
+        }
+        if (!altro.bot) pushRouteNotice(altro, { tipo: on ? 'navaleChiuso' : 'navaleRiaperto', conNome: player.name, snodo });
+        player.rottaDazi = Object.assign({}, player.rottaDazi, { [snodo]: { livello: t.livello, chiusi } });
+        E().refresh(); E().save();
+        return done(NR().SNODI[snodo].nome + (on ? ' chiuso a ' : ' riaperto a ') + altro.name + '.', { prov: NR().SNODI[snodo].sponde[0] });
     }
 
     // ============================================================
@@ -7160,6 +7549,20 @@
         return null;
     }
 
+    // IL TETTO DEI TIPO A E LA TRAVERSATA (regola dell'utente 2026-12-23): dal
+    // ciclo III un Tipo A porta al massimo 5 uomini, ma via NAVE verso una propria
+    // costa se ne possono imbarcare di più, fino al carico delle navi: allora è un
+    // Tipo B, l'unico spostamento del turno. Restano possibili i 3 viaggi da 5, uno
+    // per nave. Il rinforzo a un alleato resta sempre Tipo A.
+    const MOVE_A_CAP = 5;
+    // Quanti uomini al massimo per la meta `t` (una carta di moveTargets, con
+    // `viaMare` = si va davvero in nave), oltre a presidio e carico.
+    function moveCap(player, t, conGenerale) {
+        if (Math.floor((R().turn() - 1) / 10) < 2 || conGenerale || t.viaCatena || t.soloCorpo) return Infinity;
+        if (t.viaMare && !t.alleato && player.tipoSpostamento !== 'A') return Infinity;
+        return MOVE_A_CAP;
+    }
+
     function finalMove(player, fromId, toId, n, scafoVoluto, conGenerale) {
         const turnErr = requirePhase(player, 'sposta'); if (turnErr) return turnErr;
         if (!player.spostamentiRimasti || player.spostamentiRimasti <= 0)
@@ -7213,18 +7616,24 @@
         // Il RINFORZO a una provincia alleata confinante (o via nave) è uno
         // spostamento di Tipo A come gli altri (regola dell'utente 2026-12-14);
         // è il corpo di spedizione sul fronte dell'alleato a essere Tipo B.
-        if (!_viaCatena) {
+        const viaMare = !!scafoVoluto || (!_viaCatena && !E().areLandAdjacent(fromId, toId));
+        // Più di 5 uomini in nave verso una costa propria: è una traversata, Tipo B.
+        const _traversata = _cicloPrevisto && viaMare && toMine && !conGenerale && troopOrder(n).n > MOVE_A_CAP;
+        if (_traversata) {
+            if (player.tipoSpostamento)
+                return fail('Hai già fatto uno spostamento in questo turno: in nave ora ne partono al massimo ' + MOVE_A_CAP +
+                    '. Per imbarcarne di più dev\'essere l\'unico spostamento del turno.');
+        } else if (!_viaCatena) {
             if (player.tipoSpostamento === 'B')
-                return fail('Hai già usato lo spostamento a catena (Tipo B) questo turno.');
+                return fail('Hai già usato lo spostamento unico (Tipo B) di questo turno.');
             // troopOrder: con dei cavalieri scelti `n` arriva come {n, cav}, e
             // un oggetto confrontato con 5 lasciava passare tutto.
-            if (_cicloPrevisto && troopOrder(n).n > 5 && !conGenerale)
+            if (_cicloPrevisto && troopOrder(n).n > MOVE_A_CAP && !conGenerale)
                 return fail('Gli spostamenti Tipo A dal ciclo III portano al massimo 5 uomini (senza limite se parte anche il Generale).');
         } else {
             if (player.tipoSpostamento === 'A')
                 return fail('Hai già usato uno spostamento singolo (Tipo A) questo turno; non puoi usare la catena.');
         }
-        const viaMare = !!scafoVoluto || (!_viaCatena && !E().areLandAdjacent(fromId, toId));
         let scafo = null;
 
         const mobili = spare(from);
@@ -7323,7 +7732,7 @@
         }
         E().redrawProvince(from);
         E().redrawProvince(to);
-        if (_viaCatena) {
+        if (_viaCatena || _traversata) {
             player.spostamentiRimasti = 0;
             player.tipoSpostamento = 'B';
         } else {
@@ -7348,6 +7757,8 @@
                   : ' Il Generale ha finito i suoi spostamenti.') : '');
         const _spostMsg = _viaCatena
             ? ' Uno spostamento a lungo raggio: puoi chiudere il turno.'
+            : _traversata
+            ? ' Era l\'unico spostamento del turno: puoi chiudere.'
             : _rimasti > 0
                 ? (' Ne hai ancora ' + _rimasti + '.')
                 : ' Puoi chiudere il turno.';
@@ -8288,6 +8699,9 @@
         // congelato alla firma, carovana a fine giro, razzia dei terzi.
         routePlan, routeCheck, proposeRoute, acceptRoute, declineRoute, withdrawRoute, cancelRoute,
         routesOf, routeInbox, routesCrossing, setRouteRaid, isRaiding, runTradeRoutes,
+        // ROTTE NAVALI: mercato di rotta, dazi agli snodi (js/naval-routes.js).
+        navalOn, navalPorts, navalMarkets, navalBoard, navalMarket, navalQuote, navalCheck, straitOwner, straitToll, straitsHeld,
+        navalPlace, navalWithdraw, buyLot, fillOrder, setStraitToll, setStraitClosed,
         // DIPLOMAZIA (§Diplomazia): proporre, accettare, rifiutare, rompere i
         // patti; concedere l'attacco a un proprio territorio; far scadere le
         // alleanze a tempo (chiamata da endTurn come expireTrades).
@@ -8302,12 +8716,12 @@
         // marciare in aiuto in fase d'attacco invece di colpire.
         askReinforcements, cancelHelp, sendReinforcements, helpInbox, helpOutbox, expireHelpRequests,
         conquestPending, resolveConquest,
-        moveTargets, moveOrigins, finalMove, generalCanMove, generalMovesDone, GENERAL_MOVES, cannonsFree,
+        moveTargets, moveOrigins, finalMove, generalCanMove, generalMovesDone, GENERAL_MOVES, MOVE_A_CAP, moveCap, cannonsFree,
         ownAdjacent, garrisonNeutrals, neutralRaids,
         sendCorps, recallCorps, corpsOn, isFrontier, corpsAttack, corpsAttackTargets,
         showFront, hideFront, frontEnemies, frontsShownTo, canSendCorpsTo,
         PHASES, PHASE_LABEL, PHASE_HINT, phaseOf, phaseIndex, nextPhase,
-        connectedOf, unitsOf, snapshotOf, isMyTurn,
+        connectedOf, unitsOf, snapshotOf, isMyTurn, productionForecast, stockForecast,
         boundPool, boundTotal, placedPool,
         // VENTURA (§5.3): quanti mercenari ci sono in una provincia e quanti ne
         // partirebbero mandandone via `n`. Plancia e IA pronosticano da qui, così

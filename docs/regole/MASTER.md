@@ -38,7 +38,7 @@ Isole: solo via nave (`seaLinksOf`). `pesteBlocco` blocca raccolta per 1 turno.
 | Reclute Fortezza | max 5 in tutto: +1 lì, +1 a 4 tue confinanti (le più sguarnite) |
 | Cavaliere (attacco aperto / chiuso / vs Città / vs Fortezza / difesa) | 1,4 / 0,8 / 0,75 / 0,65 / 1 |
 | `MERC_VALUE` / `MERC_SPREAD` | 1 / 0,25 |
-| Spostamenti (dal ciclo III) | 3 Tipo A (max 5 uomini) oppure 1 Tipo B a catena; col Generale niente tetto, 2 di fila |
+| Spostamenti (dal ciclo III) | 3 Tipo A (max 5 uomini) oppure 1 Tipo B (a catena, o in nave oltre 5 uomini fino al carico); col Generale niente tetto, 2 di fila |
 | `INNER_COST` Nave mari interni | 12–18 |
 | `KNIGHT_VALUE` / `MERC_VALUE` | vedi RISORSE_ECONOMIA |
 | Turno mongoli / grande passo | 21 / 36 |

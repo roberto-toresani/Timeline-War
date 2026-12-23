@@ -73,6 +73,7 @@ document.addEventListener('DOMContentLoaded', () => {
         'refuseTrade', 'cancelTrade', 'proposePact', 'requestDissolve', 'acceptPact', 'declinePact', 'breakPact', 'seaContact',
         'grantAttack', 'askReinforcements', 'cancelHelp', 'upgradeWarehouse', 'payUpkeep', 'payTroopGrain',
         'proposeRoute', 'acceptRoute', 'declineRoute', 'withdrawRoute', 'cancelRoute', 'setRouteRaid',
+        'navalPlace', 'navalWithdraw', 'buyLot', 'fillOrder', 'setStraitToll', 'setStraitClosed',
         'declareWar', 'joinWar', 'leaveWar', 'surrenderWar', 'whitePeace', 'proposeTreaty', 'answerTreaty', 'warSubsidy', 'answerWar', 'ransomWar'
     ]);
     const SPECTATE_MSG = '👁 Stai osservando: le decisioni di questo regno spettano al suo giocatore (per giocarlo tu, mettilo su 🧑 Admin dall’editor).';
@@ -159,6 +160,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const diploUI = { verso: null, tipo: 'alleanza', consenso: {} };
     // Rotte commerciali (§7): a chi, cosa DAI a ogni giro e cosa RICEVI (tipo ''
     // = nessuna: la merce può viaggiare in una sola direzione).
+    const navalUI = { rotta: null, vedi: null, prov: null, tipo: 'lotto', res: null, n: 1, max: 150, accetta: [], voci: {} };
     const routeUI = { verso: null, dai: { tipo: null, n: 1 }, ricevi: { tipo: null, n: 1 } };
 
     // CHAT fra i giocatori (proposta dell'utente): rende viva l'attesa fra i turni.
@@ -275,16 +277,12 @@ document.addEventListener('DOMContentLoaded', () => {
             sheetsEl.querySelectorAll('.sheet').forEach(s => {
                 s.style.display = (s.dataset.sheet === openSheet) ? '' : 'none';
             });
-            // La DIPLOMAZIA non copre tutto: parla con la mappa (i confini si
-            // accendono passando sopra una scheda), quindi le lascia una
-            // striscia scoperta e non oscura il fondo — vedi .sheet-diplo in
-            // board.css. Gli altri fogli restano a tutta visuale.
-            // Diplomazia e chat non coprono la mappa: la prima parla con la mappa,
-            // la seconda si legge guardando i bot giocare durante l'attesa.
+            // MERCATO e DIPLOMAZIA stanno a tutta visuale perché la mappa ce l'hanno
+            // dentro (js/sheet-map.js). La CHAT no: si legge guardando i bot giocare.
             // La CORONA si aggiunge ai fogli in peek (regola dell'utente): i
             // decreti della politica si applicano a una PROVINCIA, e quella si
             // sceglie cliccandola sulla mappa — coprirla rendeva muto il gesto.
-            sheetsEl.classList.toggle('peek', openSheet === 'diplomazia' ||
+            sheetsEl.classList.toggle('peek',
                 openSheet === 'chat' || openSheet === 'corona' || openSheet === 'obiettivi');
         }
         syncDock();
@@ -650,6 +648,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.addEventListener('keydown', (e) => {
         if (e.key !== 'Escape') return;
         if (costsOpen) { showCosts(false); return; }
+        if (cityModalId) { closeCityModal(); return; }   // la scheda città sta sopra al foglio
         if (openSheet) showSheet(null);
     });
 
@@ -2366,26 +2365,17 @@ document.addEventListener('DOMContentLoaded', () => {
             (GR().ROUTE_BONUS || 0) + ' = ' + signed(rot.monete) + ' (se la carovana arriva)');
         note.title = voci.length ? voci.join('\n') + ' (§7)' : 'Le entrate vengono dalle città e dalle rotte commerciali (§7).';
 
-        // La resa conta solo le province COLLEGATE (§4): senza Capitale è zero.
-        const collegate = snapshot.filter(p => connectedSet.has(p.id));
-        const yields = Object.assign({}, KingdomStats.resourceYield(collegate, RES_KEYS));
-        // Le merci delle rotte: arrivano (+) o partono (−) a ogni giro.
-        Object.keys(rot.risorse).forEach(k => { yields[k] = (yields[k] || 0) + rot.risorse[k]; });
-
-        // MAGAZZINO: il tetto per tipo accanto a ogni scorta; chi sfora si
-        // colora — a fine turno l'eccedenza si vende da sola.
-        const cap = GR().warehouseCap ? GR().warehouseCap(GR().warehouseLevel(player)) : null;
+        // MAGAZZINO: quanto c'è (col tetto) e quanto entra o esce al prossimo
+        // raccolto. Stessi numeri del foglio Mercato (GameActions.stockForecast).
+        const st = GA().stockForecast(player), cap = st.cap;
         $('bp-resources').innerHTML = RES_KEYS.map(k => {
-            const gain = yields[k] || 0;
-            const have = (player.scorte && player.scorte[k]) || 0;
-            const over = cap != null && have > cap;
-            const capTxt = cap != null ? ' (tetto ' + cap + (over ? ': a fine turno si vende l\'eccedenza' : '') + ')' : '';
+            const r = st.risorse[k], over = r.ho > cap, netto = r.arriva - r.paga;
             return `
-            <div class="bps-r${over ? ' over' : ''}" style="${over ? '' : 'border-bottom-color:' + RESOURCES[k].colore}"
-                 title="${RESOURCES[k].nome}: ${have} in scorta${capTxt}, ${gain ? signed(gain) : 'nessuna'} per turno${rot.risorse[k] ? ' (rotte ' + signed(rot.risorse[k]) + ')' : ''}">
+            <div class="bps-r${over ? ' over' : ''}" title="${stockTitle(k, r, st)}">
                 <svg viewBox="0 0 100 100" aria-hidden="true"><use href="#res-${k}"></use></svg>
-                <span class="bps-r-n">${have}${cap != null ? '<span class="bps-cap">/' + cap + '</span>' : ''}</span>
-                <span class="bps-r-g${gain ? (gain < 0 ? ' neg' : '') : ' zero'}">${gain ? signed(gain) : '—'}</span>
+                <span class="bps-r-n">${r.ho}<span class="bps-cap">/${cap}</span></span>
+                ${stockBar(k, r, cap)}
+                <span class="bps-r-g${netto ? (netto < 0 ? ' neg' : '') : ' zero'}">${netto ? signed(netto) : '±0'}</span>
             </div>`;
         }).join('');
         renderStoreNote(player, cap);
@@ -2411,6 +2401,21 @@ document.addEventListener('DOMContentLoaded', () => {
             faithEl.textContent = '—';
             faithEl.title = 'Senza Capitale non c\'è religione di stato';
         }
+    }
+
+    // La barra della scorta: pieno = quel che c'è, tratteggio = quel che arriva,
+    // rosso = quel che se ne andrà. La lunghezza intera è il tetto del magazzino.
+    function stockBar(k, r, cap) {
+        const pct = n => Math.max(0, Math.min(100, n / cap * 100)).toFixed(1) + '%';
+        const base = Math.min(r.ho, r.stima), punta = Math.max(Math.min(r.ho, cap), r.stima);
+        return '<span class="stk" aria-hidden="true"><i class="' + (r.stima < r.ho ? 'giu' : 'su') + '" style="width:' + pct(punta) +
+            ';--c:' + RESOURCES[k].colore + '"></i><i class="ho" style="width:' + pct(base) + ';background:' + RESOURCES[k].colore + '"></i></span>';
+    }
+    function stockTitle(k, r, st) {
+        return RESOURCES[k].nome + ': ' + r.ho + ' in magazzino (tetto ' + st.cap + ')\n' +
+            (r.eccesso ? 'A fine turno si vende l\'eccedenza: -' + r.eccesso + '\n' : '') +
+            'Raccolto e carovane: ' + (r.arriva ? signed(r.arriva) : '0') + '\n' +
+            (r.paga ? 'Mantenimento al turno ' + st.turno + ': -' + r.paga : '');
     }
 
     // ---------- MAGAZZINO E MANUTENZIONE (docs/regole/RISORSE_ECONOMIA.md) ----------
@@ -3102,7 +3107,6 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         return false;
     }
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && cityModalId) closeCityModal(); });
     const CITY_MOD_LABEL = { popolarita: 'Popolarità', generale: 'Generale', governo: 'Governo', donativi: 'Donativi', politica: 'Politica' };
     function dots(n) { n = Math.max(0, Math.min(5, n || 0)); return '●'.repeat(n) + '○'.repeat(5 - n); }
 
@@ -4168,8 +4172,12 @@ document.addEventListener('DOMContentLoaded', () => {
         // Tipo B (a catena, fra province non confinanti) chiude il movimento del
         // turno; Tipo A ne lascia gli altri.
         // Il rinforzo a un alleato confinante è un Tipo A come gli altri.
-        const dopo = t.viaCatena ? 0 : Math.max(0, (player.spostamentiRimasti || 1) - 1);
-        const testoResto = dopo > 0
+        // Oltre 5 uomini in nave (senza Generale) è un Tipo B: l'unico del turno.
+        const traversata = navale && !conGen && Math.floor((R.turn() - 1) / 10) >= 2 && n > GA().MOVE_A_CAP;
+        const dopo = t.viaCatena || traversata ? 0 : Math.max(0, (player.spostamentiRimasti || 1) - 1);
+        const testoResto = traversata
+            ? ' Più di ' + GA().MOVE_A_CAP + ' uomini in nave: è l\'unico spostamento del turno.'
+            : dopo > 0
             ? ' Ne hai altri ' + dopo + '.'
             : ' Non hai altri spostamenti.';
         R.confirm({
@@ -4306,10 +4314,10 @@ document.addEventListener('DOMContentLoaded', () => {
         if (f.cannA) {
             const kv = f.kvcA || RisikoBattle.CANNON_VALUE;
             parti.push(f.cannA + (f.cannA === 1 ? ' tuo cannone vale ' : ' tuoi cannoni valgono ') + v(kv) +
-                (kv > 2 ? ' fanti l\'uno: contro le mura spianano tutto' : ' fanti l\'uno'));
+                (kv >= RisikoBattle.CANNON_VS_CITY ? ' fanti l\'uno: contro le mura spianano tutto' : ' fanti l\'uno'));
         }
         if (f.cannD) parti.push(f.cannD + (f.cannD === 1 ? ' cannone' : ' cannoni') + ' a difesa (' +
-            v(f.kvcD || RisikoBattle.CANNON_DEFENCE || 1.5) + ' l\'uno)');
+            v(f.kvcD || RisikoBattle.CANNON_DEFENCE) + ' l\'uno)');
         return '💣 ' + parti.join(' · ') + '.';
     }
 
@@ -4601,7 +4609,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (_rimMove <= 0) {
             const _cicloRm = Math.floor((R.turn() - 1) / 10);
             const _msgDone = player.tipoSpostamento === 'B'
-                ? 'Uno spostamento a lungo raggio usato. Puoi chiudere il turno.'
+                ? 'Hai usato lo spostamento unico del turno. Puoi chiudere il turno.'
                 : (_cicloRm >= 2
                     ? 'Tutti e 3 gli spostamenti usati. Puoi chiudere il turno.'
                     : 'Spostamento usato. Puoi chiudere il turno.');
@@ -4676,7 +4684,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 const coste = tutte.filter(t => t.scafi.indexOf(f.tipo) >= 0).length;
                 pick(f.tipo,
                     (f.tipo === 'vascello' ? '🚢 Veliero' : '⛵ Nave') + (f.n > 1 ? ' ×' + f.n : ''),
-                    'porta ' + (cap * f.n) + ' uomini · ' + coste + (coste === 1 ? ' costa' : ' coste') + ' · resta all\'arrivo');
+                    'porta ' + (cap * f.n) + ' uomini' + (Math.floor((R.turn() - 1) / 10) < 2 || moveGeneral ? ''
+                        : player.tipoSpostamento === 'A' ? ', ora max 5'
+                        : ' (oltre 5 è l\'unico spostamento)') + ' · ' + coste + (coste === 1 ? ' costa' : ' coste') + ' · resta all\'arrivo');
             });
             box.appendChild(row);
         }
@@ -4749,9 +4759,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         targets.forEach(t => {
             // Via nave il carico è un secondo tetto oltre al presidio (§9.2).
-            const tetto = t.viaMare
-                ? Math.min(mobili, R.engine.shipCapacity(t.scafo) * Math.max(1, vesselCount(path, t.scafo)))
-                : mobili;
+            const tetto = orderMax('sposta', path, t);
             const nota = t.troops + ' già lì' + (t.alleato ? ' · 🛡 ' + (t.owner || 'alleato') : '') +
                 (t.viaMare ? ' · ⚓ via nave, max ' + tetto : '') +
                 (t.viaCatena ? ' · ⛓ catena' : '');
@@ -4982,18 +4990,12 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // ============================================================
-    // MERCATO — IL POLSO DEL COMMERCIO (#bp-market-pulse, foglio ⚖)
+    // IL FOGLIO ⚖ MERCATO (richiesta dell'utente, 2026-12-24)
     //
-    // (richiesta dell'utente) "aprendo il mercato, sarebbe bello un pannello che
-    // elencasse le trattative in corso, i regni con cui hai trattato di più e
-    // altre cose": è questa colonna. I banchi veri (estero 2:1, proposta,
-    // carovane, storico) restano quelli di sempre, #bp-trade, nella colonna
-    // accanto; qui si legge il QUADRO — quante trattative sono aperte, con chi
-    // passano davvero le carovane, cosa hai in magazzino da mettere sul banco.
-    //
-    // Non c'è un registro nuovo da tenere: tutto esce da `commerciStorico` e
-    // dalle due caselle (GameActions.tradeInbox/tradeOutbox), cioè da quello che
-    // il gioco già scrive quando uno scambio parte o si chiude.
+    // Prima il QUADRO, poi i banchi: in alto quanto rende il regno a ogni turno
+    // e da dove viene ogni unità; a sinistra la mappa con risorse, città,
+    // carovane e rotte navali; a destra i banchi, uno per linguetta. I conti
+    // stanno in GameActions.productionForecast, il disegno in js/sheet-map.js.
     // ============================================================
 
     // Il pallino rosso sui pulsanti del dock: quante cose aspettano una TUA
@@ -5011,6 +5013,299 @@ document.addEventListener('DOMContentLoaded', () => {
             ? (GA().tradeInbox(player) || []).length + (GA().routeInbox(player) || []).length : 0);
     }
 
+    function escHTML(t) {
+        return String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    }
+    function resIcon(k) {
+        return '<svg class="res-ico" viewBox="0 0 100 100" aria-hidden="true"><use href="#res-' + k + '"></use></svg>';
+    }
+
+    // Le linguette di un foglio: [[id, nome, quante cose aspettano risposta]].
+    function sheetTabs(host, voci, attiva, onPick) {
+        host.innerHTML = '';
+        host.setAttribute('role', 'tablist');
+        voci.forEach(([id, nome, n]) => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'sm-tab' + (id === attiva ? ' on' : '');
+            b.setAttribute('role', 'tab');
+            b.setAttribute('aria-selected', id === attiva ? 'true' : 'false');
+            b.textContent = nome;
+            if (n) b.insertAdjacentHTML('beforeend', ' <span class="bp-trade-badge">' + n + '</span>');
+            // Una linguetta nuova si legge dall'inizio.
+            b.addEventListener('click', () => { onPick(id); if (host.parentNode) host.parentNode.scrollTop = 0; });
+            host.appendChild(b);
+        });
+    }
+
+    // ---------- pezzi comuni alle due mappe ----------
+    const SM_COL = { ignota: '#9a958a', neutra: '#e9e0c9' };
+    const mapPaths = () => R.engine.allPaths();
+    function mixColor(a, b, q) {        // q = quanto pesa `b`
+        const x = warRgb(a), y = warRgb(b);
+        return 'rgb(' + x.map((v, i) => Math.round(v * (1 - q) + y[i] * q)).join(',') + ')';
+    }
+    function mapCenter(id) {
+        const p = R.engine.path(id);
+        return p ? (MapAnchors.landAnchor(p) || R.engine.provinceCenter(p)) : null;
+    }
+    function lineThrough(ids) {
+        const pts = ids.map(mapCenter).filter(Boolean);
+        return pts.length > 1 ? 'M' + pts.map(c => c.x.toFixed(1) + ',' + c.y.toFixed(1)).join('L') : null;
+    }
+    // Etichetta con le merci: [{ res, txt, cls }], disegnata attorno a (0,0).
+    const PILL = 46;        // larghezza di una merce nell'etichetta
+    function goodsPill(voci, bordo) {
+        const L = PILL, w = voci.length * L + 8;
+        return '<rect class="pill" x="' + -w / 2 + '" y="-12" width="' + w + '" height="24" rx="12"' +
+            (bordo ? ' style="stroke:' + bordo + '"' : '') + '/>' + voci.map((v, i) => {
+            const x = -w / 2 + 6 + i * L;
+            return '<text class="' + v.cls + '" x="' + (x + 11) + '" y="4.5">' + v.txt + '</text>' +
+                '<use href="#res-' + v.res + '" x="' + (x + 24) + '" y="-9" width="18" height="18"/>';
+        }).join('');
+    }
+    // Il telaio di una mappa: bottoni sopra, carta, legenda sotto. Si monta una volta.
+    function mapFrame(host, onPick) {
+        if (host._sm) return host._sm;
+        const bar = document.createElement('div'); bar.className = 'sm-bar';
+        const key = document.createElement('div'); key.className = 'sm-key';
+        const map = SheetMap.create({ paths: mapPaths, onPick });
+        host.appendChild(bar); host.appendChild(map.box); host.appendChild(key);
+        return (host._sm = { map, bar, key });
+    }
+    function mapChip(bar, testo, on, titolo, onClick) {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'sm-chip' + (on ? ' on' : ''); b.textContent = testo; b.title = titolo;
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        b.addEventListener('click', onClick);
+        bar.appendChild(b);
+    }
+
+    const marketUI = { tab: 'banco', vista: 'regno', strati: { risorse: true, carovane: true, mare: true } };
+
+    function renderMarketPulse(player) {
+        if (openSheet !== 'mercato' || !$('bp-market-strip')) return;
+        const f = GA().productionForecast(player);
+        renderMarketStrip(player, f);
+        renderMarketCities(player, f);
+        renderMarketMap(player, f);
+    }
+
+    // --- 1. quanto rende il regno ---
+    function renderMarketStrip(player, f) {
+        const box = $('bp-market-strip');
+        const st = GA().stockForecast(player, f);
+        const it = n => n.toLocaleString('it-IT');
+        // In grande quel che c'è adesso, in alto quanto entra o esce.
+        const tessera = (ico, nome, ho, tetto, tot, voci, cls, barra, title) =>
+            '<div class="sm-tile stock' + (cls || '') + '" title="' + (title || '') + '"><div class="sm-tile-top">' + ico + '<span class="sm-tile-n">' + nome + '</span>' +
+            '<span class="sm-tile-gain"><b>' + (tot ? signed(tot) : '±0') + '</b><i> a turno</i></span></div>' +
+            '<div class="sm-stock"><span class="sm-ho"><b>' + it(ho) + '</b>' + (tetto != null ? '<i>/' + tetto + '</i>' : '') + '</span></div>' + (barra || '') +
+            '<div class="sm-tile-src">' + (voci.filter(v => v[1]).map(v => '<span>' + v[0] + ' <b>' + signed(v[1]) + '</b></span>').join('') ||
+                '<span class="no">nessuna fonte</span>') + '</div></div>';
+        box.innerHTML = tessera('<span class="sm-coin">🪙</span>', 'Monete', player.monete || 0, null, f.monete.totale,
+            [['tasse', f.monete.tasse], ['carovane', f.monete.rotte]]) +
+            RES().map(k => {
+                const r = f.risorse[k], s = st.risorse[k], netto = s.arriva - s.paga;
+                return tessera(resIcon(k), resName(k), s.ho, st.cap, netto,
+                    [['province', r.province], ['città', r.citta], ['popolarità ' + f.livelloPop + '/5', r.popolarita], ['carovane', r.rotte],
+                        ['mantenimento', -s.paga]],
+                    (netto < 0 ? ' neg' : netto ? '' : ' zero') + (s.ho > st.cap ? ' over' : ''), stockBar(k, s, st.cap), stockTitle(k, s, st));
+            }).join('');
+    }
+
+    // --- 2. le città e la loro specializzazione ---
+    function renderMarketCities(player, f) {
+        const box = $('bp-market-cities');
+        const modello = !!f.citta;
+        const lista = modello ? f.citta.list : R.ownedPaths(player.name)
+            .filter(p => R.countPiece(p, 'capitale') || R.countPiece(p, 'citta'))
+            .map(p => ({ id: p.id, nome: R.provinceLabel(p), capitale: !!R.countPiece(p, 'capitale') }));
+        box.innerHTML = '<div class="bp-title">Le città <span class="bp-title-hint">' + (modello
+            ? 'clicca una città per tassa, Fedeltà e specializzazione'
+            : 'si specializzano dal quinto ciclo') + '</span></div>';
+        if (!lista.length) {
+            box.insertAdjacentHTML('beforeend', '<div class="bp-empty-hint">Nessuna Città: solo le Città pagano le tasse.</div>');
+            return;
+        }
+        const righe = document.createElement('div');
+        righe.className = 'sm-cities';
+        lista.slice().sort((a, b) => (b.capitale ? 1 : 0) - (a.capitale ? 1 : 0)).forEach(c => {
+            const b = document.createElement('button');
+            b.type = 'button'; b.className = 'sm-city';
+            const oro = modello ? Math.floor((GR().TAX_INCOME[c.tassa] || 0) * (c.capitale ? 1 : Cities.taxFactor(c.fedelta.totale)))
+                : GR().TAX_INCOME[player.tassazione || 'normale'];
+            let spec = '';
+            if (c.capitale) spec = '<span class="sm-spec off">Capitale</span>';
+            else if (modello && c.resa) spec = '<span class="sm-spec">' + resIcon(c.resa.risorsa) + '+' + c.resa.qty + ' ' + resName(c.resa.risorsa) + '</span>';
+            else if (modello && c.spec && c.spec.risorsa) spec = '<span class="sm-spec bad">' + resName(c.spec.risorsa) + ': ferma</span>';
+            else if (modello && c.opzioni.length) spec = '<span class="sm-spec todo">scegli la risorsa</span>';
+            else if (modello) spec = '<span class="sm-spec off">niente da produrre</span>';
+            b.innerHTML = '<span class="sm-city-n">' + (c.capitale ? '👑 ' : '') + escHTML(c.nome) + '</span>' +
+                '<span class="sm-city-oro">🪙 ' + signed(oro) + (modello ? ' · Fedeltà ' + c.fedelta.totale : '') + '</span>' + spec;
+            b.disabled = !modello;
+            b.addEventListener('click', () => openCityCard(player, c.id));
+            righe.appendChild(b);
+        });
+        box.appendChild(righe);
+    }
+    function openCityCard(player, id) { cityModalId = id; renderCityModal(player); }
+
+    // --- 3. la mappa ---
+    function pickMarketTab(player, tab) {
+        const cambia = marketUI.tab !== tab;
+        marketUI.tab = tab;
+        renderTrade(player);
+        if (cambia) followMarketTab();
+        renderMarketPulse(player);
+    }
+    // La mappa inquadra quel di cui parla la linguetta: la rotta per il Mare, il regno per il resto.
+    function followMarketTab() {
+        marketUI.vista = marketUI.tab === 'mare' ? (navalUI.rotta || navalUI.vedi || 'regno') : 'regno';
+        const m = $('bp-market-map');
+        if (m && m._sm) m._sm.map.refit();
+    }
+    function renderMarketMap(player, f) {
+        const host = $('bp-market-map');
+        const N = window.NavalRoutes, mare = GA().navalOn();
+        const fr = mapFrame(host, id => {
+            const p = currentPlayer(), path = R.engine.path(id);
+            if (p && path && R.engine.owner(path) === p.name && R.countPiece(path, 'citta') + R.countPiece(path, 'capitale') > 0 && GA().cityModelOn()) openCityCard(p, id);
+        });
+        const map = fr.map, S = marketUI.strati;
+        const mie = R.ownedPaths(player.name), mieId = new Set(mie.map(p => p.id));
+        const carovane = GA().routesOf(player);
+        // Le rotte navali su cui il regno ha un approdo; se non ne ha, quella
+        // scelta nella linguetta Mare, perché si veda dove passa.
+        let rotte = [];
+        if (mare) {
+            rotte = Object.keys(N.ROTTE).filter(r => GA().navalPorts(player).some(x => N.routesAt(x.id).indexOf(r) >= 0));
+            if (marketUI.tab === 'mare' && !rotte.length) rotte = [navalUI.vedi || Object.keys(N.ROTTE)[0]];
+        }
+        if (marketUI.vista !== 'regno' && rotte.indexOf(marketUI.vista) < 0) marketUI.vista = 'regno';
+
+        // --- comandi: cosa inquadrare, cosa mostrare ---
+        fr.bar.innerHTML = '';
+        const vedi = v => { marketUI.vista = v; map.refit(); renderMarketPulse(player); };
+        mapChip(fr.bar, 'Il regno', marketUI.vista === 'regno', 'Inquadra il regno', () => vedi('regno'));
+        rotte.forEach(r => mapChip(fr.bar, N.ROTTE[r].nome, marketUI.vista === r, 'Inquadra tutta la rotta', () => {
+            if (GA().navalMarkets(player, r).length) navalUI.rotta = r;
+            S.mare = true; vedi(r);
+            if (marketUI.tab === 'mare') renderTrade(player);
+        }));
+        fr.bar.insertAdjacentHTML('beforeend', '<span class="sm-gap"></span>');
+        [['risorse', 'Risorse'], ['carovane', 'Carovane']].concat(mare ? [['mare', 'Rotte navali']] : []).forEach(([k, t]) =>
+            mapChip(fr.bar, t, S[k], 'Mostra o nascondi', () => { S[k] = !S[k]; renderMarketPulse(player); }));
+
+        // --- terre ---
+        const regni = {};
+        R.players().forEach(p => { regni[p.name] = p; });
+        map.paint(p => {
+            const nome = R.engine.owner(p), lab = R.provinceLabel(p);
+            if (mieId.has(p.id)) {
+                const on = f.collegate.has(p.id);
+                return { fill: mixColor(player.color, '#f3ead3', on ? 0.45 : 0.78), cls: 'mia', title: lab + (on ? '' : ' · non collegata') };
+            }
+            if (!R.isVisible(p.id)) return { fill: SM_COL.ignota, title: '' };
+            return { fill: nome ? mixColor((regni[nome] || {}).color || '#888888', '#d8cba8', 0.8) : SM_COL.neutra, title: lab + (nome ? ' · ' + nome : '') };
+        });
+
+        // --- strade e navi che portano il raccolto a casa ---
+        if (S.risorse) {
+            R.engine.roads().forEach(r => {
+                const d = mieId.has(r.a) && mieId.has(r.b) && lineThrough([r.a, r.b]);
+                if (d) map.line({ d, cls: 'strada' });
+            });
+            f.mare.forEach(l => { const d = lineThrough([l.a, l.b]); if (d) map.line({ d, cls: 'nave' }); });
+        }
+
+        // --- rotte navali ---
+        if (S.mare) rotte.forEach(r => {
+            const scelta = marketUI.vista === r;
+            N.ROTTE[r].linee.forEach(p => map.line({ d: 'M' + p.split(' ').join('L'), cls: 'navale' + (scelta ? ' scelta' : ''), color: N.ROTTE[r].colore,
+                title: N.ROTTE[r].nome, onClick: () => {
+                    if (GA().navalMarkets(player, r).length) navalUI.rotta = r;
+                    navalUI.vedi = r; pickMarketTab(player, 'mare');
+                } }));
+        });
+        // --- carovane: il corridoio e le merci che ci viaggiano ---
+        const etichette = [];
+        if (S.carovane) carovane.forEach(r => {
+            const d = lineThrough(r.prov);
+            if (!d) return;
+            const merci = (r.risorse || []).map(x => {
+                const via = String(x.da) === String(player.id);
+                return { res: x.tipo, txt: (via ? '−' : '+') + x.n, cls: via ? 'out' : 'in' };
+            });
+            const titolo = 'Carovana con ' + r.conNome + ': ' + merci.map(m => m.txt + ' ' + resName(m.res)).join(', ') +
+                ', +' + (GR().ROUTE_BONUS || 0) + ' monete. ' + routeOutcomeText(r);
+            const vai = () => pickMarketTab(player, 'carovane');
+            map.line({ d, cls: 'carovana' + (r.saltati ? ' ferma' : ''), title: titolo, onClick: vai });
+            const con = R.players().find(p => String(p.id) === String(r.conId));
+            const a = mapCenter(r.prov[Math.floor((r.prov.length - 1) / 2)]), b = mapCenter(r.prov[Math.ceil((r.prov.length - 1) / 2)]);
+            if (a && b && merci.length) etichette.push({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, px: merci.length * PILL + 8, max: merci.length * 14,
+                html: goodsPill(merci, con && con.color), title: titolo, onClick: vai });
+        });
+
+        // --- approdi: chi vende (▲) e chi cerca (▼) sulla rotta ---
+        if (S.mare && rotte.length) {
+            const miei = new Map(GA().navalPorts(player).map(x => [x.id, x.manca]));
+            const porti = new Set(), snodi = new Set(), voci = {};
+            rotte.forEach(r => {
+                N.provincesOf(r).forEach(p => porti.add(p));
+                N.straitsOf(r).forEach(s => N.SNODI[s].sponde.forEach(p => snodi.add(p)));
+                GA().navalBoard(r).forEach(x => (voci[x.v.prov] = voci[x.v.prov] || []).push(x));
+            });
+            porti.forEach(id => {
+                const c = mapCenter(id);
+                if (!c) return;
+                const mio = miei.has(id), attivo = mio && !miei.get(id);
+                if (!mieId.has(id)) map.mark({ x: c.x, y: c.y, px: 14, max: 5, cls: 'porto', title: routeProvLabel(id) + (snodi.has(id) ? ' · sponda di uno snodo' : ' · approdo'),
+                    html: snodi.has(id) ? '<path d="M0,-7L7,0L0,7L-7,0Z"/>' : '<circle r="5.5"/>' });
+                else map.mark({ x: c.x, y: c.y, px: 40, max: 11, cls: 'porto mio' + (attivo ? ' attivo' : ''),
+                    title: routeProvLabel(id) + (attivo ? ': approdo attivo' : ': approdo non attivo'), html: '<circle r="19"/><text y="33">⚓</text>' });
+                const l = voci[id];
+                if (l) etichette.push({ x: c.x, y: c.y, px: Math.min(4, l.length) * PILL + 8, max: Math.min(4, l.length) * 14, cls: 'voci',
+                    html: '<g transform="translate(0 -31)">' + goodsPill(l.slice(0, 4).map(x => ({ res: x.v.res, txt: (x.v.tipo === 'ordine' ? '▼' : '▲') + x.v.n, cls: x.v.tipo === 'ordine' ? 'out' : 'in' })), l[0].owner.color) + '</g>',
+                    title: l.map(x => x.owner.name + (x.v.tipo === 'ordine' ? ' cerca ' : ' vende ') + x.v.n + ' ' + resName(x.v.res)).join('\n'),
+                    onClick: () => { const r = l[0].v.rotta; if (GA().navalMarkets(player, r).length) navalUI.rotta = r; pickMarketTab(player, 'mare'); } });
+            });
+        }
+
+        // --- le mie province: strutture, risorsa e specializzazione ---
+        const resa = {};
+        (f.citta ? f.citta.list : []).forEach(c => { if (c.resa) resa[c.id] = c.resa; });
+        mie.forEach(p => {
+            const c = mapCenter(p.id);
+            if (!c) return;
+            const on = f.collegate.has(p.id), k = R.resourceKeyOf(p), pezzi = [];
+            ['capitale', 'citta', 'mercato'].forEach(t => { if (R.countPiece(p, t) > 0) pezzi.push('pc-' + t); });
+            if (k && S.risorse) pezzi.push('res-' + k);
+            if (!pezzi.length) return;
+            const w = 24;
+            map.mark({ x: c.x, y: c.y, px: pezzi.length * w, max: pezzi.length * 6.5, cls: 'terra' + (on ? '' : ' off'),
+                title: R.provinceLabel(p) + (k ? ' · ' + resName(k) + (on ? '' : ': non collegata, non si raccoglie') : '') +
+                    (resa[p.id] ? ' · città specializzata: +' + resa[p.id].qty + ' ' + resName(resa[p.id].risorsa) : ''),
+                html: pezzi.map((s, i) => {
+                    const x = (i - (pezzi.length - 1) / 2) * w;
+                    return (s.indexOf('res-') === 0 ? '<circle class="fondo" cx="' + x + '" r="11.5"/>' : '') +
+                        '<use href="#' + s + '" x="' + (x - 10) + '" y="-10" width="20" height="20" style="color:' + player.color + '"/>';
+                }).join('') + (resa[p.id] && S.risorse ? '<g transform="translate(0 25)">' +
+                    goodsPill([{ res: resa[p.id].risorsa, txt: '+' + resa[p.id].qty, cls: 'in' }], '#c0a062') + '</g>' : '') });
+        });
+        etichette.forEach(e => map.mark(e));
+
+        fr.key.innerHTML = '<span><i class="k-off"></i>non collegata</span>' +
+            (S.risorse ? '<span><i class="k-strada"></i>strada</span>' : '') +
+            (S.carovane && carovane.length ? '<span><i class="k-carovana"></i>carovana</span>' : '') +
+            (S.mare && rotte.length ? '<span><i class="k-navale"></i>rotta navale</span><span>⚓ tuo approdo</span><span><b class="in">▲</b> in vendita</span><span><b class="out">▼</b> cercato</span>' : '');
+
+        map.fit(marketUI.vista === 'regno' ? mie.map(p => p.id).concat(...carovane.map(r => r.prov)) : N.provincesOf(marketUI.vista),
+            player.id + ':' + marketUI.vista);
+        map.done();
+    }
+
+    // --- 4. i banchi, uno per linguetta ---
     function mkBlock(title) {
         const b = document.createElement('div');
         b.className = 'mk-block';
@@ -5020,44 +5315,11 @@ document.addEventListener('DOMContentLoaded', () => {
         b.appendChild(h);
         return b;
     }
-
-    function renderMarketPulse(player) {
-        const box = $('bp-market-pulse');
-        if (!box) return;
-        // Costa un giro di liste: si disegna solo col foglio aperto.
-        if (openSheet !== 'mercato') { box.innerHTML = ''; return; }
-        box.innerHTML = '';
-
-        const inbox = GA().tradeInbox(player);
-        const outbox = GA().tradeOutbox(player);
-        const log = player.commerciStorico || [];
-
-        // --- 1. le trattative aperte adesso ---
-        const aperte = mkBlock('Trattative in corso');
-        const tiles = document.createElement('div');
-        tiles.className = 'mk-tiles';
-        const tile = (n, lab, hot) =>
-            '<div class="mk-tile' + (hot && n ? ' hot' : '') + '"><b>' + n + '</b><i>' + lab + '</i></div>';
-        tiles.innerHTML =
-            tile(inbox.length, 'in arrivo', true) +
-            tile(outbox.length, 'in attesa') +
-            tile(log.length, 'concluse');
-        aperte.appendChild(tiles);
-        aperte.insertAdjacentHTML('beforeend',
-            '<div class="bp-empty-hint" style="margin-top:8px">' +
-            (inbox.length
-                ? 'Ci sono carovane che aspettano una risposta: le trovi nei banchi qui accanto.'
-                : outbox.length
-                    ? 'Hai proposte in viaggio: la merce offerta è già fuori dal magazzino.'
-                    : 'Nessuna trattativa aperta. Il banco è libero.') +
-            '</div>');
-        box.appendChild(aperte);
-
-        // --- 2. con chi commerci di più ---
-        // Si misura in MERCE MOSSA, non in numero di scambi: due carovane grosse
-        // legano più di cinque scambi da un sacco.
+    // Con chi si commercia di più: in MERCE MOSSA, non in numero di scambi — due
+    // carovane grosse legano più di cinque scambi da un sacco.
+    function partnersBlock(player) {
         const conti = new Map();
-        log.forEach(h => {
+        (player.commerciStorico || []).forEach(h => {
             const k = String(h.conId);
             const c = conti.get(k) || { id: h.conId, nome: h.conNome, n: 0, merce: 0 };
             c.n++;
@@ -5066,57 +5328,64 @@ document.addEventListener('DOMContentLoaded', () => {
             conti.set(k, c);
         });
         const rank = Array.from(conti.values()).sort((a, b) => b.merce - a.merce);
-        const partner = mkBlock('Con chi commerci di più');
-        if (!rank.length) {
-            partner.insertAdjacentHTML('beforeend',
-                '<div class="bp-empty-hint">Nessuno, per ora: serve un Mercato e un regno in vista con cui trattare.</div>');
-        } else {
-            const max = rank[0].merce || 1;
-            rank.slice(0, 6).forEach(c => {
-                const chi = R.players().find(p => String(p.id) === String(c.id));
-                const col = (chi && chi.color) || '#8a7a63';
-                const row = document.createElement('div');
-                row.className = 'mk-rank';
-                row.innerHTML =
-                    '<span class="mk-dot" style="background:' + col + '"></span>' +
-                    '<span class="mk-who"></span>' +
-                    '<span class="mk-track"><span class="mk-fill" style="width:' +
-                    Math.round(100 * c.merce / max) + '%;background:' + col + '"></span></span>' +
-                    '<span class="mk-n">' + c.n + '×</span>';
-                row.querySelector('.mk-who').textContent = c.nome || 'Regno ignoto';
-                row.title = c.nome + ': ' + c.n + (c.n === 1 ? ' scambio' : ' scambi') +
-                    ', ' + c.merce + ' unità di merce passate di mano';
-                partner.appendChild(row);
-            });
-        }
-        box.appendChild(partner);
-
-        // --- 3. il magazzino, per sapere cosa mettere sul banco ---
-        const stock = mkBlock('Nel tuo magazzino');
-        const scorte = player.scorte || {};
-        const goods = document.createElement('div');
-        goods.className = 'mk-stock';
-        goods.innerHTML =
-            '<span class="mk-good"><span>Monete</span><b>' + (player.monete || 0) + '</b></span>' +
-            RES().map(k => {
-                const n = scorte[k] || 0;
-                return '<span class="mk-good' + (n ? '' : ' zero') + '"><span>' +
-                    resName(k) + '</span><b>' + n + '</b></span>';
-            }).join('');
-        stock.appendChild(goods);
-        stock.insertAdjacentHTML('beforeend',
-            '<div class="bp-empty-hint" style="margin-top:8px">Quel che ti avanza è quel che puoi ' +
-            'offrire; quel che è a zero è quel che conviene chiedere.</div>');
-        box.appendChild(stock);
+        if (!rank.length) return null;
+        const box = mkBlock('Con chi commerci di più');
+        const max = rank[0].merce || 1;
+        rank.slice(0, 6).forEach(c => {
+            const chi = R.players().find(p => String(p.id) === String(c.id));
+            const col = (chi && chi.color) || '#8a7a63';
+            const row = document.createElement('div');
+            row.className = 'mk-rank';
+            row.innerHTML =
+                '<span class="mk-dot" style="background:' + col + '"></span>' +
+                '<span class="mk-who"></span>' +
+                '<span class="mk-track"><span class="mk-fill" style="width:' +
+                Math.round(100 * c.merce / max) + '%;background:' + col + '"></span></span>' +
+                '<span class="mk-n">' + c.n + '×</span>';
+            row.querySelector('.mk-who').textContent = c.nome || 'Regno ignoto';
+            row.title = c.nome + ': ' + c.n + (c.n === 1 ? ' scambio' : ' scambi') +
+                ', ' + c.merce + ' unità di merce passate di mano';
+            box.appendChild(row);
+        });
+        return box;
     }
 
     function renderTrade(player) {
         const box = $('bp-trade');
         if (!box) return;
+        const mare = GA().navalOn(), tabs = $('bp-market-tabs');
+        const arrivi = GA().tradeInbox(player).length;
+        const voci = [['banco', 'Scambi', arrivi], ['carovane', 'Carovane', GA().routeInbox(player).length]]
+            .concat(mare ? [['mare', 'Mare', 0]] : [], [['registro', 'Registro', 0]]);
+        if (!voci.some(v => v[0] === marketUI.tab)) marketUI.tab = 'banco';
+        const tab = marketUI.tab;
+        if (tabs) sheetTabs(tabs, voci, tab, id => pickMarketTab(player, id));
+        box.innerHTML = '';
+        // Il Mercato si usa in TUTTO il proprio turno, in qualunque fase, come la
+        // diplomazia e la chat (regola dell'utente, 2026-11-26).
+        const myTurn = isPlaying(player);
 
+        if (tab === 'mare') {
+            box.appendChild(navalCard(player));
+            const dazi = straitsCard(player);
+            if (dazi) box.appendChild(dazi);
+            return;
+        }
+        if (tab === 'registro') {
+            const chi = partnersBlock(player);
+            if (chi) box.appendChild(chi);
+            box.appendChild(historyCard(player));
+            return;
+        }
         if (!GA().hasMarket(player)) {
             box.innerHTML = '<div class="bp-empty-hint">Nessun Mercato: costruiscine uno per commerciare con l\'estero ' +
                 'e trattare con gli altri regni.</div>';
+            return;
+        }
+        if (tab === 'carovane') {
+            box.appendChild(routesCard(player));
+            const via = crossingCard(player);
+            if (via) box.appendChild(via);
             return;
         }
 
@@ -5127,19 +5396,290 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!tradeUI.offroT) tradeUI.offroT = tradeUI.dai;
         if (!tradeUI.chiedoT) tradeUI.chiedoT = tradeUI.prendi;
 
-        box.innerHTML = '';
-        // Il Mercato si usa in TUTTO il proprio turno, in qualunque fase, come la
-        // diplomazia e la chat (regola dell'utente, 2026-11-26).
-        const myTurn = isPlaying(player);
-
+        // Chi aspetta una risposta viene prima di tutto.
+        if (arrivi) box.appendChild(inboxCard(player, myTurn));
         box.appendChild(bankTradeCard(player, myTurn));
-        box.appendChild(proposeCard(player, myTurn));
-        box.appendChild(routesCard(player));
-        const via = crossingCard(player);
-        if (via) box.appendChild(via);
-        box.appendChild(inboxCard(player, myTurn));
-        box.appendChild(outboxCard(player, myTurn));
-        box.appendChild(historyCard(player));
+        const prop = proposeCard(player, myTurn);
+        prop.id = 'bp-propose';
+        box.appendChild(prop);
+        if (GA().tradeOutbox(player).length) box.appendChild(outboxCard(player, myTurn));
+    }
+
+    // ---------- ROTTE NAVALI (js/naval-routes.js) ----------
+    // Il mercato di rotta: listino, lotti e ordini altrui, le proprie voci, il
+    // modulo per metterne una. Conti e regole stanno in game-actions
+    // (navalQuote/navalCheck): qui si mostra il preventivo e si raccolgono i clic.
+
+    function navalSelect(voci, scelto, onChange) {
+        const sel = document.createElement('select');
+        sel.className = 'bp-trade-sel';
+        voci.forEach(([v, t]) => {
+            const o = document.createElement('option');
+            o.value = String(v); o.textContent = t;
+            if (String(v) === String(scelto)) o.selected = true;
+            sel.appendChild(o);
+        });
+        sel.addEventListener('change', () => onChange(sel.value));
+        return sel;
+    }
+    function navalLeg(lab) {
+        const leg = document.createElement('div');
+        leg.className = 'bp-trade-leg';
+        const s = document.createElement('span');
+        s.className = 'bp-trade-lab'; s.textContent = lab;
+        leg.appendChild(s);
+        for (let i = 1; i < arguments.length; i++) leg.appendChild(arguments[i]);
+        return leg;
+    }
+    function navalMini(testo, cls, onClick) {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'bp-mini' + (cls ? ' ' + cls : ''); b.textContent = testo;
+        b.addEventListener('click', onClick);
+        return b;
+    }
+    function navalScade(v) {
+        const n = window.NavalRoutes.DURATA - (R.turn() - v.turno);
+        return n <= 1 ? 'scade a fine giro' : 'scade fra ' + n + ' turni';
+    }
+    // Il preventivo in una riga: merce, dazi snodo per snodo, totale.
+    function navalQuoteText(q) {
+        if (!q.pago || !q.viaggio) return q.msg || '';
+        const N = window.NavalRoutes;
+        const dazi = q.viaggio.dazi.map(d => N.SNODI[d.snodo].nome + ' ' + d.n).join(' + ');
+        let t;
+        if (q.x.v.tipo === 'ordine') {
+            t = 'Incassi ' + q.pago.monete + ' monete (' + q.prezzo + ' l\'una).' +
+                (dazi ? ' I dazi (' + dazi + ') li paga chi compra.' : '');
+        } else {
+            const oro = q.pago.monete + q.viaggio.totale;
+            t = 'Paghi ' + [q.pago.res ? q.pago.n + ' ' + resName(q.pago.res) : '', oro || !q.pago.res ? oro + ' monete' : '']
+                .filter(Boolean).join(' e ') + (dazi ? ' (dazi: ' + dazi + ')' : '') + '.';
+        }
+        return t + (q.ok ? '' : ' ' + q.msg);
+    }
+    function navalEntryCard(player, x, turno) {
+        const v = x.v, ordine = v.tipo === 'ordine';
+        const st = navalUI.voci[v.id] || (navalUI.voci[v.id] = { n: 1, paga: 'monete' });
+        st.n = Math.max(1, Math.min(st.n || 1, v.n));
+        const item = document.createElement('div');
+        item.className = 'bp-trade-offer';
+        item.innerHTML = '<div class="bp-trade-offer-head"><span class="bp-trade-dot"></span><span class="bp-trade-from"></span></div>';
+        item.querySelector('.bp-trade-dot').style.background = x.owner.color || '#888';
+        item.querySelector('.bp-trade-from').textContent = x.owner.name +
+            (ordine ? ' cerca ' : ' vende ') + v.n + ' ' + resName(v.res);
+        const info = document.createElement('div');
+        info.className = 'bp-trade-cost';
+        info.textContent = (ordine ? 'Paga fino a ' + v.max + ' l\'una, dazi compresi'
+            : 'Accetta monete' + (v.accetta || []).map(k => ', ' + resName(k)).join('')) +
+            ' · ' + routeProvLabel(v.prov) + ' · ' + navalScade(v);
+        item.appendChild(info);
+        const conto = document.createElement('div');
+        conto.className = 'bp-trade-cost bp-nave-conto';
+        const vai = navalMini(ordine ? '✓ Vendi' : '✓ Compra', 'ok', () => run(ordine
+            ? GA().fillOrder(player, v.id, st.n) : GA().buyLot(player, v.id, st.n, st.paga)));
+        const conta = () => {
+            const q = GA().navalQuote(player, v.id, st.n, st.paga);
+            conto.textContent = navalQuoteText(q);
+            vai.disabled = !turno || !q.ok;
+            vai.title = !turno ? 'Solo nel tuo turno' : (q.ok ? '' : q.msg);
+        };
+        const leg = navalLeg('quante', qtyInput(st.n, v.n, n => { st.n = n; conta(); }));
+        if (!ordine && (v.accetta || []).length) {
+            leg.appendChild(navalSelect([['monete', 'paga in monete']].concat(v.accetta.map(k => [k, 'paga in ' + resName(k)])),
+                st.paga, k => { st.paga = k; conta(); }));
+        }
+        item.appendChild(leg);
+        item.appendChild(conto);
+        const acts = document.createElement('div');
+        acts.className = 'bp-trade-acts';
+        acts.appendChild(vai);
+        item.appendChild(acts);
+        conta();
+        return item;
+    }
+    // I tuoi approdi a cui manca qualcosa, e che cosa.
+    function navalGaps(player, card) {
+        const perche = { struttura: 'manca un Mercato, una Città o la Capitale', dormiente: 'la struttura è dormiente', nave: 'manca una nave in porto' };
+        GA().navalPorts(player).filter(x => x.manca).forEach(x => {
+            const d = document.createElement('div');
+            d.className = 'bp-trade-cost';
+            d.textContent = '⚓ ' + routeProvLabel(x.id) + ': ' + perche[x.manca] + '.';
+            card.appendChild(d);
+        });
+    }
+    function navalCard(player) {
+        const N = window.NavalRoutes;
+        const card = document.createElement('div');
+        card.className = 'bp-trade-card';
+        card.id = 'bp-nave';
+        card.innerHTML = '<div class="bp-trade-head">Rotte navali</div>' +
+            '<div class="bp-trade-cost">Compra e vendi con chiunque abbia un approdo attivo sulla stessa rotta. Il prezzo lo fanno domanda e offerta.</div>';
+        const mie = Object.keys(N.ROTTE).filter(r => GA().navalMarkets(player, r).length);
+        const mappa = document.createElement('div');
+        mappa.className = 'bp-trade-acts';
+        const mostra = id => navalMini('🗺 Mostra sulla mappa grande', '', () => {
+            R.showNavalRoute(id); showSheet(null);
+            if (id) R.fitToProvinces(N.provincesOf(id));
+        });
+        const nascondi = () => { if (R.navalRouteShown()) mappa.appendChild(navalMini('Nascondi', '', () => { R.showNavalRoute(null); renderTrade(player); })); };
+
+        if (!mie.length) {
+            const h = document.createElement('div');
+            h.className = 'bp-empty-hint';
+            h.textContent = 'Servono un Mercato attivo nel regno e, in un approdo o su una sponda di uno snodo, ' +
+                'un Mercato, una Città o la Capitale con una nave in porto. La Fortezza non basta.';
+            card.appendChild(h);
+            navalGaps(player, card);
+            navalUI.vedi = navalUI.vedi || Object.keys(N.ROTTE)[0];
+            card.appendChild(navalLeg('rotta', navalSelect(Object.keys(N.ROTTE).map(r => [r, N.ROTTE[r].nome]), navalUI.vedi,
+                r => { navalUI.vedi = r; renderTrade(player); followMarketTab(); renderMarketPulse(player); })));
+            const el = document.createElement('div');
+            el.className = 'bp-trade-cost';
+            el.textContent = N.provincesOf(navalUI.vedi).map(routeProvLabel).join(' · ');
+            card.appendChild(el);
+            mappa.appendChild(mostra(navalUI.vedi)); nascondi();
+            card.appendChild(mappa);
+            return card;
+        }
+
+        const altrui = r => GA().navalBoard(r).filter(x => x.owner.id !== player.id).length;
+        if (mie.indexOf(navalUI.rotta) < 0) navalUI.rotta = mie.slice().sort((a, b) => altrui(b) - altrui(a))[0];
+        const rotta = navalUI.rotta, turno = isPlaying(player);
+        card.appendChild(navalLeg('rotta', navalSelect(mie.map(r => [r, N.ROTTE[r].nome + (altrui(r) ? ' (' + altrui(r) + ')' : '')]), rotta,
+            r => { navalUI.rotta = r; navalUI.prov = null; renderTrade(player); followMarketTab(); renderMarketPulse(player); })));
+
+        const listino = document.createElement('div');
+        listino.className = 'bp-nave-listino';
+        RES().forEach(k => {
+            const m = GA().navalMarket(rotta, k);
+            const c = document.createElement('div');
+            c.className = 'bp-nave-prezzo ' + m.livello;
+            c.title = 'Domanda ' + m.domanda + ', offerta ' + m.offerta + ': ' + m.livello;
+            c.innerHTML = '<span>' + resName(k) + '</span><b>' + m.prezzo + '</b>';
+            listino.appendChild(c);
+        });
+        card.appendChild(listino);
+        navalGaps(player, card);
+        mappa.appendChild(mostra(rotta)); nascondi();
+        card.appendChild(mappa);
+
+        const voci = GA().navalBoard(rotta);
+        const titolo = t => { const d = document.createElement('div'); d.className = 'bp-trade-head sub'; d.textContent = t; card.appendChild(d); };
+        const vuoto = t => { const d = document.createElement('div'); d.className = 'bp-empty-hint'; d.textContent = t; card.appendChild(d); };
+        [['lotto', 'In vendita', 'Nessuno vende, per ora.'], ['ordine', 'Richieste', 'Nessuno cerca merce, per ora.']].forEach(([tipo, t, no]) => {
+            titolo(t);
+            const l = voci.filter(x => x.v.tipo === tipo && x.owner.id !== player.id);
+            if (!l.length) vuoto(no);
+            l.forEach(x => card.appendChild(navalEntryCard(player, x, turno)));
+        });
+
+        const proprie = voci.filter(x => x.owner.id === player.id);
+        if (proprie.length) titolo('Le tue voci');
+        proprie.forEach(({ v }) => {
+            const item = document.createElement('div');
+            item.className = 'bp-trade-offer';
+            const t = document.createElement('div');
+            t.className = 'bp-trade-from';
+            t.textContent = (v.tipo === 'ordine' ? 'Cerchi ' : 'Vendi ') + v.n + ' ' + resName(v.res) +
+                (v.tipo === 'ordine' ? ', fino a ' + v.max + ' l\'una' : '') + ' · ' + routeProvLabel(v.prov) + ' · ' + navalScade(v);
+            item.appendChild(t);
+            const acts = document.createElement('div');
+            acts.className = 'bp-trade-acts';
+            const no = navalMini('Ritira', 'no', () => run(GA().navalWithdraw(player, v.id)));
+            no.disabled = !turno;
+            acts.appendChild(no);
+            item.appendChild(acts);
+            card.appendChild(item);
+        });
+
+        // --- il modulo ---
+        titolo('Metti una voce');
+        const u = navalUI, porti = GA().navalMarkets(player, rotta);
+        if (porti.indexOf(u.prov) < 0) u.prov = porti[0];
+        const scorte = player.scorte || {};
+        if (!u.res) u.res = RES().slice().sort((a, b) => (scorte[b] || 0) - (scorte[a] || 0))[0];
+        u.accetta = u.accetta.filter(k => k !== u.res);
+        card.appendChild(navalLeg('voglio', navalSelect([['lotto', 'vendere un lotto'], ['ordine', 'ordinare merce']], u.tipo,
+            t => { u.tipo = t; renderTrade(player); })));
+        if (porti.length > 1) card.appendChild(navalLeg('da', navalSelect(porti.map(p => [p, routeProvLabel(p)]), u.prov, p => { u.prov = p; renderTrade(player); })));
+        const nota = document.createElement('div');
+        nota.className = 'bp-trade-cost bp-nave-conto';
+        const metti = document.createElement('div');
+        const voce = () => ({ tipo: u.tipo, rotta, prov: u.prov, res: u.res, n: u.n, max: u.max, accetta: u.accetta.slice() });
+        const controlla = () => {
+            const chk = GA().navalCheck(player, voce());
+            const cerca = u.tipo === 'lotto' && voci.find(x => x.v.tipo === 'ordine' && x.v.res === u.res && x.owner.id !== player.id);
+            nota.textContent = (u.tipo === 'ordine' ? 'Lasci in custodia ' + (u.n * u.max) + ' monete: quel che avanza torna a te.'
+                : 'La merce resta in custodia finché si vende o scade.') +
+                (cerca ? ' ' + cerca.owner.name + ' ne cerca già ' + cerca.v.n + ': puoi vendergliela subito, qui sopra.' : '');
+            metti.innerHTML = '';
+            metti.appendChild(actionButton(u.tipo === 'ordine' ? 'Ordina' : 'Metti in vendita', u.n + ' ' + resName(u.res),
+                !turno ? 'Solo nel tuo turno' : (chk.ok ? null : chk.msg), () => run(GA().navalPlace(player, voce()))));
+        };
+        card.appendChild(navalLeg('merce', qtyInput(u.n, N.MAX_UNITA, n => { u.n = n; controlla(); }),
+            navalSelect(RES().map(k => [k, resName(k) + ' (' + (scorte[k] || 0) + ')']), u.res, k => { u.res = k; renderTrade(player); })));
+        if (u.tipo === 'ordine') {
+            card.appendChild(navalLeg('al massimo', navalSelect([100, 150, 200].map(p => [p, p + ' l\'una']), u.max,
+                p => { u.max = parseInt(p, 10); controlla(); })));
+        } else {
+            for (let i = 0; i < N.MAX_ACCETTA; i++) {
+                if (i > u.accetta.length) break;
+                const altre = RES().filter(k => k !== u.res && (u.accetta[i] === k || u.accetta.indexOf(k) < 0));
+                card.appendChild(navalLeg(i ? 'e anche' : 'accetti', navalSelect([['', i ? 'nient\'altro' : 'solo monete']].concat(altre.map(k => [k, resName(k)])),
+                    u.accetta[i] || '', k => { if (k) u.accetta[i] = k; else u.accetta.splice(i); renderTrade(player); })));
+            }
+        }
+        card.appendChild(nota);
+        card.appendChild(metti);
+        controlla();
+        return card;
+    }
+    // DAZI: solo per chi tiene uno snodo, anche senza Mercato.
+    function straitsCard(player) {
+        const N = window.NavalRoutes, D = window.Diplomacy, turno = isPlaying(player);
+        const miei = GA().straitsHeld(player);
+        if (!miei.length) return null;
+        const card = document.createElement('div');
+        card.className = 'bp-trade-card';
+        card.innerHTML = '<div class="bp-trade-head">I tuoi snodi</div>' +
+            '<div class="bp-trade-cost">Il dazio lo paga chi compra, a ogni scambio che passa di qui. Gli alleati passano gratis, chi ha il commercio preferenziale paga un gradino in meno.</div>';
+        miei.forEach(s => {
+            const t = GA().straitToll(player, s);
+            const item = document.createElement('div');
+            item.className = 'bp-trade-offer';
+            const nome = document.createElement('div');
+            nome.className = 'bp-trade-from';
+            nome.textContent = N.SNODI[s].nome + ' · ' + N.SNODI[s].sponde.map(routeProvLabel).join(' e ');
+            item.appendChild(nome);
+            const sel = navalSelect([[0, 'Libero'], [50, 'Moderato: 50 monete'], [100, 'Pesante: 100 monete']], t.livello,
+                l => run(GA().setStraitToll(player, s, parseInt(l, 10))));
+            sel.disabled = !turno;
+            item.appendChild(navalLeg('dazio', sel));
+            const vivi = R.players().filter(p => p.id !== player.id && R.ownedPaths(p.name).length);
+            const chiuso = p => t.chiusi.some(id => String(id) === String(p.id));
+            vivi.filter(chiuso).forEach(p => {
+                const r = document.createElement('div');
+                r.className = 'bp-trade-acts';
+                const b = navalMini('Riapri a ' + p.name, 'ok', () => run(GA().setStraitClosed(player, s, p.id, false)));
+                b.disabled = !turno;
+                r.appendChild(b);
+                item.appendChild(r);
+            });
+            const ko = vivi.filter(p => !chiuso(p) && !D.allowsTradeRoute(player, p));
+            if (ko.length) {
+                const chi = navalSelect([['', 'chiudi a un regno…']].concat(ko.map(p => [p.id, p.name])), '', id => {
+                    const p = ko.find(y => String(y.id) === id);
+                    chi.value = '';
+                    if (p) R.confirm({ title: 'Chiudere ' + N.SNODI[s].nome + '?', tone: 'danger', ok: 'Chiudi',
+                        text: 'Le merci comprate o vendute da ' + p.name + ' non passeranno più. È un atto ostile: peggiora i rapporti.' },
+                        () => run(GA().setStraitClosed(player, s, p.id, true)));
+                });
+                chi.disabled = !turno;
+                item.appendChild(navalLeg('embargo', chi));
+            }
+            card.appendChild(item);
+        });
+        return card;
     }
 
     // ---------- ROTTE COMMERCIALI (§7) ----------
@@ -5414,21 +5954,25 @@ document.addEventListener('DOMContentLoaded', () => {
                 '</span><span class="in">+ ' + GR().goodsText(h.ricevuto) + '</span></div>';
             item.querySelector('.bp-trade-from').textContent = 'Con ' + h.conNome + anno(h.turno);
 
+            if (h.via === 'mare') {   // scambio di rotta: niente da riproporre a quel regno
+                item.querySelector('.bp-trade-from').textContent += ' · per mare' + (h.resto ? ' (e ' + h.resto + ' monete)' : '');
+                card.appendChild(item);
+                return;
+            }
             const acts = document.createElement('div');
             acts.className = 'bp-trade-acts';
             const again = document.createElement('button');
             again.type = 'button'; again.className = 'bp-mini'; again.textContent = '↻ Riproponi';
             const vivo = con && R.ownedPaths(con.name).length;
             again.disabled = !vivo;
-            again.title = vivo ? 'Compila la proposta qui sopra con gli stessi termini'
+            again.title = vivo ? 'Compila la proposta con gli stessi termini'
                 : h.conNome + ' non ha più province con cui trattare';
             again.addEventListener('click', () => {
                 tradeUI.verso = h.conId;
                 tradeUI.offroT = h.dato.tipo; tradeUI.offroN = h.dato.n;
                 tradeUI.chiedoT = h.ricevuto.tipo; tradeUI.chiedoN = h.ricevuto.n;
-                renderTrade(player);
-                // La card "Proponi a un regno" è la seconda: la si porta in vista.
-                const prop = $('bp-trade').children[1];
+                pickMarketTab(player, 'banco');
+                const prop = $('bp-propose');
                 if (prop && prop.scrollIntoView) prop.scrollIntoView({ block: 'nearest' });
             });
             acts.appendChild(again);
@@ -5702,8 +6246,11 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         // Rinforzo navale (§9.2): il carico della flotta di quel tipo è il
         // secondo tetto — due navi il doppio, come nell'attacco.
-        if (kind === 'sposta' && target.viaMare && target.scafo) {
-            return Math.min(partenti, R.engine.shipCapacity(target.scafo) * Math.max(1, vesselCount(path, target.scafo)));
+        if (kind === 'sposta') {
+            const carico = target.viaMare && target.scafo
+                ? R.engine.shipCapacity(target.scafo) * Math.max(1, vesselCount(path, target.scafo)) : Infinity;
+            // I 5 uomini del Tipo A, dove valgono (GameActions.moveCap).
+            return Math.min(partenti, carico, GA().moveCap(currentPlayer(), target, moveGeneral));
         }
         return partenti;
     }
@@ -6639,7 +7186,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const anno = (typeof Chronicle !== 'undefined' && Chronicle.yearOfTurn)
             ? Chronicle.yearOfTurn(primo.turno || R.turn())
             : (primo.turno || R.turn());
-        const riga = a => 'Accordo con ' + a.conNome + ': hai dato ' +
+        const riga = a => (a.via === 'mare' ? 'Sulla rotta navale, con ' : 'Accordo con ') + a.conNome + ': hai dato ' +
             GR().goodsText(a.dato) + ', ricevuto ' + GR().goodsText(a.ricevuto) + '.';
         R.showFoundation({
             tipo: 'commercio',
@@ -6648,7 +7195,8 @@ document.addEventListener('DOMContentLoaded', () => {
             colore: player.color,
             titolo: attesa.length > 1 ? 'Le carovane sono tornate' : 'La carovana è tornata',
             testo: attesa.map(riga).join('\n\n'),
-            nota: 'Le ritrovi nello storico dei Commerci, pronte da riproporre.'
+            nota: attesa.every(a => a.via === 'mare') ? 'Le ritrovi nello storico dei Commerci.'
+                : 'Le ritrovi nello storico dei Commerci, pronte da riproporre.'
         });
     }
 
@@ -6738,11 +7286,8 @@ document.addEventListener('DOMContentLoaded', () => {
     // La regola: di norma solo i regni di GIOCATORI — sono quelli con cui si
     // tratta davvero, e accendere tutte le frontiere farebbe luce dappertutto.
     // Col foglio 🕊 aperto si accendono tutte le frontiere in vista (lì stai
-    // proprio guardando la politica), e passando sopra una scheda resta accesa
-    // solo quella.
+    // proprio guardando la politica).
     // ============================================================
-
-    let hotKingdomId = null;    // scheda sotto il mouse nel foglio Diplomazia
 
     // Le province ALTRUI che toccano le tue, regno per regno: { idRegno: [idProv] }.
     // Serve sia alle schede (quante frontiere avete) sia alla mappa. Le province
@@ -6783,7 +7328,6 @@ document.addEventListener('DOMContentLoaded', () => {
         const confini = borderMap(player);
         const quali = R.players().filter(p => {
             if (!(confini[p.id] || []).length) return false;
-            if (hotKingdomId != null) return p.id === hotKingdomId;
             if (openSheet === 'diplomazia') return true;
             return !p.bot;                       // di norma: i regni di GIOCATORI
         });
@@ -6796,9 +7340,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!quali.length) { key.style.display = 'none'; key.innerHTML = ''; return; }
         key.style.display = '';
         key.innerHTML = '<div class="mbk-title">' +
-            (hotKingdomId != null ? 'Confini con questo regno'
-                : openSheet === 'diplomazia' ? 'Confini coi regni in vista'
-                    : 'Confini coi regni di giocatori') + '</div>' +
+            (openSheet === 'diplomazia' ? 'Confini coi regni in vista' : 'Confini coi regni di giocatori') + '</div>' +
             quali.map(p =>
                 '<div class="mbk-row"><span class="mbk-dot" style="background:' + p.color +
                 '"></span><span class="mbk-who"></span><span class="mbk-n">' +
@@ -6807,112 +7349,198 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // ============================================================
-    // DIPLOMAZIA — IL FOGLIO 🕊: le schede dei regni (#bp-relations)
+    // IL FOGLIO 🕊 DIPLOMAZIA (rivisto il 2026-12-24 come il Mercato)
     //
-    // (richiesta dell'utente) "sarebbe bello che si aprisse un pannello centrale
-    // che entra più nel dettaglio degli accordi presi, il livello di rapporto che
-    // c'è tra i regni e il resto".
+    // In alto il quadro in cinque numeri; a sinistra la mappa colorata secondo
+    // il RAPPORTO, coi fili dei patti; a destra le linguette: i regni (clic =
+    // scheda, con tutto quel che si può fare con lui), gli araldi, le guerre.
     //
-    // Una scheda per ogni regno che VEDI: che patti avete e cosa costa
-    // scioglierli, quanto vi rispettate e — soprattutto — PERCHÉ. Il livello di
-    // rapporto non è un voto calato dall'alto: è la somma dei fatti già scritti
-    // nello stato (Diplomacy.standing in js/diplomacy.js, unica formula), e la
+    // Il livello di rapporto non è un voto calato dall'alto: è la somma dei
+    // fatti già scritti nello stato (Diplomacy.standing, unica formula), e la
     // scheda li elenca uno per uno col loro segno.
-    //
-    // Le AZIONI non si sdoppiano: proporre, accettare e concedere restano nella
-    // colonna degli araldi (#bp-diplomacy, le tre schede di sempre). Qui c'è
-    // solo il collegamento — "proponi a lui" prepara il modulo di là — e lo
-    // scioglimento, che passa comunque dall'unico bottone breakPactButton.
     // ============================================================
+    const PACT_ICO = { alleanza: '🤝', alleanzaTempo: '⏳', nonBelligeranza: '🕊', rinforzi: '🛡', vista: '👁', commercio: '⚖' };
+    const REL_COL = { allied: '#4f8f52', warm: '#a3c585', neutral: '#d6c79c', tense: '#e0a565', hostile: '#bf5347', guerra: '#7d1d1a' };
+    const relUI = { tab: 'regni' };
 
-    function renderRelations(player) {
-        const box = $('bp-relations');
-        if (!box) return;
-        if (openSheet !== 'diplomazia') { box.innerHTML = ''; return; }
+    // I regni con cui si può trattare, col rapporto: prima gli amici, in fondo i nemici.
+    function relationsOf(player) {
         const D = window.Diplomacy;
-        const visibili = diploKingdomsVisibili(player);
-        box.innerHTML = '';
-        if (!visibili.length) {
-            box.innerHTML = '<div class="bp-empty-hint">Nessun regno in vista con cui trattare. ' +
-                'Chi confina con te compare da sé; per gli altri manda una nave (Contatto via mare).</div>';
-            return;
-        }
         const confini = borderMap(player);
         const fronteggiati = corpsFrontContacts(player);
-        const myTurn = isPlaying(player);
+        const guerre = (window.Wars && GA() && GA().openWars) ? GA().openWars() : [];
         // Il rapporto si misura con tutto quel che il gioco sa: i confini, il
         // TURNO (i torti sbiadiscono) e le due religioni di STATO — che sono
         // quelle delle Capitali, e che diplomacy.js non può leggersi da sé
         // (è puro come popularity.js: riceve i numeri, non guarda la mappa).
         const miaFede = R.stateReligionOf ? R.stateReligionOf(player) : null;
-        visibili
-            .map(p => {
-                const borderProvIds = confini[p.id] || [];
-                const truppe_confine = borderProvIds.reduce((sum, nid) => {
-                    const np = R.engine.path(nid);
-                    return sum + (np ? parseInt(np.getAttribute('data-pieces') || 0, 10) : 0);
-                }, 0);
-                return {
-                    p,
-                    st: D.standing(player, p, {
-                        confinanti: borderProvIds.length > 0,
-                        turno: R.turn(),
-                        fedeMia: miaFede,
-                        fedeSua: R.stateReligionOf ? R.stateReligionOf(p) : null,
-                        truppe_confine,
-                        // Un tuo corpo lo fronteggia dal fronte alleato: il rapporto
-                        // parte 'Teso' anche senza province strappate.
-                        corpoControLui: (fronteggiati[p.id] || 0) > 0,
-                        // In guerra dichiarata su lati opposti: −30.
-                        inGuerra: !!(window.Wars && GA() && GA().openWars &&
-                            window.Wars.atWarBetween(GA().openWars(), player.id, p.id)),
-                        // Stesso lato di una guerra: il rapporto si chiama 'Alleati'.
-                        alleatiInGuerra: !!(window.Wars && GA() && GA().openWars &&
-                            window.Wars.alliedInWar(GA().openWars(), player.id, p.id))
-                    })
-                };
-            })
-            .sort((a, b) => b.st.score - a.st.score)     // prima gli amici, in fondo i nemici
-            .forEach(({ p, st }) =>
-                box.appendChild(relationCard(player, p, st, (confini[p.id] || []), myTurn)));
+        return diploKingdomsVisibili(player).map(p => {
+            const suoi = confini[p.id] || [];
+            const truppe_confine = suoi.reduce((sum, nid) => {
+                const np = R.engine.path(nid);
+                return sum + (np ? parseInt(np.getAttribute('data-pieces') || 0, 10) : 0);
+            }, 0);
+            const inGuerra = !!(guerre.length && window.Wars.atWarBetween(guerre, player.id, p.id));
+            return {
+                p, confini: suoi, inGuerra, patti: D.pactsWith(player, p.id),
+                st: D.standing(player, p, {
+                    confinanti: suoi.length > 0,
+                    turno: R.turn(),
+                    fedeMia: miaFede,
+                    fedeSua: R.stateReligionOf ? R.stateReligionOf(p) : null,
+                    truppe_confine,
+                    // Un tuo corpo lo fronteggia dal fronte alleato: il rapporto
+                    // parte 'Teso' anche senza province strappate.
+                    corpoControLui: (fronteggiati[p.id] || 0) > 0,
+                    // In guerra dichiarata su lati opposti: −30.
+                    inGuerra,
+                    // Stesso lato di una guerra: il rapporto si chiama 'Alleati'.
+                    alleatiInGuerra: !!(guerre.length && window.Wars.alliedInWar(guerre, player.id, p.id))
+                })
+            };
+        }).sort((a, b) => b.st.score - a.st.score);
     }
 
-    function relationCard(player, altro, st, confini, myTurn) {
+    function pickDiploTab(player, tab) { relUI.tab = tab; renderDiplomacy(player); renderRelations(player); }
+    function pickKingdom(player, id, forza) {
+        diploUI.verso = (!forza && relUI.tab === 'regni' && diploUI.verso === id) ? null : id;
+        // Il modulo del patto si apre su uno che si può davvero proporre.
+        const D = window.Diplomacy, altro = R.players().find(p => p.id === id);
+        if (altro && !D.canPropose(player, altro, diploUI.tipo).ok) {
+            diploUI.tipo = D.TYPES.find(t => D.canPropose(player, altro, t).ok) || diploUI.tipo;
+        }
+        pickDiploTab(player, 'regni');
+        const on = document.querySelector('#bp-relations .rel-card.open');
+        if (on) on.scrollIntoView({ block: 'start' });
+    }
+
+    function renderRelations(player) {
+        const box = $('bp-relations');
+        if (!box || openSheet !== 'diplomazia') return;
+        const rel = relationsOf(player);
+        const guerre = diploWars(player);
+        const attesa = (player.pattiProposte || []).length + GA().helpInbox(player).length;
+
+        // --- il quadro ---
+        const conta = f => rel.filter(f).length;
+        const tessere = [
+            ['Alleanze', conta(r => r.patti.some(p => p.tipo === 'alleanza' || p.tipo === 'alleanzaTempo')), 'regni', 'allied'],
+            ['Con un patto', conta(r => r.patti.length), 'regni', ''],
+            ['Tesi o ostili', conta(r => r.st.level === 'tense' || r.st.level === 'hostile'), 'regni', 'hostile'],
+            ['Guerre', guerre.length, 'guerre', guerre.length ? 'guerra' : ''],
+            ['Araldi in attesa', attesa, 'araldi', attesa ? 'hot' : '']
+        ];
+        const strip = $('bp-diplo-strip');
+        strip.innerHTML = '';
+        tessere.forEach(([nome, n, tab, cls]) => {
+            const b = document.createElement('button');
+            b.type = 'button'; b.className = 'sm-tile rel-tile ' + (n ? cls : 'zero');
+            b.innerHTML = '<div class="sm-tile-num"><b>' + n + '</b></div><div class="sm-tile-n">' + nome + '</div>';
+            b.addEventListener('click', () => pickDiploTab(player, tab));
+            strip.appendChild(b);
+        });
+        sheetTabs($('bp-diplo-tabs'), [['regni', 'Regni', 0], ['araldi', 'Araldi', attesa], ['guerre', 'Guerre', guerre.length]],
+            relUI.tab, id => pickDiploTab(player, id));
+
+        renderDiploMap(player, rel);
+
+        // --- l'elenco: una riga a regno, la scheda si apre sotto ---
+        box.innerHTML = '';
+        if (relUI.tab !== 'regni') return;
+        if (!rel.length) {
+            box.innerHTML = '<div class="bp-empty-hint">Nessun regno in vista con cui trattare. ' +
+                'Chi confina con te compare da sé; per gli altri manda una nave (linguetta Araldi).</div>';
+            return;
+        }
+        const myTurn = isPlaying(player);
+        rel.forEach(r => box.appendChild(relationCard(player, r, myTurn)));
+    }
+
+    function renderDiploMap(player, rel) {
+        const fr = mapFrame($('bp-diplo-map'), id => {
+            const p = currentPlayer(), path = R.engine.path(id);
+            const chi = path && R.isVisible(id) && R.players().find(x => x.name === R.engine.owner(path));
+            if (p && chi && diploKingdomsVisibili(p).some(x => x.id === chi.id)) pickKingdom(p, chi.id, true);
+        });
+        const map = fr.map, per = {};
+        rel.forEach(r => { per[r.p.name] = r; });
+        const colore = r => REL_COL[r.inGuerra ? 'guerra' : r.st.level];
+        const scelto = rel.find(r => r.p.id === diploUI.verso);
+        const fronte = new Set(scelto ? scelto.confini : []);
+        map.paint(p => {
+            const nome = R.engine.owner(p), lab = R.provinceLabel(p);
+            if (nome === player.name) return { fill: '#e9c46a', cls: 'mia', title: lab + ' · il tuo regno' };
+            if (!R.isVisible(p.id)) return { fill: SM_COL.ignota, title: '' };
+            const r = per[nome];
+            if (!r) return { fill: nome ? '#c4bba8' : SM_COL.neutra, title: lab + (nome ? ' · ' + nome + ', non in contatto' : '') };
+            return { fill: colore(r), cls: fronte.has(p.id) ? 'fronte' : (r === scelto ? 'scelta' : ''), title: lab + ' · ' + nome + ' · ' + r.st.label };
+        });
+
+        // Dove sta un regno: la Capitale se la si vede, se no la provincia vista
+        // più vicina al centro di quelle viste. Niente in vista = niente stemma.
+        const sede = p => {
+            const viste = R.ownedPaths(p.name).filter(x => R.isVisible(x.id));
+            const cap = R.getCapitalPathFor(p);
+            if (cap && viste.indexOf(cap) >= 0) return mapCenter(cap.id);
+            const cs = viste.map(x => mapCenter(x.id)).filter(Boolean);
+            if (!cs.length) return null;
+            const m = { x: cs.reduce((s, c) => s + c.x, 0) / cs.length, y: cs.reduce((s, c) => s + c.y, 0) / cs.length };
+            return cs.sort((a, b) => Math.hypot(a.x - m.x, a.y - m.y) - Math.hypot(b.x - m.x, b.y - m.y))[0];
+        };
+        const casa = sede(player), rotte = new Set(GA().routesOf(player).map(r => String(r.conId)));
+        const ids = R.ownedPaths(player.name).map(p => p.id);
+        const segni = [];
+        rel.forEach(r => {
+            const c = sede(r.p);
+            if (!c) return;
+            R.ownedPaths(r.p.name).forEach(p => { if (R.isVisible(p.id)) ids.push(p.id); });
+            const titolo = r.p.name + ' · ' + r.st.label + (r.patti.length ? ' · ' + r.patti.map(p => window.Diplomacy.LABEL[p.tipo]).join(', ') : '');
+            const vai = () => pickKingdom(player, r.p.id, true);
+            if (casa && (r.patti.length || r.inGuerra)) {
+                // Un filo appena curvo, così due regni sulla stessa linea non si coprono.
+                const mx = (casa.x + c.x) / 2 + (c.y - casa.y) * 0.12, my = (casa.y + c.y) / 2 - (c.x - casa.x) * 0.12;
+                map.line({ d: 'M' + casa.x + ',' + casa.y + 'Q' + mx + ',' + my + ' ' + c.x + ',' + c.y,
+                    cls: 'patto' + (r.inGuerra ? ' guerra' : ''), color: r.inGuerra ? '#c0261c' : '#2f6b34', title: titolo, onClick: vai });
+            }
+            const ico = (r.inGuerra ? ['⚔'] : []).concat(r.patti.map(p => PACT_ICO[p.tipo] || '•'), rotte.has(String(r.p.id)) ? ['🐫'] : []);
+            segni.push({ x: c.x, y: c.y, px: 40, max: 13, cls: 'regno' + (r === scelto ? ' on' : ''), title: titolo, onClick: vai,
+                html: '<circle r="18" style="stroke:' + r.p.color + '"/><g transform="translate(-12 -13)">' + flagHTML(r.p.name, r.p.color, 24) + '</g>' +
+                    (ico.length ? '<rect class="pill" x="' + -(ico.length * 9 + 4) + '" y="19" width="' + (ico.length * 18 + 8) + '" height="20" rx="10"/><text y="33.5">' + ico.join(' ') + '</text>' : '') });
+        });
+        if (casa) map.mark({ x: casa.x, y: casa.y, px: 40, max: 13, cls: 'regno io', title: 'Il tuo regno',
+            html: '<circle r="18" style="stroke:' + player.color + '"/><g transform="translate(-12 -13)">' + flagHTML(player.name, player.color, 24) + '</g>' });
+        segni.forEach(s => map.mark(s));
+
+        fr.key.innerHTML = [['allied', 'alleati'], ['warm', 'amici'], ['neutral', 'neutrali'], ['tense', 'tesi'], ['hostile', 'ostili'], ['guerra', 'in guerra']]
+            .map(([k, t]) => '<span><i style="background:' + REL_COL[k] + '"></i>' + t + '</span>').join('') +
+            '<span><i style="background:#c4bba8"></i>non in contatto</span>';
+        map.fit(ids, 'd' + player.id);
+        map.done();
+    }
+
+    function relationCard(player, rel, myTurn) {
         const D = window.Diplomacy;
+        const altro = rel.p, st = rel.st, confini = rel.confini, patti = rel.patti;
+        const aperta = diploUI.verso === altro.id;
         const card = document.createElement('div');
-        card.className = 'rel-card';
+        card.className = 'rel-card' + (aperta ? ' open' : '');
         card.style.borderLeftColor = altro.color;
 
-        // Sotto il mouse: la mappa accende solo i confini di QUESTO regno.
-        card.addEventListener('mouseenter', () => {
-            hotKingdomId = altro.id;
-            card.classList.add('hot');
-            syncBorderMarks(player);
-        });
-        card.addEventListener('mouseleave', () => {
-            hotKingdomId = null;
-            card.classList.remove('hot');
-            syncBorderMarks(player);
-        });
-
-        // --- chi è, e da che parte pende il rapporto ---
-        const head = document.createElement('div');
+        // --- la riga: chi è, come sta il rapporto, cosa vi lega ---
+        const head = document.createElement('button');
+        head.type = 'button';
         head.className = 'rel-head';
+        head.setAttribute('aria-expanded', aperta ? 'true' : 'false');
         head.innerHTML =
             '<span class="rel-flag">' + flagHTML(altro.name, altro.color) + '</span>' +
-            '<span class="rel-name"></span><span class="rel-kind"></span>' +
+            '<span class="rel-name"></span><span class="rel-icos">' + patti.map(p =>
+                '<span title="' + escHTML(D.LABEL[p.tipo]) + '">' + (PACT_ICO[p.tipo] || '•') + '</span>').join('') + '</span>' +
+            '<span class="rel-level l-' + (rel.inGuerra ? 'hostile' : st.level) + '">' + (rel.inGuerra ? '⚔ In guerra' : st.label) + '</span>' +
             '<span class="rel-score">' + (st.score > 0 ? '+' : '') + st.score + '</span>';
         head.querySelector('.rel-name').textContent = altro.name;
-        const kind = head.querySelector('.rel-kind');
-        const bot = (window.Bot && altro.bot) ? window.Bot.strategyOf(altro) : null;
-        kind.textContent = bot ? (bot.nome || 'IA') : 'giocatore';
-        kind.classList.toggle('human', !altro.bot);
+        head.addEventListener('click', () => pickKingdom(player, altro.id));
         card.appendChild(head);
-
-        const lv = document.createElement('div');
-        lv.className = 'rel-level l-' + st.level;
-        lv.textContent = st.label;
-        card.appendChild(lv);
+        if (!aperta) return card;
 
         // Barra con lo zero al centro: a destra la fiducia, a sinistra il rancore.
         const largo = Math.min(50, Math.abs(st.score) / 2);
@@ -6925,11 +7553,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
         // --- i numeri secchi ---
         const viste = R.ownedPaths(altro.name).filter(p => R.isVisible(p.id)).length;
+        const bot = (window.Bot && altro.bot) ? window.Bot.strategyOf(altro) : null;
         const facts = document.createElement('div');
         facts.className = 'rel-facts';
-        facts.innerHTML =
+        facts.innerHTML = '<span class="f"><b class="chi"></b></span>' +
             '<span class="f">province viste <b>' + viste + '</b></span>' +
             '<span class="f">confini con te <b>' + confini.length + '</b></span>';
+        facts.querySelector('.chi').textContent = bot ? (bot.nome || 'IA') : 'giocatore';
         card.appendChild(facts);
 
         // --- PERCHÉ il rapporto è quello: i fatti, col loro segno ---
@@ -6947,106 +7577,127 @@ document.addEventListener('DOMContentLoaded', () => {
         card.appendChild(why);
 
         // --- i patti in essere, con il loro scioglimento ---
-        const patti = D.pactsWith(player, altro.id);
-        const pacts = document.createElement('div');
-        pacts.className = 'rel-pacts';
-        if (!patti.length) {
-            pacts.innerHTML = '<span class="bp-empty-hint">Nessun patto in essere.</span>';
-        } else {
+        if (patti.length) {
+            const pacts = document.createElement('div');
+            pacts.className = 'rel-pacts';
             patti.forEach(p => {
                 const chip = document.createElement('span');
                 chip.className = 'rel-pact';
                 chip.innerHTML = '<span class="lab"></span>' +
                     (p.scad != null ? ' <span class="exp">scade al turno ' + p.scad + '</span>' : '');
-                chip.querySelector('.lab').textContent = D.LABEL[p.tipo] || p.tipo;
-                const rq = dissolveRequestButton(player, altro, p, myTurn, { label: '🕊 Chiedi', className: '' });
+                chip.querySelector('.lab').textContent = (PACT_ICO[p.tipo] || '') + ' ' + (D.LABEL[p.tipo] || p.tipo);
+                const rq = dissolveRequestButton(player, altro, p, myTurn, { label: '🕊 Chiedi di sciogliere', className: '' });
                 if (rq) chip.appendChild(rq);
                 chip.appendChild(breakPactButton(player, altro, p, myTurn, { label: '✕', className: '' }));
                 pacts.appendChild(chip);
             });
+            card.appendChild(pacts);
         }
-        card.appendChild(pacts);
 
-        // --- MOSTRA FRONTE (§Diplomazia): a un alleato puoi aprire il tuo confine
-        // con un nemico, così lui può inviarti un corpo di spedizione su quelle
-        // province. Concessione unilaterale, un clic per aprire/chiudere. Compare
-        // solo per gli alleati (patto di alleanza o rinforzi) e nel tuo turno. ---
+        // --- proporre un patto, senza lasciare la scheda ---
+        if (D.TYPES.some(t => D.canPropose(player, altro, t).ok)) card.appendChild(pactProposal(player, altro, myTurn));
+
+        // Concessione d'attacco: se c'è un patto di non aggressione, puoi
+        // permettere al partner di colpire UNA tua provincia senza rottura.
+        if (D.grantsNonAggression(player, altro)) card.appendChild(diploConsentRow(player, altro, myTurn));
+
         if (D.allowsReinforce(player, altro)) {
+            // ACCESSO MILITARE: con l'alleanza (o il patto dei rinforzi) puoi
+            // CHIEDERGLI uomini, dicendo dove servono. È l'altra metà di quel
+            // privilegio — mandare si fa dalla mappa, in fase d'attacco.
+            card.appendChild(diploHelpRow(player, altro, myTurn));
+
+            // MOSTRA FRONTE (§Diplomazia): a un alleato puoi aprire il tuo confine
+            // con un nemico, così lui può inviarti un corpo di spedizione su quelle
+            // province. Concessione unilaterale, un clic per aprire/chiudere.
             const nemici = GA().frontEnemies(player, altro.id);
             const aperti = new Set(GA().frontsShownTo(player, altro.id));
             const fronts = document.createElement('div');
             fronts.className = 'rel-fronts';
-            if (!nemici.length && !aperti.size) {
-                fronts.innerHTML = '<div class="rel-fronts-hint">Non confini con nessun nemico: nessun fronte da mostrare a ' +
-                    altro.name + '.</div>';
-            } else {
-                fronts.innerHTML = '<div class="rel-fronts-hint">⚔ Mostra a ' + altro.name +
-                    ' un tuo fronte: potrà inviarti un corpo di spedizione lì.</div>';
-                // L'unione di nemici confinanti ora + fronti già aperti (un nemico
-                // potrebbe non confinare più ma restare aperto finché non lo chiudi).
-                const tutti = Array.from(new Set(nemici.concat(Array.from(aperti))));
-                tutti.forEach(nome => {
-                    const on = aperti.has(nome);
-                    const b = document.createElement('button');
-                    b.type = 'button';
-                    b.className = 'bp-mini rel-front' + (on ? ' on' : '');
-                    b.textContent = (on ? '✓ ' : '+ ') + nome;
-                    b.title = on ? 'Chiudi il fronte con ' + nome : 'Apri il fronte con ' + nome + ' a ' + altro.name;
-                    if (!myTurn) b.disabled = true;
-                    b.addEventListener('click', () => {
-                        run(on ? GA().hideFront(player, altro.id, nome)
-                               : GA().showFront(player, altro.id, nome));
-                    });
-                    fronts.appendChild(b);
+            const hint = document.createElement('div');
+            hint.className = 'rel-fronts-hint';
+            // L'unione di nemici confinanti ora + fronti già aperti (un nemico
+            // potrebbe non confinare più ma restare aperto finché non lo chiudi).
+            const tutti = Array.from(new Set(nemici.concat(Array.from(aperti))));
+            hint.textContent = tutti.length
+                ? '⚔ Mostra a ' + altro.name + ' un tuo fronte: potrà inviarti un corpo di spedizione lì.'
+                : 'Non confini con nessun nemico: nessun fronte da mostrare a ' + altro.name + '.';
+            fronts.appendChild(hint);
+            tutti.forEach(nome => {
+                const on = aperti.has(nome);
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'bp-mini rel-front' + (on ? ' on' : '');
+                b.textContent = (on ? '✓ ' : '+ ') + nome;
+                b.title = on ? 'Chiudi il fronte con ' + nome : 'Apri il fronte con ' + nome + ' a ' + altro.name;
+                if (!myTurn) b.disabled = true;
+                b.addEventListener('click', () => {
+                    run(on ? GA().hideFront(player, altro.id, nome)
+                           : GA().showFront(player, altro.id, nome));
                 });
-            }
+                fronts.appendChild(b);
+            });
             card.appendChild(fronts);
         }
 
-        // --- scorciatoie: nessuna azione nuova, solo il ponte con gli araldi ---
+        // --- scorciatoie ---
         const acts = document.createElement('div');
         acts.className = 'rel-acts';
-
-        const prop = document.createElement('button');
-        prop.type = 'button'; prop.className = 'bp-mini';
-        // Il nome del regno è già scritto grande in testa alla scheda: ripeterlo
-        // qui allungava il bottone oltre la sua metà di riga.
-        prop.textContent = '🕊 Proponi un patto';
-        prop.title = 'Prepara il modulo degli araldi qui accanto, già intestato a ' + altro.name;
-        prop.addEventListener('click', () => {
-            diploUI.verso = altro.id;
-            renderDiplomacy(player);
-            const araldi = $('bp-diplomacy');
-            if (araldi && araldi.scrollIntoView) araldi.scrollIntoView({ block: 'nearest' });
-        });
-        acts.appendChild(prop);
-
+        const azione = (testo, titolo, fn) => {
+            const b = document.createElement('button');
+            b.type = 'button'; b.className = 'bp-mini'; b.textContent = testo; b.title = titolo;
+            b.addEventListener('click', fn);
+            acts.appendChild(b);
+        };
+        // Filo privato con questo regno (proposta dell'utente: la chat privata si
+        // sblocca in diplomazia). Coi regni umani è una chat vera, coi regni-bot
+        // un canale su cui ribattono in personalità.
+        azione('💬 Messaggio privato', 'Apri la chat sul filo riservato con ' + altro.name, () => openChatWith(altro));
+        if (GA().canTradeWith(player, altro) && GA().hasMarket(player)) {
+            azione('⚖ Proponi uno scambio', 'Apre il Mercato, già intestato a ' + altro.name, () => {
+                tradeUI.verso = altro.id; marketUI.tab = 'banco'; showSheet('mercato');
+            });
+        }
         if (confini.length) {
-            const look = document.createElement('button');
-            look.type = 'button'; look.className = 'bp-mini';
-            look.textContent = '🔍 Vedi il confine';
-            look.title = 'Chiude il foglio e inquadra la frontiera fra voi';
-            look.addEventListener('click', () => {
+            azione('🔍 Vedi il confine', 'Chiude il foglio e inquadra la frontiera fra voi', () => {
                 showSheet(null);
                 R.fitToProvinces(confini);
             });
-            acts.appendChild(look);
         }
-
-        // Filo privato con questo regno (proposta dell'utente: la chat privata si
-        // sblocca in diplomazia). Vale per OGNI regno visibile — coi regni umani è
-        // una chat vera, coi regni-bot è un canale su cui ribattono in personalità.
-        // Apre il foglio 💬 sul suo canale.
-        const chat = document.createElement('button');
-        chat.type = 'button'; chat.className = 'rel-chat';
-        chat.textContent = '💬 Messaggio privato';
-        chat.title = 'Apri la chat sul filo riservato con ' + altro.name;
-        chat.addEventListener('click', () => openChatWith(altro));
-        acts.appendChild(chat);
-
         card.appendChild(acts);
-
         return card;
+    }
+
+    // Un regno, un patto a scelta: le tessere dicono subito quali sono possibili.
+    function pactProposal(player, altro, myTurn) {
+        const D = window.Diplomacy;
+        const box = document.createElement('div');
+        box.className = 'rel-propose';
+        box.innerHTML = '<div class="rel-sub">Proponi un patto</div>';
+        const griglia = document.createElement('div');
+        griglia.className = 'rel-types';
+        D.TYPES.forEach(t => {
+            const ok = D.canPropose(player, altro, t).ok;
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'rel-type' + (t === diploUI.tipo ? ' on' : '') + (ok ? '' : ' no');
+            b.setAttribute('aria-pressed', t === diploUI.tipo ? 'true' : 'false');
+            b.textContent = PACT_ICO[t] + ' ' + D.LABEL[t];
+            b.addEventListener('click', () => { diploUI.tipo = t; renderRelations(player); });
+            griglia.appendChild(b);
+        });
+        box.appendChild(griglia);
+        // Una riga che dice cosa concede e cosa costa romperlo.
+        const nota = document.createElement('div');
+        nota.className = 'bp-trade-cost';
+        nota.textContent = pactGrantText(diploUI.tipo) + ' ' +
+            (D.costsPrestige(diploUI.tipo) ? 'Rottura: −' + D.BREAK_PRESTIGE + ' prestigio.' : 'Rottura: gratis.');
+        box.appendChild(nota);
+        const chk = D.canPropose(player, altro, diploUI.tipo);
+        const why = myTurn ? (chk.ok ? null : chk.msg) : 'Solo nel tuo turno.';
+        box.appendChild(actionButton('Invia l\'araldo', null, why ? shorten(why) : null,
+            () => run(GA().proposePact(player, altro.id, diploUI.tipo))));
+        return box;
     }
 
     // «Chiedi lo scioglimento»: solo per le alleanze piene. È la via diplomatica
@@ -8034,14 +8685,15 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!box) return;
         box.innerHTML = '';
         const myTurn = isPlaying(player);
-        const guerra = diploWarCard(player, myTurn);
-        if (guerra) box.appendChild(guerra);
-        box.appendChild(diploProposeCard(player, myTurn));
-        const mare = diploSeaContactCard(player, myTurn);
-        if (mare) box.appendChild(mare);
-        box.appendChild(diploActiveCard(player, myTurn));
-        box.appendChild(diploHelpCard(player, myTurn));
-        box.appendChild(diploInboxCard(player, myTurn));
+        if (relUI.tab === 'guerre') {
+            const guerra = diploWarCard(player, myTurn);
+            if (guerra) box.appendChild(guerra);
+        } else if (relUI.tab === 'araldi') {
+            box.appendChild(diploInboxCard(player, myTurn));
+            box.appendChild(diploHelpCard(player, myTurn));
+            const mare = diploSeaContactCard(player, myTurn);
+            if (mare) box.appendChild(mare);
+        }
     }
 
     // ============================================================
@@ -8451,16 +9103,22 @@ document.addEventListener('DOMContentLoaded', () => {
         return box;
     }
 
+    // Solo le guerre in cui si è dentro o di cui si è stati avvisati
+    // (confinanti o legati da patto a uno dei capi): le altre non si sanno.
+    function diploWars(player) {
+        const ga = GA(), Wr = window.Wars;
+        if (!ga || !ga.openWars || !Wr) return [];
+        const mine = w => !!Wr.memberOf(w, player.id);
+        return ga.openWars().filter(w => mine(w) ||
+            ga.warAudience(w).some(p => String(p.id) === String(player.id)))
+            .sort((x, y) => (mine(y) ? 1 : 0) - (mine(x) ? 1 : 0));
+    }
+
     function diploWarCard(player, myTurn) {
         const ga = GA();
         const Wr = window.Wars;
         if (!ga || !ga.openWars || !Wr) return null;
-        // Solo le guerre in cui si è dentro o di cui si è stati avvisati
-        // (confinanti o legati da patto a uno dei capi): le altre non si sanno.
-        const mine = w => !!Wr.memberOf(w, player.id);
-        const wars = ga.openWars().filter(w => mine(w) ||
-            ga.warAudience(w).some(p => String(p.id) === String(player.id)));
-        wars.sort((x, y) => (mine(y) ? 1 : 0) - (mine(x) ? 1 : 0));
+        const wars = diploWars(player);
         const card = document.createElement('div');
         card.className = 'bp-trade-card bp-war-card';
         card.innerHTML = '<div class="bp-trade-head">⚔ Guerre in corso' +
@@ -8511,70 +9169,6 @@ document.addEventListener('DOMContentLoaded', () => {
         return card;
     }
 
-    function diploProposeCard(player, myTurn) {
-        const card = document.createElement('div');
-        card.className = 'bp-trade-card';
-        card.innerHTML = '<div class="bp-trade-head">Proponi un patto</div>';
-
-        const D = window.Diplomacy;
-        const visibili = diploKingdomsVisibili(player);
-        if (!visibili.length) {
-            card.insertAdjacentHTML('beforeend',
-                '<div class="bp-empty-hint">Nessun regno con cui trattare. Chi confina con te compare da sé; oltremare serve una nave.</div>');
-            return card;
-        }
-        if (!diploUI.verso || !visibili.some(p => p.id === diploUI.verso)) diploUI.verso = visibili[0].id;
-
-        const row = document.createElement('div');
-        row.className = 'bp-trade-row';
-
-        const who = document.createElement('div');
-        who.className = 'bp-trade-leg';
-        who.innerHTML = '<span class="bp-trade-lab">con</span>';
-        const selWho = document.createElement('select');
-        selWho.className = 'bp-trade-sel';
-        visibili.forEach(p => {
-            const o = document.createElement('option');
-            o.value = p.id; o.textContent = p.name;
-            if (p.id === diploUI.verso) o.selected = true;
-            selWho.appendChild(o);
-        });
-        selWho.addEventListener('change', () => { diploUI.verso = parseInt(selWho.value, 10); renderDiplomacy(player); });
-        who.appendChild(selWho);
-
-        const what = document.createElement('div');
-        what.className = 'bp-trade-leg';
-        what.innerHTML = '<span class="bp-trade-lab">patto</span>';
-        const selWhat = document.createElement('select');
-        selWhat.className = 'bp-trade-sel';
-        D.TYPES.forEach(t => {
-            const o = document.createElement('option');
-            o.value = t; o.textContent = D.LABEL[t];
-            if (t === diploUI.tipo) o.selected = true;
-            selWhat.appendChild(o);
-        });
-        selWhat.addEventListener('change', () => { diploUI.tipo = selWhat.value; renderDiplomacy(player); });
-        what.appendChild(selWhat);
-
-        row.appendChild(who);
-        row.appendChild(what);
-        card.appendChild(row);
-
-        // Una riga che dice cosa concede e cosa costa romperlo.
-        const nota = document.createElement('div');
-        nota.className = 'bp-trade-cost';
-        nota.textContent = pactGrantText(diploUI.tipo) + ' ' +
-            (D.costsPrestige(diploUI.tipo) ? 'Rottura: −' + D.BREAK_PRESTIGE + ' prestigio.' : 'Rottura: gratis.');
-        card.appendChild(nota);
-
-        const altro = R.players().find(p => p.id === diploUI.verso);
-        const chk = altro ? D.canPropose(player, altro, diploUI.tipo) : { ok: false, msg: 'Scegli un regno.' };
-        const why = myTurn ? (chk.ok ? null : chk.msg) : 'Solo nel tuo turno.';
-        card.appendChild(actionButton('Invia l\'araldo', null, why ? shorten(why) : null,
-            () => run(GA().proposePact(player, diploUI.verso, diploUI.tipo))));
-        return card;
-    }
-
     // CONTATTO VIA MARE (§Diplomazia): i regni che non confinano con te ma che
     // una tua nave raggiunge. Mandarla stabilisce il contatto (una volta per
     // turno): da lì il regno entra fra quelli con cui trattare. La scheda compare
@@ -8606,65 +9200,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 : (usato ? 'Hai già mandato una nave in questo turno.' : null);
             item.appendChild(actionButton('Manda la nave', null, why,
                 () => run(GA().seaContact(player, m.id))));
-            card.appendChild(item);
-        });
-        return card;
-    }
-
-    function diploActiveCard(player, myTurn) {
-        const card = document.createElement('div');
-        card.className = 'bp-trade-card';
-        const D = window.Diplomacy;
-        const patti = (player.patti || []);
-        card.innerHTML = '<div class="bp-trade-head">Patti attivi' +
-            (patti.length ? ' <span class="bp-trade-badge">' + patti.length + '</span>' : '') + '</div>';
-        if (!patti.length) {
-            card.insertAdjacentHTML('beforeend', '<div class="bp-empty-hint">Nessun patto in vigore.</div>');
-            return card;
-        }
-        // Raggruppa per regno: un partner può avere più patti leggeri.
-        const perRegno = new Map();
-        patti.forEach(p => {
-            const k = String(p.con);
-            if (!perRegno.has(k)) perRegno.set(k, []);
-            perRegno.get(k).push(p);
-        });
-        perRegno.forEach((lista, con) => {
-            const altro = R.players().find(p => String(p.id) === con);
-            const item = document.createElement('div');
-            item.className = 'bp-trade-offer';
-            const chips = lista.map(p => {
-                const scad = p.scad != null ? ' <em>(scade al ' + p.scad + ')</em>' : '';
-                return D.LABEL[p.tipo] + scad;
-            }).join(' · ');
-            item.innerHTML =
-                '<div class="bp-trade-offer-head"><span class="bp-trade-dot" style="background:' +
-                ((altro && altro.color) || '#888') + '"></span><span class="bp-trade-from"></span></div>' +
-                '<div class="bp-trade-terms" style="flex-wrap:wrap">' + chips + '</div>';
-            item.querySelector('.bp-trade-from').textContent = altro ? altro.name : 'Regno scomparso';
-
-            const acts = document.createElement('div');
-            acts.className = 'bp-trade-acts';
-            // Un bottone solo, condiviso con le schede del foglio 🕊
-            // (breakPactButton): la conferma dell'alleanza vive lì dentro.
-            lista.forEach(p => {
-                const rq = dissolveRequestButton(player, altro, p, myTurn);
-                if (rq) acts.appendChild(rq);
-                acts.appendChild(breakPactButton(player, altro, p, myTurn));
-            });
-            item.appendChild(acts);
-
-            // Concessione d'attacco: se c'è un patto di non aggressione, puoi
-            // permettere al partner di colpire UNA tua provincia senza rottura.
-            if (altro && D.grantsNonAggression(player, altro)) {
-                item.appendChild(diploConsentRow(player, altro, myTurn));
-            }
-            // ACCESSO MILITARE: con l'alleanza (o il patto dei rinforzi) puoi
-            // CHIEDERGLI uomini, dicendo dove servono. È l'altra metà di quel
-            // privilegio — mandare si fa dalla mappa, in fase d'attacco.
-            if (altro && D.allowsReinforce(player, altro)) {
-                item.appendChild(diploHelpRow(player, altro, myTurn));
-            }
             card.appendChild(item);
         });
         return card;
@@ -8923,6 +9458,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     : 'Finito il patto con ' + a.conNome + ', il tuo corpo di spedizione non aveva dove tornare e si è sciolto.';
                 case 'contattoMare': return 'Una nave di ' + a.conNome + ' è approdata a ' + provLabel(a.prov) +
                     ' con un ambasciatore: ora i vostri regni sono in contatto e potete trattare.';
+                case 'contattoRotta': return 'Dopo tre scambi per mare sei in contatto con ' + a.conNome + ': ora potete trattare.';
                 default: return warNoticeText(a) || (isRouteNotice(a) ? routeNoticeText(a) : '');
             }
         };
@@ -8981,9 +9517,15 @@ document.addEventListener('DOMContentLoaded', () => {
             case 'rottaRazziata': return a.chi
                 ? 'La carovana con ' + a.conNome + ' è stata RAZZIATA da ' + a.chi + ' a ' + dove + ': merci perse e niente bonus.'
                 : 'Una tua rotta con ' + a.conNome + ' è stata interrotta: la carovana non è arrivata.';
+            case 'rottaNavaleDazio': return 'Dazi a ' + snodoNome(a.snodo) + ': ' + a.monete + ' monete incassate.';
+            case 'rottaNavaleScaduta': return (a.voce === 'ordine' ? 'Il tuo ordine di ' : 'Il tuo lotto di ') + a.n + ' ' + resName(a.res) +
+                ' sulla ' + a.conNome + (a.perso ? ' è chiuso: hai perso l\'approdo.' : ' è scaduto.') + ' La custodia è tornata a te.';
+            case 'rottaNavaleChiuso': return a.conNome + ' ti ha chiuso lo snodo di ' + snodoNome(a.snodo) + ': le tue merci non passano.';
+            case 'rottaNavaleRiaperto': return a.conNome + ' ti ha riaperto lo snodo di ' + snodoNome(a.snodo) + '.';
             default: return '';
         }
     }
+    function snodoNome(s) { const x = window.NavalRoutes && window.NavalRoutes.SNODI[s]; return x ? x.nome : s; }
     function isRouteNotice(a) { return !!(a && typeof a.tipo === 'string' && a.tipo.indexOf('rotta') === 0); }
     // Le proposte a cui il giocatore ha GIÀ risposto (accettate o rifiutate) in
     // questa sessione. Serve perché la risposta rimuove la proposta dallo stato
@@ -9453,6 +9995,8 @@ document.addEventListener('DOMContentLoaded', () => {
                     : 'Il corpo di spedizione presso ' + a.conNome + ' si è sciolto: nessuna provincia dove tornare.'; break;
                 case 'contattoMare': ico = '⛵';
                     text = 'Una nave di ' + a.conNome + ' è approdata a ' + provLabel(a.prov) + ': ora siete in contatto.'; break;
+                case 'contattoRotta': ico = '⛵';
+                    text = 'Dopo tre scambi per mare sei in contatto con ' + a.conNome + '.'; break;
                 default:
                     if (warNoticeText(a)) {
                         ico = '⚔'; cat = 'Guerra'; bad = a.tipo === 'guerraSubita' || a.tipo === 'guerraPersa';

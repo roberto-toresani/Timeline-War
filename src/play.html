@@ -10,7 +10,7 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600&display=swap">
     <link rel="stylesheet" href="css/tokens.css?v=90">
     <link rel="stylesheet" href="css/style.css?v=105">
-    <link rel="stylesheet" href="css/board.css?v=169">
+    <link rel="stylesheet" href="css/board.css?v=175">
 </head>
 
 <!-- data-mode="player" dice ad app.js di comportarsi da plancia: niente reset del
@@ -497,12 +497,10 @@
                 </section>
 
                 <!-- ---------- 🕊 DIPLOMAZIA ----------
-                     (richiesta dell'utente) Il foglio entra nel DETTAGLIO: a
-                     sinistra i regni uno per uno col LIVELLO DI RAPPORTO e la sua
-                     motivazione, i patti in essere e cosa costa romperli; a destra
-                     gli araldi — proponi, in arrivo, in attesa. Intanto sulla
-                     mappa (sempre visibile, foglio aperto o chiuso) i confini coi
-                     regni di GIOCATORI restano segnati col loro colore. -->
+                     Rivisto come il Mercato (2026-12-24): in alto il quadro, a
+                     sinistra la mappa colorata secondo il RAPPORTO coi regni e i
+                     fili dei patti, a destra le linguette — i regni (un clic apre la
+                     scheda, con le azioni), gli araldi, le guerre. -->
                 <section class="sheet sheet-diplo" data-sheet="diplomazia" style="display:none;">
                     <header class="sheet-head">
                         <span class="sheet-ico">🕊</span>
@@ -510,38 +508,39 @@
                         <span class="sheet-sub">patti · alleanze · si può sempre mentire</span>
                         <button type="button" class="sheet-close" title="Chiudi (Esc)">✕</button>
                     </header>
-                    <div class="sheet-body cols">
-                        <div class="sheet-col wide">
-                            <div class="bp-title">I regni e il rapporto con loro
-                                <span class="bp-title-hint">passa col mouse su una scheda per vederne i confini accesi sulla mappa</span>
-                            </div>
-                            <div id="bp-relations"></div>
+                    <div class="sheet-body cols sm-cols">
+                        <div id="bp-diplo-strip" class="sm-strip"></div>
+                        <div class="sheet-col sm-left">
+                            <div id="bp-diplo-map" class="sm-host"></div>
                         </div>
-                        <div class="sheet-col">
-                            <div class="bp-title">Araldi <span class="bp-title-hint">proponi, rompi, concedi</span></div>
+                        <div class="sheet-col sm-right">
+                            <div id="bp-diplo-tabs" class="sm-tabs"></div>
+                            <div id="bp-relations"></div>
                             <div id="bp-diplomacy"></div>
                         </div>
                     </div>
                 </section>
 
                 <!-- ---------- ⚖ MERCATO ----------
-                     (richiesta dell'utente) Sfondo da mercato: pergamena, legno e
-                     bilancia. A sinistra il polso del commercio — trattative in
-                     corso, con chi hai trattato di più, cosa hai in magazzino; a
-                     destra i banchi veri (estero 2:1, proposte, carovane,
-                     storico), che sono il #bp-trade di sempre. -->
+                     (richiesta dell'utente, 2026-12-24) Prima di tutto si vede che
+                     cosa produce il regno: in alto la striscia di oro e risorse, a
+                     sinistra la mappa con risorse, città, carovane e rotte navali,
+                     a destra i banchi divisi in linguette (#bp-trade). -->
                 <section class="sheet sheet-market" data-sheet="mercato" style="display:none;">
                     <header class="sheet-head">
                         <span class="sheet-ico">⚖</span>
                         <h2 class="sheet-title">Il mercato</h2>
-                        <span class="sheet-sub">carovane, banchi e trattative</span>
+                        <span class="sheet-sub">che cosa produce il regno, da dove passa, con chi si scambia</span>
                         <button type="button" class="sheet-close" title="Chiudi (Esc)">✕</button>
                     </header>
-                    <div class="sheet-body cols">
-                        <div class="sheet-col">
-                            <div id="bp-market-pulse"></div>
+                    <div class="sheet-body cols sm-cols">
+                        <div id="bp-market-strip" class="sm-strip"></div>
+                        <div class="sheet-col sm-left">
+                            <div id="bp-market-map" class="sm-host"></div>
+                            <div id="bp-market-cities"></div>
                         </div>
-                        <div class="sheet-col wide">
+                        <div class="sheet-col sm-right">
+                            <div id="bp-market-tabs" class="sm-tabs"></div>
                             <div id="fase-commerci">
                                 <div id="bp-trade"></div>
                             </div>
@@ -640,7 +639,7 @@
     <script src="data/id_mapping.js?v=92"></script>
     <script src="data/embedded_map.js?v=91"></script>
     <!-- Geografia già calcolata (scripts/genera-geografia.js) e chi la legge. -->
-    <script src="data/geografia.js?v=2"></script>
+    <script src="data/geografia.js?v=5"></script>
     <script src="js/geo.js?v=1"></script>
     <script src="data/resource_icons.js?v=90"></script>
     <script src="data/piece_icons.js?v=126"></script>
@@ -660,17 +659,17 @@
     <script src="js/chronicles.js?v=1"></script>
     <script src="js/terrain.js?v=90"></script>
     <script src="js/map-decor.js?v=92"></script>
-    <script src="js/battle.js?v=130"></script>
+    <script src="js/battle.js?v=131"></script>
     <!-- Voce della battaglia: urla, acciaio, tamburo — sintetizzati con
          WebAudio, nessun file audio. Puro effetto, letto da app.js. -->
     <script src="js/audio.js?v=90"></script>
     <script src="js/politics.js?v=4"></script>
     <script src="js/kingdom-stats.js?v=91"></script>
-    <script src="js/game-rules.js?v=150"></script>
+    <script src="js/game-rules.js?v=151"></script>
     <!-- PRIMA di app.js: vedi la nota in index.html. -->
     <script src="js/popularity.js?v=90"></script>
     <script src="js/cities.js?v=5"></script>
-    <script src="js/map-anchors.js?v=92"></script>
+    <script src="js/map-anchors.js?v=95"></script>
     <script src="js/sea-routes.js?v=94"></script>
     <!-- Spie (§9.3): puro, e serve ad app.js per la nebbia. Prima di app.js. -->
     <script src="js/spies.js?v=91"></script>
@@ -683,14 +682,16 @@
     <script src="js/objectives-solo.js?v=5"></script>
     <script src="js/mazzi-solo.js?v=2"></script>
     <script src="js/flags.js?v=5"></script>
-    <script src="js/app.js?v=170"></script>
-    <script src="js/game-actions.js?v=173"></script>
-    <script src="js/bot.js?v=156"></script>
+    <script src="js/app.js?v=171"></script>
+    <script src="js/naval-routes.js?v=3"></script>
+    <script src="js/game-actions.js?v=180"></script>
+    <script src="js/bot.js?v=158"></script>
     <!-- Servono solo alla partita nuova del single player (js/solo.js). -->
     <script src="js/setup.js?v=1"></script>
     <script src="js/start-map.js?v=1"></script>
     <script src="js/ai-chat.js?v=7"></script>
-    <script src="js/player-board.js?v=206"></script>
+    <script src="js/sheet-map.js?v=1"></script>
+    <script src="js/player-board.js?v=213"></script>
     <!-- ✝ Il Papa: la finestra dell'admin, solo senza codice d'invito (js/pope-chat.js). -->
     <script src="js/pope-chat.js?v=5"></script>
 </body>

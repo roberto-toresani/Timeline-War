@@ -2677,6 +2677,42 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
+    // ROTTE NAVALI (js/naval-routes.js): il tracciato di una rotta, a richiesta
+    // dalla scheda Mercato. Fisso e uguale per tutti: non dipende dalla nebbia e
+    // non rivela chi possiede gli approdi.
+    let navalShown = null;
+    function drawNavalRoute(id) {
+        const svg = mapSvg(); if (!svg) return;
+        const vecchio = svg.querySelector('#naval-layer');
+        if (vecchio) vecchio.remove();
+        const rotta = id && typeof NavalRoutes !== 'undefined' ? NavalRoutes.ROTTE[id] : null;
+        navalShown = rotta ? id : null;
+        if (!rotta) return;
+        const mk = (tag, attrs, testo) => {
+            const el = document.createElementNS(SVG_NS, tag);
+            Object.keys(attrs).forEach(k => el.setAttribute(k, attrs[k]));
+            if (testo) el.textContent = testo;
+            return el;
+        };
+        const g = mk('g', { id: 'naval-layer', 'pointer-events': 'none' });
+        const linea = (punti, c, w, extra) => g.appendChild(mk('polyline', Object.assign({ points: punti,
+            style: 'fill:none;stroke:' + c + ';stroke-width:' + w + ';stroke-linecap:round;stroke-linejoin:round;' + (extra || '') }, {})));
+        rotta.linee.forEach(p => { linea(p, '#0a0702', 1.7, 'opacity:.75'); linea(p, rotta.colore, .9, 'stroke-dasharray:2.4 1.6'); });
+        const snodi = new Set();
+        NavalRoutes.straitsOf(id).forEach(s => NavalRoutes.SNODI[s].sponde.forEach(p => snodi.add(p)));
+        NavalRoutes.provincesOf(id).forEach(p => {
+            const path = document.getElementById(p); if (!path) return;
+            const c = MapAnchors.landAnchor(path) || provinceCenter(path); if (!c) return;
+            const s = snodi.has(p);
+            g.appendChild(s
+                ? mk('path', { d: 'M' + c.x + ',' + (c.y - 1.7) + 'l1.7,1.7l-1.7,1.7l-1.7,-1.7z', style: 'fill:#f3ead3;stroke:#0a0702;stroke-width:.4' })
+                : mk('circle', { cx: c.x, cy: c.y, r: 1.4, style: 'fill:' + rotta.colore + ';stroke:#0a0702;stroke-width:.4' }));
+            g.appendChild(mk('text', { x: c.x, y: c.y - 2.4, 'text-anchor': 'middle',
+                style: 'font-size:2.8px;fill:#f3ead3;stroke:#0a0702;stroke-width:.7;paint-order:stroke;font-weight:600' }, provinceLabel(path)));
+        });
+        svg.appendChild(g);
+    }
+
     // Snapshot { provinceId: { t:"soldato:3,citta:1", c:"#e6194B" } } delle province con figure.
     function collectPieces(svg) {
         const out = {};
@@ -5688,6 +5724,12 @@ const OFF_MAP = '#board-rail, #map-leaderboard, #map-order-hud, #map-deploy-hud,
             });
         }
 
+        // ROTTE NAVALI: chi ha COMPRATO vede per 3 turni approdi e sponde lungo
+        // il viaggio della merce, come con una spia (bandiere, non guarnigioni).
+        if (me && me.rottaVisione && typeof NavalRoutes !== 'undefined') {
+            NavalRoutes.vision(me.rottaVisione, currentTurn).forEach(id => haze.add(id));
+        }
+
         // SPEDIZIONI OLTREMARE (§9.2): un Veliero in rotta lunga avvista, dalla sua
         // posizione in mare aperto, tutte le coste entro la sua portata — stessa
         // nebbia leggera della nave ancorata (bandiere, non guarnigioni).
@@ -8448,6 +8490,8 @@ const OFF_MAP = '#board-rail, #map-leaderboard, #map-order-hud, #map-deploy-hud,
             const l = svg.querySelector('#routes-layer'); if (l) l.removeAttribute('data-sig');
             renderTradeRoutes(svg, PLAYERS.find(p => p.id === selectedTabPlayerId), visibleSet);
         },
+        showNavalRoute: (id) => drawNavalRoute(id),
+        navalRouteShown: () => navalShown,
         isVisible: (id) => !visibleSet || visibleSet.has(id),
         // Provincia in nebbia leggera: la vedi (bandiera, confini) ma NON le sue
         // pedine (§9.2). La mappa qui nasconde il numero della guarnigione; la

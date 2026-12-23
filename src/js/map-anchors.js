@@ -368,27 +368,41 @@ const MapAnchors = (() => {
         return r;
     }
 
-    // Ingombro della fila di navi di una provincia (raggio): serve sia a tenere
-    // gli approdi staccati fra loro sia a sapere quanto spazio chiedere all'acqua.
-    function shipFootprint(bb) {
-        return Math.max(2.5, Math.min(Math.min(bb.w, bb.h) * 0.30, 8)) * 0.9;
+    // Mezza pedina: come sizeBase in app.js (PIECE_SIZE 4,2, minimo 3,15).
+    function shipHalf(bb) {
+        return Math.max(3.15, Math.min(Math.min(bb.w, bb.h) * 0.3375, 4.2)) / 2;
     }
 
-    // Quanto un approdo pesta i piedi agli approdi già assegnati (0 = libero).
-    function crowding(svg, x, y, occ) {
-        const spots = svg.__seaSpots;
-        if (!spots || !spots.length) return 0;
-        let worst = 0;
-        for (let i = 0; i < spots.length; i++) {
-            const s = spots[i];
-            const need = occ + s.occ;
-            const d = Math.hypot(x - s.x, y - s.y);
-            if (d < need && need - d > worst) worst = need - d;
+    // Ha uno sbocco vero? Decide chi è COSTIERA (regola di gioco, non disegno):
+    // qualche punto di riva deve avere acqua di mare libera davanti. Una fessura
+    // fra due province (Slovenia, Birmania) non basta.
+    function hasPort(svg, bb, cands) {
+        const push0 = Math.min(Math.max(Math.max(bb.w, bb.h) * 0.16, 3.5), 10);
+        return [1, 0.6, 0.35, 0.2].some(f => cands.some(c => {
+            const x = c.x + c.nx * push0 * f, y = c.y + c.ny * push0 * f;
+            return waterClearance(svg, x, y, push0 * f) > 0 && waterIsSea(svg, x, y);
+        }));
+    }
+
+    // Distanza dal bordo più vicino fra i `paths` dati, cercata entro `max`.
+    function edgeDistance(paths, x, y, max) {
+        let best = max * max;
+        for (const e of paths) {
+            if (x < e.x0 - max || x > e.x1 + max || y < e.y0 - max || y > e.y1 + max) continue;
+            const pts = boundaryPoints(e.path);
+            for (let i = 0; i < pts.length; i++) {
+                const dx = pts[i].x - x, dy = pts[i].y - y, d = dx * dx + dy * dy;
+                if (d < best) best = d;
+            }
         }
-        return worst;
+        return Math.sqrt(best);
     }
 
-    // Punto in MARE APERTO appena al largo, dove disegnare le navi.
+    // Punto in mare ACCOSTATO ALLA RIVA, dove disegnare le navi. Regola dell'utente
+    // (2026-12-22): la nave si legge a colpo d'occhio come della SUA provincia,
+    // quindi sta sempre a ridosso della sua costa e più vicina a lei che a
+    // qualunque altra; piuttosto di allontanarla si tollera che due approdi si
+    // sfiorino (di navi in acqua ce ne sono poche, di approdi 365).
     // { x, y, r } con r = acqua libera attorno (serve a dimensionare la fila).
     // null = questa provincia non ha sbocco sul mare (i laghi non contano).
     // DA CHE PARTE si ormeggia (regola dell'utente): le province greche che
@@ -399,6 +413,10 @@ const MapAnchors = (() => {
     // misura dalla provincia, non da qui.
     const SEA_SIDE = { Thessalia: 'est', Attica: 'est', Peloponnese: 'est' };
     const SIDE_MIN = 0.2;
+    // Porti per decisione dell'utente (2026-12-24). Il Mar Rosso sulla griglia
+    // grossolana è chiuso a Bab el-Mandeb e resta appena sotto SEA_CELLS (194):
+    // `waterIsSea` lo crede un lago. Qui si salta quel controllo.
+    const PORTI = new Set(['Upper_Egypt']);
 
     function seaAnchor(path) {
         if (path.__seaAnchor !== undefined) return path.__seaAnchor;
@@ -414,76 +432,45 @@ const MapAnchors = (() => {
             if (est.length) cands = est;
         }
         let out = null;
-        if (bb && cands.length) {
-            const size = Math.max(bb.w, bb.h);
-            const push0 = Math.min(Math.max(size * 0.16, 3.5), 10);
+        if (bb && cands.length && (PORTI.has(path.id) || hasPort(svg, bb, cands))) {
             const la = landAnchor(path) || { x: bb.x + bb.w / 2, y: bb.y + bb.h / 2 };
-            const occ = shipFootprint(bb);
-            // Si prova prima al largo; se lì è tutto terra (mari stretti: Baltico,
-            // Adriatico, Manica) ci si accosta alla riva invece di rinunciare.
-            for (const f of [1, 0.6, 0.35, 0.2]) {
-                const push = push0 * f;
-                const want = push * 0.75;   // acqua libera considerata "sufficiente"
-                let best = null;
-                cands.forEach(c => {
-                    const x = c.x + c.nx * push, y = c.y + c.ny * push;
-                    const clear = waterClearance(svg, x, y, push);
-                    if (!clear) return;
-                    if (!waterIsSea(svg, x, y)) return; // è un lago: non è un porto
-                    const dist = Math.hypot(x - la.x, y - la.y);
-                    // in ordine: chi non si sovrappone agli approdi già assegnati,
-                    // chi ha acqua a sufficienza, chi è più vicino alla provincia
-                    // (le navi devono leggersi come "sue").
-                    const crowd = crowding(svg, x, y, occ);
-                    const enough = clear >= want ? 1 : 0;
-                    // chiave di preferenza, dalla più importante alla meno (minore vince)
-                    const key = [crowd ? 1 : 0, -enough, crowd || (enough ? dist : -clear)];
-                    if (!best || key.some((v, i) => v !== best.key[i] && v < best.key[i]
-                        && key.slice(0, i).every((w, j) => w === best.key[j]))) {
-                        best = { x, y, r: clear, dist, clear, enough, crowd, key, c, push };
+            const h = shipHalf(bb), far = h * 5;
+            const near = landIndex(svg).filter(e => e.x0 < bb.x + bb.w + 20 && e.x1 > bb.x - 20
+                && e.y0 < bb.y + bb.h + 20 && e.y1 > bb.y - 20);
+            const mine = near.filter(e => e.path === path), others = near.filter(e => e.path !== path);
+            const spots = svg.__seaSpots || [];
+            let best = null;
+            for (const c of cands) {
+                // Da "scafo a filo di riva" a "mezzo scafo d'acqua in mezzo"; gli
+                // ultimi due solo per i mari strettissimi.
+                for (const f of [1.15, 1.45, 1.8, 0.7, 0.4]) {
+                    const x = c.x + c.nx * h * f, y = c.y + c.ny * h * f;
+                    if (isLand(svg, x, y, null)) continue;
+                    // Quanto scafo finisce sulla terra (0-8).
+                    let dry = 0;
+                    for (let k = 0; k < 8; k++) {
+                        const t = Math.PI * k / 4;
+                        if (isLand(svg, x + Math.cos(t) * h * 0.9, y + Math.sin(t) * h * 0.9, null)) dry++;
                     }
-                });
-                if (best) { out = shiftAway(svg, best, occ); break; }
+                    const own = edgeDistance(mine, x, y, far);
+                    const alt = edgeDistance(others, x, y, far);
+                    let crowd = 0;
+                    for (const s of spots) crowd = Math.max(crowd, h + s.occ - Math.hypot(x - s.x, y - s.y));
+                    const cost = Math.max(0, own + h * 1.5 - alt) * 3   // sembra di un'altra provincia
+                        + dry * 1.2 + crowd * 1.5 + own
+                        + Math.hypot(x - la.x, y - la.y) * 0.15;
+                    if (best && cost >= best.cost) continue;
+                    if (!PORTI.has(path.id) && !waterIsSea(svg, x, y)) continue;   // è un lago: non è un porto
+                    best = { x, y, cost, occ: h };
+                }
             }
+            if (best) out = { x: best.x, y: best.y, r: Math.max(waterClearance(svg, best.x, best.y, 5), h), occ: best.occ };
         }
         path.__seaAnchor = out;
         if (out) {
             (svg.__seaSpots || (svg.__seaSpots = [])).push({ x: out.x, y: out.y, occ: out.occ });
         }
         return out;
-    }
-
-    // Anticollisione: se il posto migliore è comunque occupato, si scivola al largo
-    // lungo la normale (e in subordine lungo la costa) finché le navi non si
-    // sovrappongono più, restando in acqua. Se non si trova, si tiene il meno peggio.
-    function shiftAway(svg, best, occ) {
-        const keep = { x: best.x, y: best.y, r: best.r, occ };
-        if (!best.crowd) return keep;
-        const c = best.c;
-        const tries = [];
-        for (let k = 1; k <= 4; k++) {
-            const d = best.crowd * k / 2;
-            tries.push([c.nx * d, c.ny * d]);                       // più al largo
-            tries.push([c.tx * d, c.ty * d]);                       // lungo la costa
-            tries.push([-c.tx * d, -c.ty * d]);
-            tries.push([(c.nx + c.tx) * d * 0.7, (c.ny + c.ty) * d * 0.7]);
-            tries.push([(c.nx - c.tx) * d * 0.7, (c.ny - c.ty) * d * 0.7]);
-        }
-        // si prende lo spostamento che si pesta MENO i piedi (0 = perfetto); nei mari
-        // stretti (Adriatico, Manica) lo zero non esiste e ci si accontenta del meglio.
-        let win = null;
-        for (const [dx, dy] of tries) {
-            const x = best.x + dx, y = best.y + dy;
-            if (isLand(svg, x, y, null)) continue;
-            if (!waterIsSea(svg, x, y)) continue;
-            const crowd = crowding(svg, x, y, occ);
-            if (crowd >= best.crowd) continue;
-            const r = waterClearance(svg, x, y, best.push);
-            if (!r) continue;
-            if (!win || crowd < win.crowd) win = { x, y, r, occ, crowd };
-            if (!crowd) break;
-        }
-        return win ? { x: win.x, y: win.y, r: win.r, occ } : keep;
     }
 
     // Costiera = ha un approdo vero sul mare. I laghi non contano (scelta

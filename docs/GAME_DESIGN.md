@@ -235,6 +235,10 @@ contiene una **Capitale o Città** del giocatore sono "collegate".
     **massimo 5 uomini** ciascuno;
   - **Tipo B** — **1 spostamento a catena** verso una tua provincia **non confinante**,
     collegata via terra attraverso il tuo territorio, **senza limite di uomini**. Esclude gli A.
+  - **In nave** **[REGOLA, utente 2026-12-23]** verso una propria costa valgono entrambi: fino a 3
+    viaggi Tipo A da **5 uomini** (la nave resta all'arrivo, quindi una nave per viaggio), oppure
+    **1 traversata Tipo B** con più di 5 uomini, fino al **carico delle navi** dello stesso tipo
+    ancorate lì (una Nave 8). Il rinforzo a un alleato resta Tipo A.
 - **Cannoni** **[REGOLA, utente 2026-12-14]**: si spostano solo con uno spostamento Tipo A verso
   una provincia **confinante via terra**, **una volta a turno**; mai a catena (Tipo B), col corpo di
   spedizione o in nave.
@@ -455,6 +459,7 @@ ne riceve: uno sconto in monete su un acquisto senza monete sarebbe oro regalato
 - **[REGOLA] tassa per Città:** Leggera **50** · Normale **100** · Dura **150**.
 - Quindi con la sola Capitale si incassa già 1× la tassa; altre Città moltiplicano le entrate.
 - **Uscite:** costi di costruzione/reclutamento (§6).
+- **Rotte navali [REGOLA]:** quattro rotte fisse con lotti, ordini, prezzi di domanda e offerta e dazi agli snodi → `docs/regole/MERCATI_COMMERCI.md`.
 - **Mercato [REGOLA]:** converte risorse con la banca al rapporto **2:1** (2 di un tipo → 1 a scelta).
 
 ---

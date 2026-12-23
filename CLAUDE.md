@@ -22,6 +22,7 @@ src/
 ├─ js/
 │  ├─ app.js             logica principale, closure unica, espone window.Risiko
 │  ├─ player-board.js    render plancia: colonna turno, fogli dock, azioni
+│  ├─ sheet-map.js       la mappa dentro i fogli ⚖ Mercato e 🕊 Diplomazia: solo disegno
 │  ├─ game-rules.js      costi, connettività, produzione — puro
 │  ├─ game-actions.js    UNICO mutatore di stato: schiera/costruisci/attacca/turni
 │  ├─ popularity.js      formula Popolarità + piano — puro
@@ -32,6 +33,7 @@ src/
 │  ├─ terrain.js         terreno chiuso/aperto: esponente battaglia — puro
 │  ├─ geo.js             legge la geografia già calcolata (data/geografia.js) — puro
 │  ├─ sea-routes.js      portata navi via acqua (Dijkstra su griglia) — puro
+│  ├─ naval-routes.js    rotte navali: tracciati, prezzi, dazi agli snodi — puro
 │  ├─ doctrines.js       carattere storico dei regni d'evento — puro
 │  ├─ objectives.js      obiettivi §10: binario storico, generatore, leva — puro
 │  ├─ objectives-solo.js generatore del single player + mazzo Castiglia (solo con stato `solo`) — puro
