@@ -106,7 +106,7 @@ Verificato sullo stato vivo del turno 39: nessuna voce nasce compiuta.
 | Danimarca | **Copenaghen capitale** — la Selandia (oggi polacca) | **I pedaggi del Sund** — 5 scambi | **Il re del Nord** — Benessere 3 |
 | Svezia | **Il castello di Viborg** — Kuopio, Carelia occidentale, Ostrobotnia | **Il rame di Falun** — una Città | **La libertà dei contadini** — Sicurezza 5 |
 | Delhi | **Un regno autonomo** — 5 tipi di risorsa collegati | **La Delhi dei Sayyid** — Città a Delhi con 5 uomini | **I granai del Doab** — 2 scorte di ogni tipo |
-| Giappone | **Oltre Tsushima** — Busan, Sariwon, Pyongyang con 4 uomini ciascuna | **Ōta Dōkan fonda Edo** — Città nel Kanto con 5 uomini | **Il mercato di Sakai** — un Mercato |
+| Giappone | **Oltre Tsushima** — Busan, Sariwon, Pyongyang con 4 uomini ciascuna | **Le città dei daimyō** — una Città dovunque, con 5 uomini *(rivisto il 2026-12-23)* | **Il mercato di Sakai** — un Mercato |
 | Ayutthaya | **Angkor, 1431** — Bangkok, Nakhon Ratchasima, Cambogia, Mekong, Annam, Tenasserim ⚠ | **I granai del Menam** — 3 scorte di ogni risorsa | **Il mercato del riso** — un Mercato |
 | Cina | **La Grande Muraglia** — Ningxia, Hinggan, Sichuan con 4 uomini ciascuna | **La pace dei Ming** — Sicurezza 4 e Benessere 2 | **Il Gran Canale** — un Mercato |
 | Selgiuchidi | **I beylik d'Anatolia** — 6 province dell'Anatolia (oggi 3 su 9) | **Le città dei beylik** — 3 Città (oggi 1) | **La pace armata** — Sicurezza 4 e un cannone |
