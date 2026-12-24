@@ -144,6 +144,7 @@ Snodi fra parentesi quadre: sono gli stretti dei dazi e dividono la rotta in tra
 
 ### Accesso (utente 2026-12-23)
 - Le quattro rotte sono **aperte da subito**, senza epoche.
+- **Si vedono solo le rotte su cui si possiede almeno una provincia** (utente 2026-12-24, `navalSeen` in `player-board.js`); chi non ne ha non vede né nomi né tracciati.
 - Si opera solo da un **approdo** o da una **sponda di snodo** elencati sopra. Le altre province costiere non bastano.
 - Lì servono **una struttura attiva: Mercato, Città o Capitale** (la **Fortezza no**) e **una nave in porto**, Nave o Veliero, non dormiente (utente 2026-12-24).
 - Nel regno serve comunque **un Mercato attivo**, anche in un'altra provincia.

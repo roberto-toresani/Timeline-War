@@ -5178,13 +5178,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const map = fr.map, S = marketUI.strati;
         const mie = R.ownedPaths(player.name), mieId = new Set(mie.map(p => p.id));
         const carovane = GA().routesOf(player);
-        // Le rotte navali su cui il regno ha un approdo; se non ne ha, quella
-        // scelta nella linguetta Mare, perché si veda dove passa.
-        let rotte = [];
-        if (mare) {
-            rotte = Object.keys(N.ROTTE).filter(r => GA().navalPorts(player).some(x => N.routesAt(x.id).indexOf(r) >= 0));
-            if (marketUI.tab === 'mare' && !rotte.length) rotte = [navalUI.vedi || Object.keys(N.ROTTE)[0]];
-        }
+        const rotte = mare ? navalSeen(player) : [];
         if (marketUI.vista !== 'regno' && rotte.indexOf(marketUI.vista) < 0) marketUI.vista = 'regno';
 
         // --- comandi: cosa inquadrare, cosa mostrare ---
@@ -5510,8 +5504,16 @@ document.addEventListener('DOMContentLoaded', () => {
             card.appendChild(d);
         });
     }
+    // Le rotte che un regno PUÒ VEDERE (utente 2026-12-24): solo quelle su cui
+    // possiede almeno una provincia. Le altre non si mostrano né si nominano.
+    function navalSeen(player) {
+        const N = window.NavalRoutes, miei = GA().navalPorts(player);
+        return Object.keys(N.ROTTE).filter(r => miei.some(x => N.routesAt(x.id).indexOf(r) >= 0));
+    }
     function navalCard(player) {
-        const N = window.NavalRoutes;
+        const N = window.NavalRoutes, viste = navalSeen(player);
+        if (viste.indexOf(navalUI.vedi) < 0) navalUI.vedi = viste[0] || null;
+        if (R.navalRouteShown() && viste.indexOf(R.navalRouteShown()) < 0) R.showNavalRoute(null);
         const card = document.createElement('div');
         card.className = 'bp-trade-card';
         card.id = 'bp-nave';
@@ -5532,9 +5534,12 @@ document.addEventListener('DOMContentLoaded', () => {
             h.textContent = 'Servono un Mercato attivo nel regno e, in un approdo o su una sponda di uno snodo, ' +
                 'un Mercato, una Città o la Capitale con una nave in porto. La Fortezza non basta.';
             card.appendChild(h);
+            if (!viste.length) {
+                h.textContent = 'Nessuna tua provincia si trova su una rotta navale. ' + h.textContent;
+                return card;
+            }
             navalGaps(player, card);
-            navalUI.vedi = navalUI.vedi || Object.keys(N.ROTTE)[0];
-            card.appendChild(navalLeg('rotta', navalSelect(Object.keys(N.ROTTE).map(r => [r, N.ROTTE[r].nome]), navalUI.vedi,
+            card.appendChild(navalLeg('rotta', navalSelect(viste.map(r => [r, N.ROTTE[r].nome]), navalUI.vedi,
                 r => { navalUI.vedi = r; renderTrade(player); followMarketTab(); renderMarketPulse(player); })));
             const el = document.createElement('div');
             el.className = 'bp-trade-cost';

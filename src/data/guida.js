@@ -671,7 +671,7 @@ const GUIDA = [
 { id: 'rottenavali', cat: 'Commercio', titolo: 'Rotte navali',
   tag: 'mare lotto ordine prezzo dazio snodo stretto approdo embargo',
   testo: `<p>Quattro rotte fisse sul mare: Tratta Boreale, Rotta del Levante, Via delle Spezie e Seta Orientale. Compri e vendi con chiunque sia sulla stessa rotta, anche se non vi conoscete.</p>
-<p>Ti servono un <b>Mercato attivo</b> nel regno e, in un approdo o su una sponda di uno snodo, un <b>Mercato, una Città o la Capitale</b> con <b>una nave in porto</b>. La Fortezza non vale.</p>
+<p>Ti servono un <b>Mercato attivo</b> nel regno e, in un approdo o su una sponda di uno snodo, un <b>Mercato, una Città o la Capitale</b> con <b>una nave in porto</b>. La Fortezza non vale. Nel Mercato vedi solo le rotte su cui possiedi almeno una provincia.</p>
 <ul>
 <li><b>Lotto</b>: metti in vendita una risorsa. Accetti sempre monete e, se vuoi, fino a 2 altre risorse.</li>
 <li><b>Ordine</b>: cerchi una risorsa e dici quanto paghi al massimo (100, 150 o 200 l'una). Le monete restano in custodia, quel che avanza torna a te.</li>
