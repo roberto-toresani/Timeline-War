@@ -5021,8 +5021,10 @@ const OFF_MAP = '#board-rail, #map-leaderboard, #map-order-hud, #map-deploy-hud,
         }
         const neutrali = 'Le terre di nessuno partono con ' + GameRules.NEUTRAL_START +
             ' soldati (+' + GameRules.NEUTRAL_STEP + ' ogni ' + GameRules.NEUTRAL_EVERY +
-            ' turni, fino a ' + GameRules.NEUTRAL_MAX + '). Le terre lontane (Americhe, ' +
-            'Asia, Africa sub-sahariana) restano a ' + GameRules.NEUTRAL_START +
+            ' turni, fino a ' + GameRules.NEUTRAL_MAX + '). Asia e Africa sub-sahariana ' +
+            'restano a ' + GameRules.NEUTRAL_START + ' fino al turno ' + (GameRules.ORIENT_FROM_TURN - 1) +
+            ', poi ' + GameRules.ORIENT_GARRISON_FROM + ' e +' + GameRules.NEUTRAL_STEP + ' ogni ' +
+            GameRules.NEUTRAL_EVERY + ' turni. Le Americhe restano a ' + GameRules.NEUTRAL_START +
             ' fino al 5º ciclo, poi ' + GameRules.FAR_GARRISON_LATE + ' dal 6º.';
         // La partita nasce in DUE TEMPI: qui si PREPARA soltanto (chi controlla
         // ogni regno, economia, link d'invito) e resta ferma; il via lo dà 🏁.

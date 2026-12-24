@@ -481,6 +481,15 @@
         // Catena di blocco del single player (GameRules.SOLO_BARRIER): solo al seed
         // di una partita solo, quelle neutrali partono da 5.
         const catena = seed && R().solo && R().solo() && GR().soloBarrierGarrison;
+        // Rialzo una tantum dell'oriente a 3 (vedi sotto): dal turno 45, una volta.
+        const RIALZO_ID = 'neutrali-oriente-min3';
+        const store = eventStore();
+        const rialzoOriente = !seed && GR().ORIENT_FROM_TURN && turn >= GR().ORIENT_FROM_TURN
+            && !store.fatti.includes(RIALZO_ID);
+        if (rialzoOriente || (seed && turn >= (GR().ORIENT_FROM_TURN || Infinity))) {
+            if (!store.fatti.includes(RIALZO_ID)) store.fatti.push(RIALZO_ID);
+            if (R().setEventi) R().setEventi(store);
+        }
         E().allPaths().forEach(path => {
             if (E().owner(path)) return;
             // Le terre lontane (Americhe, Asia, Africa sub-sahariana — corridoio
@@ -488,16 +497,26 @@
             // 6º (GameRules.isFarProvince/neutralGarrison, regola dell'utente). La
             // quota e la crescita del decennio si calcolano PER PROVINCIA in base
             // alla sua zona, non una volta sola per tutta la mappa.
+            // Asia e Africa nera ('oriente') crescono ogni 10 turni dal turno 45;
+            // le Americhe restano sul calendario lento (GameRules.farZone).
             const c = E().provinceCenter(path);
-            const far = !!(c && GR().isFarProvince(c.x, c.y));
+            const far = (c && GR().farZone) ? GR().farZone(c.x, c.y)
+                : !!(c && GR().isFarProvince(c.x, c.y));
             const tgt = Math.max(GR().neutralGarrison(turn, far),
                 catena ? GR().soloBarrierGarrison(path.id) : 0);
             // crescita del decennio: 0 di norma, 1 nel giro che scavalca una soglia.
             const grow = tgt - GR().neutralGarrison(turn - 1, far);
             const cur = E().countPiece(path, 'soldato');
+            // Rialzo UNA TANTUM (regola dell'utente, 2026-12-20): quando l'oriente
+            // passa alla crescita ogni 10 turni, le sue neutrali sotto quota
+            // (comprese quelle bastonate) salgono a ORIENT_GARRISON_FROM. Vale
+            // solo dal turno 45 e una volta sola per partita (guardia in eventi.fatti).
+            const rialza = rialzoOriente && far === 'oriente';
             // seed: sale fino a target. A regime: aggiunge solo `grow`, sempre
             // entro target (non si supera la quota) e capienza.
-            const delta = Math.min(seed ? tgt - cur : grow, tgt - cur, roomFor(path));
+            const delta = rialza
+                ? Math.min(Math.max(grow, GR().ORIENT_GARRISON_FROM - cur), tgt - cur, roomFor(path))
+                : Math.min(seed ? tgt - cur : grow, tgt - cur, roomFor(path));
             if (delta <= 0) return;
             E().addPiece(path, 'soldato', delta);
             E().redrawProvince(path);

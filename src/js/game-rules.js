@@ -268,6 +268,13 @@
     // 5 si chiude al turno 50, il 6 comincia al 51.
     const FAR_UNTIL_TURN = 50;      // fine del 5º ciclo (1400-1499)
     const FAR_GARRISON_LATE = 3;    // dal 6º ciclo in poi (turno 51+)
+    // ORIENTE E AFRICA CRESCONO OGNI 10 TURNI (regola dell'utente, 2026-12-20).
+    // Il calendario lento ora vale solo per le Americhe. Asia (steppa, Cina, India,
+    // Sud-Est) e Africa sub-sahariana restano a NEUTRAL_START fino al turno 44, poi
+    // dal turno 45 salgono a ORIENT_GARRISON_FROM e prendono +1 ogni
+    // NEUTRAL_EVERY turni come il core, fino a NEUTRAL_MAX (turno 75+: 6).
+    const ORIENT_FROM_TURN = 45;
+    const ORIENT_GARRISON_FROM = 3;
 
     // È una provincia "lontana"? Classificazione per centro del suo bounding box in
     // coordinate SVG (cx,cy), MISURATA sulla mappa vera come i rettangoli di setup.js:
@@ -284,20 +291,30 @@
     //   D) Asia orientale e India (Cina, Indocina, Insulindia, Australia): a est
     //      (cx > 812, cy ≥ 168) — esclude la Persia/Baluchistan occidentale (cx ≤ 812).
     // Se la mappa cambia, questi bordi vanno RIMISURATI, non indovinati.
-    function isFarProvince(cx, cy) {
-        if (!(cx === cx) || !(cy === cy)) return false;   // NaN → non classificabile
-        if (cx < 505) return true;                         // A: Americhe
-        if (cx <= 758 && cy > 236) return true;            // B: Africa sub-sahariana
-        if (cx > 762 && cy < 170) return true;             // C: steppa / Asia nord
-        if (cx > 812 && cy >= 168) return true;            // D: Asia orientale / India
-        return false;
+    // farZone distingue le Americhe ('americhe', zona A) da Asia e Africa nera
+    // ('oriente', zone B-C-D): hanno calendari diversi (vedi neutralGarrison).
+    function farZone(cx, cy) {
+        if (!(cx === cx) || !(cy === cy)) return null;    // NaN → non classificabile
+        if (cx < 505) return 'americhe';                   // A: Americhe
+        if (cx <= 758 && cy > 236) return 'oriente';       // B: Africa sub-sahariana
+        if (cx > 762 && cy < 170) return 'oriente';        // C: steppa / Asia nord
+        if (cx > 812 && cy >= 168) return 'oriente';       // D: Asia orientale / India
+        return null;
     }
+    function isFarProvince(cx, cy) { return !!farZone(cx, cy); }
 
     // I turni partono da 1 (js/chronicle.js). CORE: turni 1-10 → 2 soldati, 11-20 → 3,
     // ecc., fino al tetto di NEUTRAL_MAX (dal turno 41 in poi: sempre 6). LONTANE
-    // (far=true): 2 fino a fine 5º ciclo (turno 50), poi 3 dal 6º ciclo in poi.
+    // (far = 'americhe' o true): 2 fino a fine 5º ciclo (turno 50), poi 3 dal 6º.
+    // ORIENTE (far = 'oriente': Asia, Africa nera): 2 fino al turno 44, poi 3 dal 45,
+    // 4 dal 55, 5 dal 65, 6 dal 75.
     function neutralGarrison(turn, far) {
         const t = Math.max(1, Math.floor(turn || 1));
+        if (far === 'oriente') {
+            if (t < ORIENT_FROM_TURN) return NEUTRAL_START;
+            return Math.min(NEUTRAL_MAX, ORIENT_GARRISON_FROM +
+                Math.floor((t - ORIENT_FROM_TURN) / NEUTRAL_EVERY) * NEUTRAL_STEP);
+        }
         if (far) return t <= FAR_UNTIL_TURN ? NEUTRAL_START : FAR_GARRISON_LATE;
         const n = NEUTRAL_START + Math.floor((t - 1) / NEUTRAL_EVERY) * NEUTRAL_STEP;
         return Math.min(NEUTRAL_MAX, n);
@@ -1150,7 +1167,7 @@
         WELFARE, WELFARE_COST, WELFARE_INDEX,
         welfareInfo, welfareCategory, welfareCost, welfareLabel, welfareCount,
         NEUTRAL_START, NEUTRAL_EVERY, NEUTRAL_STEP, NEUTRAL_MAX, neutralGarrison, CONQUEST_BOUNTY, PRESTIGE_CAPITAL, PRESTIGE_CITY, PRESTIGE_CAPITAL_LOST,
-        FAR_UNTIL_TURN, FAR_GARRISON_LATE, isFarProvince,
+        FAR_UNTIL_TURN, FAR_GARRISON_LATE, ORIENT_FROM_TURN, ORIENT_GARRISON_FROM, isFarProvince, farZone,
         NEUTRAL_RAID_RATIO, neutralCanRaid, neutralSafeGarrison, PAPAL_NEUTRALS, isPapalNeutral,
         SOLO_BARRIER, SOLO_BARRIER_GARRISON, soloBarrierGarrison,
         TRADE_RATE, TRADE_MAX_PENDING, TRADE_MAX_UNITS, TRADE_EXPIRY,
