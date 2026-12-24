@@ -54,7 +54,7 @@
 ## Neutrali
 - `neutralGarrison`: presidio fisso delle province neutrali.
 - `isFarProvince`: province lontane dalle Capitali iniziali, presidio maggiore.
-- `farZone`: `'americhe'` (2 fino al turno 50, poi 3) o `'oriente'` = Asia + Africa nera (2 fino al 44, poi 3 dal 45 e +1 ogni 10 turni fino a 6; rialzo una tantum a 3 delle neutrali sotto quota, utente 2026-12-20).
+- `farZone`: `'americhe'` (2 fino al turno 50, poi 3) o `'oriente'` = Asia + Africa nera (2 fino al 44, poi 3 dal 45, 4 dal 51, 5 dal 61, 6 dal 71; rialzo una tantum a 3 delle neutrali sotto quota, utente 2026-12-20).
 - `neutralCanRaid`: neutrali di fede diversa possono razziare confini.
 - **Una razzia per regno per giro** (`neutralRaids` in `endTurn`): ogni regno scoperto viene razziato da UNA neutrale estratta a sorte; ogni neutrale marcia al massimo una volta.
 - **Conquista in superiorità** (regola dell'utente 2026-12-08): razzia vinta → la neutrale di partenza resta intatta, la provincia presa riceve attaccanti − 1 (= `spendableTroops`), a prescindere dalle perdite. Razzia respinta → gli attaccanti partiti cadono.

@@ -497,7 +497,7 @@
             // 6º (GameRules.isFarProvince/neutralGarrison, regola dell'utente). La
             // quota e la crescita del decennio si calcolano PER PROVINCIA in base
             // alla sua zona, non una volta sola per tutta la mappa.
-            // Asia e Africa nera ('oriente') crescono ogni 10 turni dal turno 45;
+            // Asia e Africa nera ('oriente') salgono a 3 dal turno 45, poi 4/5/6 dal 51/61/71;
             // le Americhe restano sul calendario lento (GameRules.farZone).
             const c = E().provinceCenter(path);
             const far = (c && GR().farZone) ? GR().farZone(c.x, c.y)

@@ -271,9 +271,11 @@
     // ORIENTE E AFRICA CRESCONO OGNI 10 TURNI (regola dell'utente, 2026-12-20).
     // Il calendario lento ora vale solo per le Americhe. Asia (steppa, Cina, India,
     // Sud-Est) e Africa sub-sahariana restano a NEUTRAL_START fino al turno 44, poi
-    // dal turno 45 salgono a ORIENT_GARRISON_FROM e prendono +1 ogni
-    // NEUTRAL_EVERY turni come il core, fino a NEUTRAL_MAX (turno 75+: 6).
+    // dal turno 45 salgono a ORIENT_GARRISON_FROM. Gli scatti dopo restano a inizio
+    // ciclo (utente, 2026-12-24): si contano da ORIENT_STEP_BASE, non dal 45, quindi
+    // 4 dal 51, 5 dal 61, NEUTRAL_MAX dal 71.
     const ORIENT_FROM_TURN = 45;
+    const ORIENT_STEP_BASE = 41;
     const ORIENT_GARRISON_FROM = 3;
 
     // È una provincia "lontana"? Classificazione per centro del suo bounding box in
@@ -307,13 +309,13 @@
     // ecc., fino al tetto di NEUTRAL_MAX (dal turno 41 in poi: sempre 6). LONTANE
     // (far = 'americhe' o true): 2 fino a fine 5º ciclo (turno 50), poi 3 dal 6º.
     // ORIENTE (far = 'oriente': Asia, Africa nera): 2 fino al turno 44, poi 3 dal 45,
-    // 4 dal 55, 5 dal 65, 6 dal 75.
+    // 4 dal 51, 5 dal 61, 6 dal 71.
     function neutralGarrison(turn, far) {
         const t = Math.max(1, Math.floor(turn || 1));
         if (far === 'oriente') {
             if (t < ORIENT_FROM_TURN) return NEUTRAL_START;
             return Math.min(NEUTRAL_MAX, ORIENT_GARRISON_FROM +
-                Math.floor((t - ORIENT_FROM_TURN) / NEUTRAL_EVERY) * NEUTRAL_STEP);
+                Math.floor((t - ORIENT_STEP_BASE) / NEUTRAL_EVERY) * NEUTRAL_STEP);
         }
         if (far) return t <= FAR_UNTIL_TURN ? NEUTRAL_START : FAR_GARRISON_LATE;
         const n = NEUTRAL_START + Math.floor((t - 1) / NEUTRAL_EVERY) * NEUTRAL_STEP;

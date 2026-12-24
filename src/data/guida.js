@@ -179,7 +179,7 @@ const GUIDA = [
 { id: 'neutrali', cat: 'Truppe', titolo: 'Terre di nessuno e razzie',
   tag: 'neutrali province neutre razzia razziatori presidio neutrale papa',
   testo: `<p>Le province neutrali hanno sempre un presidio: <b>2 uomini</b> all'inizio, che crescono di 1 ogni 10 turni fino a <b>6</b>.</p>
-<p><b>Asia e Africa nera</b> crescono più tardi: 2 uomini fino al turno 44, poi <b>3</b> dal turno 45 e +1 ogni 10 turni fino a 6. Le <b>Americhe</b> restano a 2 fino al turno 50, poi 3.</p>
+<p><b>Asia e Africa nera</b> crescono più tardi: 2 uomini fino al turno 44, poi <b>3</b> dal turno 45, 4 dal 51, 5 dal 61 e 6 dal 71. Le <b>Americhe</b> restano a 2 fino al turno 50, poi 3.</p>
 <p><b>Razzie</b>: a fine giro una neutrale può attaccare una tua provincia confinante solo se:</p>
 <ul><li>è di <b>fede diversa</b> dalla tua, <b>e</b></li>
 <li>ha almeno <b>3 uomini per ogni tuo difensore</b>.</li></ul>

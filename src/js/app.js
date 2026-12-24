@@ -5023,7 +5023,7 @@ const OFF_MAP = '#board-rail, #map-leaderboard, #map-order-hud, #map-deploy-hud,
             ' soldati (+' + GameRules.NEUTRAL_STEP + ' ogni ' + GameRules.NEUTRAL_EVERY +
             ' turni, fino a ' + GameRules.NEUTRAL_MAX + '). Asia e Africa sub-sahariana ' +
             'restano a ' + GameRules.NEUTRAL_START + ' fino al turno ' + (GameRules.ORIENT_FROM_TURN - 1) +
-            ', poi ' + GameRules.ORIENT_GARRISON_FROM + ' e +' + GameRules.NEUTRAL_STEP + ' ogni ' +
+            ', poi ' + GameRules.ORIENT_GARRISON_FROM + '; dal turno 51 +' + GameRules.NEUTRAL_STEP + ' ogni ' +
             GameRules.NEUTRAL_EVERY + ' turni. Le Americhe restano a ' + GameRules.NEUTRAL_START +
             ' fino al 5º ciclo, poi ' + GameRules.FAR_GARRISON_LATE + ' dal 6º.';
         // La partita nasce in DUE TEMPI: qui si PREPARA soltanto (chi controlla

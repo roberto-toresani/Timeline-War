@@ -302,7 +302,7 @@ Nessuna provincia neutrale è vuota, e nessuna è un avversario in più: sono un
     Persia, Rus' occidentale) segue la crescita normale.
   - **Oriente e Africa crescono ogni 10 turni** [REGOLA, utente 2026-12-20]: il calendario
     lento resta solo per le Americhe. Asia e Africa sub-sahariana (`GameRules.farZone` =
-    `'oriente'`) stanno a **2** fino al turno 44, poi **3** dal 45, 4 dal 55, 5 dal 65, 6 dal 75.
+    `'oriente'`) stanno a **2** fino al turno 44, poi **3** dal 45, 4 dal 51, 5 dal 61, 6 dal 71.
     Al passaggio, una volta per partita, ogni loro neutrale sotto i 3 uomini sale a **3**
     (rialzo una tantum in `garrisonNeutrals`, guardia `neutrali-oriente-min3` in `eventi.fatti`).
   La crescita è lenta apposta: a un uomo ogni 5 turni le terre di nessuno diventavano
