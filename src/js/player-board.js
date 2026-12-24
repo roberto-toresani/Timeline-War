@@ -5692,8 +5692,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // ---------- ROTTE COMMERCIALI (§7) ----------
     // Accordo permanente fra due Mercati: ogni giro parte una carovana con le merci
-    // concordate e +50 monete a testa. Si propone per araldo (serve il patto di
-    // commercio preferenziale o un'alleanza), si firma con un'accettazione, e il
+    // concordate e +50 monete a testa. Si propone per araldo (serve un rapporto
+    // almeno Amichevole, o il patto di commercio), si firma con un'accettazione, e il
     // corridoio di terra si fissa alla firma. Le regole stanno in game-actions
     // (routePlan/routeCheck): qui si disegna e si raccolgono i clic.
 
@@ -5729,7 +5729,6 @@ document.addEventListener('DOMContentLoaded', () => {
         const card = document.createElement('div');
         card.className = 'bp-trade-card';
         const turno = isPlaying(player);
-        const D = window.Diplomacy;
         const mine = GA().routesOf(player);
         const inbox = GA().routeInbox(player);
         card.innerHTML = '<div class="bp-trade-head">Rotte commerciali' +
@@ -5824,10 +5823,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
         // --- il modulo per proporne una ---
         const partners = R.players().filter(p => String(p.id) !== String(player.id) &&
-            R.ownedPaths(p.name).length && D && D.allowsTradeRoute(player, p));
+            R.ownedPaths(p.name).length && GA().routeAllowed(player, p));
         if (!partners.length) {
-            card.insertAdjacentHTML('beforeend', '<div class="bp-empty-hint">Per aprire una rotta serve il patto ' +
-                'di Commercio preferenziale (o un\'alleanza) con un altro regno: proponilo dalla 🕊 Diplomazia.</div>');
+            card.insertAdjacentHTML('beforeend', '<div class="bp-empty-hint">Per aprire una rotta serve un rapporto ' +
+                'almeno Amichevole con un altro regno: concludi qualche scambio o firma un patto dalla 🕊 Diplomazia.</div>');
             return card;
         }
         if (!routeUI.verso || !partners.some(p => String(p.id) === String(routeUI.verso))) routeUI.verso = partners[0].id;
@@ -7385,36 +7384,13 @@ document.addEventListener('DOMContentLoaded', () => {
     function relationsOf(player) {
         const D = window.Diplomacy;
         const confini = borderMap(player);
-        const fronteggiati = corpsFrontContacts(player);
         const guerre = (window.Wars && GA() && GA().openWars) ? GA().openWars() : [];
-        // Il rapporto si misura con tutto quel che il gioco sa: i confini, il
-        // TURNO (i torti sbiadiscono) e le due religioni di STATO — che sono
-        // quelle delle Capitali, e che diplomacy.js non può leggersi da sé
-        // (è puro come popularity.js: riceve i numeri, non guarda la mappa).
-        const miaFede = R.stateReligionOf ? R.stateReligionOf(player) : null;
         return diploKingdomsVisibili(player).map(p => {
             const suoi = confini[p.id] || [];
-            const truppe_confine = suoi.reduce((sum, nid) => {
-                const np = R.engine.path(nid);
-                return sum + (np ? parseInt(np.getAttribute('data-pieces') || 0, 10) : 0);
-            }, 0);
             const inGuerra = !!(guerre.length && window.Wars.atWarBetween(guerre, player.id, p.id));
             return {
                 p, confini: suoi, inGuerra, patti: D.pactsWith(player, p.id),
-                st: D.standing(player, p, {
-                    confinanti: suoi.length > 0,
-                    turno: R.turn(),
-                    fedeMia: miaFede,
-                    fedeSua: R.stateReligionOf ? R.stateReligionOf(p) : null,
-                    truppe_confine,
-                    // Un tuo corpo lo fronteggia dal fronte alleato: il rapporto
-                    // parte 'Teso' anche senza province strappate.
-                    corpoControLui: (fronteggiati[p.id] || 0) > 0,
-                    // In guerra dichiarata su lati opposti: −30.
-                    inGuerra,
-                    // Stesso lato di una guerra: almeno 'Amichevoli'.
-                    alleatiInGuerra: !!(guerre.length && window.Wars.alliedInWar(guerre, player.id, p.id))
-                })
+                st: GA().relationOf(player, p)
             };
         }).sort((a, b) => b.st.score - a.st.score);
     }
@@ -9530,7 +9506,7 @@ document.addEventListener('DOMContentLoaded', () => {
             case 'nonBelligeranza': return 'Un impegno a non attaccarvi.';
             case 'rinforzi': return 'Accesso militare: rinforzi e passaggio fra i vostri territori.';
             case 'vista': return 'Vi vedrete a vicenda oltre la nebbia.';
-            case 'commercio': return 'Permette di aprire rotte commerciali fra i vostri Mercati.';
+            case 'commercio': return 'Migliora i rapporti, sconta i dazi navali e permette rotte commerciali fra i vostri Mercati.';
             default: return '';
         }
     }

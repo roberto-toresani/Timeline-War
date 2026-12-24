@@ -101,7 +101,9 @@
         if (!a || !b || sameId(a.id, b.id)) return false;
         return hasPrivilege(a, b.id, 'rinforzi') || hasPrivilege(b, a.id, 'rinforzi');
     }
-    // Rotte commerciali: serve il patto 'commercio' (o un'alleanza, che lo comprende).
+    // Patto 'commercio' (o un'alleanza, che lo comprende): sconto sui dazi, niente
+    // embargo, e rotte di terra aperte qualunque sia il rapporto. Senza patto la
+    // rotta vuole un rapporto almeno 'Amichevoli': GameActions.routeAllowed.
     function allowsTradeRoute(a, b) {
         if (!a || !b || sameId(a.id, b.id)) return false;
         return hasPrivilege(a, b.id, 'commercio') || hasPrivilege(b, a.id, 'commercio');
@@ -205,6 +207,18 @@
     // sa da Wars.atWarBetween (ctx.inGuerra): diplomacy.js non legge le guerre.
     const WAR_WEIGHT = -30;
 
+    // ATTIVI COMMERCIALMENTE (regola dell'utente 2026-12-24): una rotta di terra
+    // aperta fra i due, oppure almeno TRADERS_SEA scambi su una rotta navale
+    // (`rottaScambi`, che ne conta uno a turno per coppia). Vale una volta sola,
+    // e si somma ai singoli scambi: tre affari per mare bastano così a rendere
+    // 'Amichevoli' (21 + 10 − 15) anche due regni di fedi estranee.
+    const TRADERS_WEIGHT = 10, TRADERS_SEA = 3;
+    function activeTraders(me, other) {
+        if ((me.rotteCommerciali || []).some(r => sameId(r.conId, other.id))) return true;
+        const mare = (me.rottaScambi || {})[other.id];
+        return !!mare && mare.n >= TRADERS_SEA;
+    }
+
     // GLI AIUTI RICEVUTI: ogni drappello che un alleato ti ha mandato al fronte
     // (§Diplomazia, rinforzi). Vale più di una carovana — sono uomini, non merce.
     const HELP_WEIGHT = 9, HELP_CAP = 27;
@@ -264,12 +278,8 @@
         const scambi = (Array.isArray(me.commerciStorico) ? me.commerciStorico : [])
             .filter(h => String(h.conId) === String(other.id)).length;
         add(cap(scambi * 7, 28), scambi === 1 ? '1 scambio concluso' : scambi + ' scambi conclusi');
-        // 3b. Rotta commerciale instaurata: un accordo formale fra Mercati vale
-        //     oltre i singoli scambi — c'è un corridoio aperto.
-        //     (player.rotteCommerciali popolato quando le rotte inter-regno saranno implementate)
-        const hasRoute = Array.isArray(me.rotteCommerciali) &&
-            me.rotteCommerciali.some(r => String(r.conId) === String(other.id));
-        if (hasRoute) add(10, 'rotta commerciale instaurata');
+        // 3b. ATTIVI COMMERCIALMENTE (regola dell'utente 2026-12-24).
+        if (activeTraders(me, other)) add(TRADERS_WEIGHT, 'attivi commercialmente');
 
         // 4. GLI AIUTI: i rinforzi che ti ha mandato al fronte. Sono la cosa più
         //    cara che un alleato possa darti — uomini che poteva tenersi.
@@ -355,6 +365,6 @@
         grantsNonAggression, sharesVision, allowsReinforce, allowsTradeRoute, areAllied,
         partnersOf, alliesOf, canPropose,
         // il livello di rapporto e i fatti che lo compongono
-        standing, LEVELS, faithTie
+        standing, LEVELS, faithTie, activeTraders
     };
 })(typeof window !== 'undefined' ? window : this);

@@ -1916,6 +1916,91 @@
         return mosse;
     }
 
+    // ROTTE DI TERRA (§7, utente 2026-12-24): il bot risponde alle proposte, ne
+    // manda di sue e scioglie quelle che non gli convengono più. Una rotta è un
+    // accordo che si ripete OGNI turno, quindi si promette solo merce che il
+    // raccolto rinnova, o di cui il magazzino è pieno.
+    const ROUTE_RETRY = 5;      // turni prima di ribussare allo stesso regno
+    function routeBook(player, s, st, og) {
+        const need = resourceNeed(player, s, st, og);
+        const f = GA().productionForecast(player).risorse;
+        const ho = k => (player.scorte || {})[k] || 0;
+        return {
+            need,
+            // Può mandare `n` unità di `k` a ogni giro senza restarne a corto?
+            regge: (k, n) => need[k] < 0.3 && ho(k) >= n && (f[k].totale >= n || ho(k) >= 4 * n)
+        };
+    }
+    // Con questo regno si terrebbe aperta una rotta? Non in guerra, non col
+    // rancore, non con chi si è 'Tesi' o 'Ostili' (salvo patto di commercio).
+    function routeFriend(player, altro) {
+        if (!altro || atWarWith(player, altro) || holdsGrudge(player, altro)) return false;
+        if (DOC() && (DOC().signsNothing(doctrineOf(player)) || DOC().isEnemy(doctrineOf(player), altro.name))) return false;
+        if (D().allowsTradeRoute(player, altro)) return true;
+        const lv = GA().relationOf(player, altro).level;
+        return lv !== 'tense' && lv !== 'hostile';
+    }
+    function routeAnswers(player, s, st, og) {
+        const arrivate = GA().routeInbox(player);
+        if (!arrivate.length) return [];
+        const libro = routeBook(player, s, st, og);
+        const soglia = (s && s.baratto) || 1.1;
+        const promesse = {};
+        return arrivate.map(o => {
+            const mitt = R().players().find(p => p.id === o.da);
+            const mio = x => String(x.da) === String(player.id);
+            const valore = l => l.reduce((v, x) => v + goodValue(x, libro.need), 0);
+            const esce = o.risorse.filter(mio), entra = o.risorse.filter(x => !mio(x));
+            const si = routeFriend(player, mitt) && GA().routePlan(mitt, player).ok &&
+                esce.every(x => libro.regge(x.tipo, x.n + (promesse[x.tipo] || 0))) &&
+                valore(entra) + GR().ROUTE_BONUS >= valore(esce) * soglia;
+            if (si) esce.forEach(x => { promesse[x.tipo] = (promesse[x.tipo] || 0) + x.n; });
+            return { ok: si, id: o.id };
+        });
+    }
+    // Una proposta per turno: un'eccedenza mia contro la merce che più mi manca
+    // (o di cui ho meno), presa da chi ne ha davvero e a cui la mia non avanza.
+    function routeProposal(player, s, st, og) {
+        if (!GA().hasMarket(player)) return null;
+        if (s && s._hard && R().turn() < HARD.COMMERCI_DA) return null;
+        if (GA().routesOf(player).length >= ((s && s.commerci) || 2)) return null;
+        const T = R().turn(), inviate = player.rotteInviate || {};
+        const altri = R().players().filter(p => p.id !== player.id && E().ownedPaths(p.name).length &&
+            !(inviate[p.id] && T - inviate[p.id] < ROUTE_RETRY) &&
+            !GA().routesOf(player).some(r => String(r.conId) === String(p.id)) &&
+            GA().hasMarket(p) && GA().routeAllowed(player, p) && routeFriend(player, p));
+        if (!altri.length) return null;
+        const libro = routeBook(player, s, st, og);
+        const ho = (p, k) => (p.scorte || {})[k] || 0;
+        const mando = GR().RES.filter(k => libro.regge(k, 1)).sort((a, b) => ho(player, b) - ho(player, a));
+        if (!mando.length) return null;
+        const cerco = GR().RES.slice().sort((a, b) => (libro.need[b] - libro.need[a]) || (ho(player, a) - ho(player, b)));
+        const idee = [];
+        altri.forEach(p => {
+            const k = cerco.find(x => ho(p, x) >= 4 && ho(p, x) > ho(player, x));
+            const d = k && mando.filter(x => x !== k).sort((a, b) => ho(p, a) - ho(p, b))[0];
+            if (d && ho(p, d) < ho(p, k)) idee.push({ p, k, d, v: libro.need[k] * 10 + ho(p, k) - ho(p, d) });
+        });
+        // Il corridoio costa un giro della mappa: si cerca solo per le tre migliori.
+        for (const x of idee.sort((a, b) => b.v - a.v).slice(0, 3)) {
+            const risorse = [{ tipo: x.d, n: 1, da: player.id }, { tipo: x.k, n: 1, da: x.p.id }];
+            if (GA().routeCheck(player, x.p.id, risorse).ok) return { toId: x.p.id, risorse };
+        }
+        return null;
+    }
+    // Si scioglie la rotta con un nemico di guerra, o che porta via una merce
+    // diventata indispensabile (il mantenimento non coperto pesa almeno 1,1).
+    function routesToDrop(player, s, st, og) {
+        const mie = GA().routesOf(player);
+        if (!mie.length) return [];
+        const need = resourceNeed(player, s, st, og);
+        return mie.filter(r => {
+            const altro = R().players().find(p => String(p.id) === String(r.conId));
+            return (altro && atWarWith(player, altro)) ||
+                r.risorse.some(x => String(x.da) === String(player.id) && need[x.tipo] >= 1.1);
+        }).map(r => r.id);
+    }
+
     // Dove aprire il Mercato di rotta: solo con l'oro che avanza oltre la
     // prossima costruzione e coi soldati oltre il presidio, lontano dai regni
     // ostili se si può.
@@ -3090,29 +3175,11 @@
     const REL_WEIGHT = 0.6;      // quanto un rapporto ottimo raffredda l'attacco
     const REL_SPITE  = 0.35;     // quanto un rapporto pessimo lo scalda
 
-    function standingWith(player, other, viaMare, cache) {
-        if (!D() || !D().standing || !other) return 0;
+    function standingWith(player, other, cache) {
+        if (!D() || !other) return 0;
         const k = other.name;
-        if (cache.has(k)) return cache.get(k);
-        const truppe_confine = !viaMare ? (() => {
-            const svg = R().svg ? R().svg() : null;
-            if (!svg) return 0;
-            return (R().ownedPaths ? R().ownedPaths(other.name) : [])
-                .filter(p => (R().engine.landNeighbors(p.id) || [])
-                    .some(nid => R().engine.owner(R().engine.path(nid)) === player.name))
-                .reduce((s, p) => s + parseInt(p.getAttribute('data-pieces') || 0, 10), 0);
-        })() : 0;
-        const st = D().standing(player, other, {
-            confinanti: !viaMare,
-            turno: R().turn(),
-            fedeMia: R().stateReligionOf ? R().stateReligionOf(player) : null,
-            fedeSua: R().stateReligionOf ? R().stateReligionOf(other) : null,
-            truppe_confine,
-            inGuerra: !!(W() && GA().openWars && W().atWarBetween(GA().openWars(), player.id, other.id)),
-            alleatiInGuerra: !!(W() && GA().openWars && W().alliedInWar(GA().openWars(), player.id, other.id))
-        });
-        cache.set(k, st.score);
-        return st.score;
+        if (!cache.has(k)) cache.set(k, GA().relationOf(player, other).score);
+        return cache.get(k);
     }
 
     // Il moltiplicatore da applicare al punteggio d'attacco. 1 = il rapporto non
@@ -3131,7 +3198,7 @@
         if (doc && (DOC().isEnemy(doc, t.owner) || DOC().isMeta(doc, t.id) || guardedArea(player, doc, t))) return 1;
         const other = R().players().find(p => p.name === t.owner);
         if (!other) return 1;
-        const rel = standingWith(player, other, t.viaMare, cache);
+        const rel = standingWith(player, other, cache);
         if (!rel) return 1;
         if (rel > 0) {
             const cura = REL_WEIGHT * (1 - (s.tradimento || 0) * 0.6);
@@ -4019,6 +4086,13 @@
             for (const prop of tradePlan(player, s, st, og)) {
                 yield GA().proposeTrade(player, prop.toId, prop.offro, prop.chiedo);
             }
+            // Rotte di terra: sciogliere, rispondere, proporre.
+            for (const id of routesToDrop(player, s, st, og)) yield GA().cancelRoute(player, id);
+            for (const a of routeAnswers(player, s, st, og)) {
+                yield a.ok ? GA().acceptRoute(player, a.id) : GA().declineRoute(player, a.id);
+            }
+            const rotta = routeProposal(player, s, st, og);
+            if (rotta) yield GA().proposeRoute(player, rotta.toId, rotta.risorse);
             // Diplomazia (§Diplomazia): prima si risponde agli araldi arrivati,
             // poi si manda il proprio se un fronte scotta. proposePact/acceptPact
             // non vogliono la fase (solo il turno), ma restiamo qui per ordine.

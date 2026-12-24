@@ -6006,9 +6006,10 @@ const OFF_MAP = '#board-rail, #map-leaderboard, #map-order-hud, #map-deploy-hud,
                 ? GameActions.connectedOf(player)
                 : new Set());
         // Dal ciclo V il Benessere è LOCALE: si contano solo le province collegate
-        // entro 3 passi dal polo (Capitale o Città), più il cibo importato con le
-        // Concessioni (GameActions.cityZones). Prima, tutta la rete del regno.
-        const zones = (typeof Cities !== 'undefined' && currentTurn >= Cities.FROM_TURN &&
+        // entro 3 passi dalla Città, più il cibo importato con le Concessioni
+        // (GameActions.cityZones). La CAPITALE è esclusa dal limite (regola
+        // dell'utente 2026-12-24): conta sempre tutta la rete del regno.
+        const zones = (countPiece(capitalPath, 'capitale') === 0 && typeof Cities !== 'undefined' && currentTurn >= Cities.FROM_TURN &&
             typeof GameActions !== 'undefined' && GameActions.cityZones)
             ? GameActions.cityZones(player) : null;
         const zoneOf = zones && zones[capitalPath.id];
@@ -6529,7 +6530,7 @@ const OFF_MAP = '#board-rail, #map-leaderboard, #map-order-hud, #map-deploy-hud,
                 <div class="pop-factor"><span class="pop-factor-label">Guardia (soldati &gt; 5)</span><span class="pop-factor-val">${d.soldiers} → ${d.pGuardia}/5</span></div>
                 <div class="pop-factor"><span class="pop-factor-label">Generale qui</span><span class="pop-factor-val">${d.hasGeneral ? '+1' : '—'}</span></div>`) +
             sub('benessere', '🌾', 'Benessere', pop.benessere,
-                `<div class="pop-factor"><span class="pop-factor-label">Tipi di risorsa collegati (entro ${Cities.SPEC_RADIUS} passi)</span><span class="pop-factor-val">${d.varieta}/5</span></div>
+                `<div class="pop-factor"><span class="pop-factor-label">Tipi di risorsa collegati${countPiece(path, 'capitale') > 0 ? '' : ` (entro ${Cities.SPEC_RADIUS} passi)`}</span><span class="pop-factor-val">${d.varieta}/5</span></div>
                 <div class="pop-factor"><span class="pop-factor-label">Cibo (Grano/Bestiame, anche concesso)</span><span class="pop-factor-val">${d.foodProv} → ${d.cibo}/5</span></div>
                 ${welfareBlocksHtml(player, path, buildOk)}`) +
             sub('tassazione', '💰', 'Tassazione', pop.tassa,

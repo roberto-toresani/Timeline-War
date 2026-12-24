@@ -61,7 +61,7 @@ Per poter proporre una rotta dalla sezione Mercato devono essere soddisfatte **t
 
 1. **Hai almeno un Mercato.**
 2. **L'altro regno ha almeno un Mercato.**
-3. **Avete un patto `commercio preferenziale`** — è il requisito diplomatico minimo; l'alleanza non è necessaria, ma non impedisce le rotte.
+3. **Il rapporto è almeno 'Amichevoli'** (≥ 15, `GameActions.routeAllowed`) e siete in contatto — regola dell'utente 2026-12-24, l'alleanza non serve. Conta il rapporto di chi propone, ricontrollato alla firma. In alternativa basta il patto `commercio preferenziale` o un'alleanza, qualunque sia il rapporto. Una rotta già aperta non si scioglie se il rapporto cala.
 4. **Esiste un corridoio di terra** tra i due Mercati (BFS trova un percorso); se il mare separa completamente i due Mercati, in v1 la rotta non si può creare.
 5. **Il cap del Mercato non è esaurito**: max 2 rotte totali per Mercato, max 1 verso lo stesso regno.
 
@@ -84,7 +84,7 @@ Se un regno terzo possiede una provincia del corridoio, nella sua **sezione Merc
 **Nebbia sull'atto di razzia**: il capo non vede chi razzia se non confina né ha `vista`/spia sulla provincia. Riceve solo "una tua rotta è stata interrotta". Se vede la provincia → dettaglio pieno (chi e dove).
 
 ### Standing
-- Avere una rotta attiva con un regno → +10 standing (vedi `DIPLOMAZIA_FEDE.md § Criteri di standing`, criterio 3b).
+- Avere una rotta attiva con un regno, o ≥3 scambi via rotta navale → voce «attivi commercialmente», +10 standing (vedi `DIPLOMAZIA_FEDE.md § Criteri di standing`, criterio 3b).
 - Razziare → `aggressione` verso entrambi i capi → penalità standing automatica.
 
 ## Rotte commerciali navali — mercato di rotta [REGOLA, utente 2026-12-23; dal 2026-12-24 anche online]

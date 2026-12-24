@@ -439,7 +439,7 @@ const GUIDA = [
 <tr><td>5</td><td>+2</td><td>+2</td></tr></table>
 <ul>
 <li><b>Difesa</b>: poche province non tue attorno alla Capitale (le terre di un <b>alleato</b> con alleanza piena o a tempo non contano come nemiche; neutrali e altri regni sì), molti soldati in Capitale (ogni uomo oltre il 5° conta, fino a 10), Generale in Capitale.</li>
-<li><b>Benessere</b>: tipi diversi di risorse collegate, province di Grano e Bestiame, Sanità, Felicità. Dal ciclo V (turno 41) si conta <b>per città</b>: risorse e cibo valgono entro 3 passi dalla città (vedi <i>Città</i>).</li>
+<li><b>Benessere</b>: tipi diversi di risorse collegate, province di Grano e Bestiame, Sanità, Felicità. Dal ciclo V (turno 41) si conta <b>per città</b>: la Capitale conta tutta la rete collegata, le altre città solo risorse e cibo entro 3 passi (vedi <i>Città</i>).</li>
 <li><b>Tassa</b>: leggera 5, normale 3, dura 1.</li>
 </ul>
 <p>Nei primi 5 turni c'è un bonus d'avvio (+2 fino al turno 3, +1 fino al 5).</p>`,
@@ -449,7 +449,7 @@ const GUIDA = [
   tag: 'citta fedelta rivolta donativi sussidio concessione specializzazione demolire benessere cibo',
   testo: `<p>Dal <b>ciclo V (turno 41)</b> ogni Città ha la <b>sua</b> Popolarità e la sua <b>Fedeltà</b>. La Popolarità del regno è la media delle città, la <b>Capitale vale doppio</b>. Clicca l'icona di una città sulla mappa per la sua scheda.</p>
 <ul>
-<li><b>Benessere locale</b>: varietà di risorse e cibo si contano solo entro <b>3 passi</b> dalla città (strada 1, nave 2, Veliero 4). Una <b>Concessione</b> (2 unità di una risorsa) vale, per 5 turni, come una provincia di quella risorsa nel Benessere della città (se è Grano o Bestiame, anche come cibo).</li>
+<li><b>Benessere locale</b>: varietà di risorse e cibo si contano solo entro <b>3 passi</b> dalla città (strada 1, nave 2, Veliero 4). La <b>Capitale</b> non ha questo limite: conta tutte le province collegate del regno. Una <b>Concessione</b> (2 unità di una risorsa) vale, per 5 turni, come una provincia di quella risorsa nel Benessere della città (se è Grano o Bestiame, anche come cibo).</li>
 <li><b>Scheda della città</b>: cliccando l'icona (o la sua riga nella Corona) si apre la sua Popolarità con il dettaglio di Sicurezza, Benessere e Tassa. La Corona mostra solo il livello del regno e una riga per città.</li>
 <li><b>Migliorie civiche</b>: Sanità e Felicità si costruiscono anche nelle città, dalla loro scheda (Benessere). Ogni città ha le sue e le mantiene (1 risorsa ogni 5 turni).</li>
 <li><b>Tassa</b>: si sceglie per ogni città, parte da Normale.</li>
@@ -557,7 +557,7 @@ const GUIDA = [
 <li><b>Non belligeranza</b>: niente attacchi reciproci.</li>
 <li><b>Alleanza</b> (anche a tempo): niente attacchi, <b>vista condivisa</b>, <b>rinforzi</b>.</li>
 <li><b>Rinforzi</b>: potete mandarvi truppe.</li>
-<li><b>Commercio preferenziale</b>: serve per le rotte commerciali.</li>
+<li><b>Commercio preferenziale</b>: migliora i rapporti, sconta i dazi sulle rotte navali e apre le rotte commerciali anche senza un rapporto Amichevole.</li>
 </ul>
 <p>Un patto vale solo se <b>tutti e due</b> accettano. Romperlo peggiora i rapporti; rompere un'<b>alleanza</b> costa <b>−1 Prestigio</b>. I patti leggeri si sciolgono gratis.</p>`,
   vedi: ['rapporti', 'corpi', 'rotte'] },
@@ -566,7 +566,8 @@ const GUIDA = [
   tag: 'standing reputazione relazioni fiducia rancore',
   testo: `<p>La mappa del foglio <b>Diplomazia</b> colora ogni regno in contatto secondo il rapporto con te: verde amico, rosso nemico, più scuro = più forte; tu sei bianco, i neutrali grigi, le altre terre grigio scuro. Filo pieno = alleanza, punteggiato = altro patto, rosso = guerra. Clicca un regno per aprirne la scheda. Le caselle in alto sono filtri: un clic mostra solo quei regni, un altro clic li rimostra tutti.</p>
 <p>Il rapporto si chiama <b>Alleati</b> solo se avete firmato un'alleanza (piena o a tempo). Senza, per quanto sia buono, al massimo siete <b>Amichevoli</b>.</p>
-<p>Ogni coppia di regni ha un punteggio di rapporti. Migliorano con: stessa fede, scambi conclusi, rotte, rinforzi ricevuti, patti rispettati.</p>
+<p>Ogni coppia di regni ha un punteggio di rapporti. Migliorano con: stessa fede, scambi conclusi, rinforzi ricevuti, patti firmati.</p>
+<p><b>Attivi commercialmente</b> (+10): vale quando avete una rotta commerciale aperta, oppure almeno <b>3 scambi</b> su una rotta navale (se ne conta uno a turno).</p>
 <p>Peggiorano con: province prese, attacchi, patti traditi, confini armati senza accordi, fedi rivali.</p>
 <p>Con rapporti molto bassi i patti non si firmano.</p>`,
   vedi: ['patti', 'fede'] },
@@ -663,7 +664,7 @@ const GUIDA = [
 { id: 'rotte', cat: 'Commercio', titolo: 'Rotte commerciali',
   tag: 'rotta corridoio carovana fissa razziare',
   testo: `<p>Un accordo permanente fra due Mercati di regni diversi: ogni turno parte una carovana con fino a 2 risorse concordate e <b>+50 monete a testa</b>.</p>
-<p>Servono: un Mercato a testa, un patto di <b>commercio preferenziale</b> e un <b>corridoio di terra</b> fra i due Mercati. Ogni Mercato regge al massimo 2 rotte (1 per regno).</p>
+<p>Servono: un Mercato a testa, un rapporto almeno <b>Amichevole</b> e un <b>corridoio di terra</b> fra i due Mercati. L'alleanza non serve: qualche scambio e una non belligeranza di solito bastano. Col patto di <b>commercio preferenziale</b> la apri anche con rapporti più freddi. Ogni Mercato regge al massimo 2 rotte (1 per regno).</p>
 <p>Chi possiede una provincia del corridoio può <b>lasciar passare</b> o <b>razziare</b> (si prende il carico, ma peggiora i rapporti con entrambi).</p>
 <p>Se uno dei due Mercati cade, la rotta si scioglie.</p>`,
   vedi: ['mercato', 'patti', 'rottenavali'] },
@@ -681,7 +682,7 @@ const GUIDA = [
 <tr><td>Abbondante</td><td>100</td></tr><tr><td>Normale</td><td>150</td></tr><tr><td>Rara</td><td>200</td></tr></table>
 <p><b>Dazi.</b> Chi possiede <b>entrambe le sponde</b> di uno snodo, con una Città, una Fortezza o la Capitale su almeno una, può chiedere 0, 50 o 100 monete a scambio. Paga chi compra e più snodi si sommano. Gli alleati passano gratis; col commercio preferenziale si paga un gradino in meno. Lo snodo si può anche <b>chiudere</b> a un regno: è un atto ostile.</p>
 <p><b>Chi compra</b> vede per <b>3 turni</b> gli approdi e gli snodi lungo il viaggio: colore del regno e risorse, mai le truppe.</p>
-<p>Dopo <b>3 scambi</b> con lo stesso regno, contandone uno a turno, siete <b>in contatto</b> e potete trattare.</p>`,
+<p>Dopo <b>3 scambi</b> con lo stesso regno, contandone uno a turno, siete <b>in contatto</b> e potete trattare; da lì siete anche <b>attivi commercialmente</b>, e il rapporto migliora.</p>`,
   vedi: ['mercato', 'banca', 'patti'] },
 
 /* ---------------- EVENTI ---------------- */

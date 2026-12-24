@@ -4602,6 +4602,43 @@
         }
     }
 
+    // IL RAPPORTO di `player` verso `altro`, con tutto quel che il gioco sa:
+    // confini, uomini al confine, corpi di spedizione, fedi di Stato, guerre.
+    // Lo leggono la scheda Diplomazia, le rotte di terra e i bot: stesso numero.
+    function relationOf(player, altro) {
+        let fronte = false;
+        // I soldati nelle SUE province che toccano le tue: «confini armati».
+        const mie = new Set(E().ownedPaths(player.name).map(p => p.id));
+        const alConfine = E().ownedPaths(altro.name).filter(p => E().landNeighbors(p.id).some(id => mie.has(id)));
+        // Un tuo corpo ospite di un alleato che ha di fronte una sua provincia.
+        (player.corpiSpedizione || []).forEach(c => {
+            const host = E().path(c.prov);
+            if (!host || E().owner(host) === altro.name || !(c.soldati > 0)) return;
+            if (E().landNeighbors(c.prov).some(id => { const np = E().path(id); return np && E().owner(np) === altro.name; })) fronte = true;
+        });
+        const guerre = W() ? openWars() : [];
+        return D().standing(player, altro, {
+            confinanti: alConfine.length > 0,
+            truppe_confine: alConfine.reduce((s, p) => s + E().countPiece(p, 'soldato'), 0),
+            turno: R().turn(),
+            fedeMia: R().stateReligionOf ? R().stateReligionOf(player) : null,
+            fedeSua: R().stateReligionOf ? R().stateReligionOf(altro) : null,
+            corpoControLui: fronte,
+            inGuerra: !!(guerre.length && W().atWarBetween(guerre, player.id, altro.id)),
+            alleatiInGuerra: !!(guerre.length && W().alliedInWar(guerre, player.id, altro.id))
+        });
+    }
+    // Una rotta di terra si propone a chi è in contatto e almeno 'Amichevoli'
+    // (utente 2026-12-24), oppure col patto di commercio o un'alleanza. Conta il
+    // rapporto di chi PROPONE, lo stesso che vede in Diplomazia: l'altro dice la
+    // sua accettando o rifiutando. Una rotta già aperta non si chiude se cala.
+    function routeAllowed(player, altro) {
+        if (D().allowsTradeRoute(player, altro)) return true;
+        if (!alreadyInContact(player, altro)) return false;
+        const lv = relationOf(player, altro).level;
+        return lv === 'warm' || lv === 'allied';
+    }
+
     // Le cinque condizioni (meno la scelta delle merci) per aprire una rotta fra
     // `player` e `altro`. Se tutte reggono, dice anche DOVE passa il corridoio.
     function routePlan(player, altro) {
@@ -4610,8 +4647,8 @@
         if (!mieiM.length) return fail('Serve almeno un Mercato tuo.');
         const suoiM = marketPaths(altro);
         if (!suoiM.length) return fail(altro.name + ' non ha un Mercato.');
-        if (!D().allowsTradeRoute(player, altro)) {
-            return fail('Serve un patto di commercio preferenziale (o un\'alleanza) con ' + altro.name + '.');
+        if (!routeAllowed(player, altro)) {
+            return fail('Fra ' + player.name + ' e ' + altro.name + ' serve un rapporto almeno Amichevole, o un patto di commercio preferenziale.');
         }
         const a = mieiM.filter(p => marketHasRoom(player, p, altro));
         if (!a.length) {
@@ -4665,6 +4702,8 @@
             id: newTradeId(), da: player.id, a: altro.id,
             risorse: cleanGoods(risorse), turno: R().turn()
         });
+        // Quando si è bussato a chi: i bot non insistono ogni turno.
+        player.rotteInviate = Object.assign({}, player.rotteInviate, { [altro.id]: R().turn() });
         E().refresh(); E().save();
         return done('Proposta di rotta commerciale inviata a ' + altro.name + '.', { prov: homeId(player) });
     }
@@ -8724,7 +8763,7 @@
         tradeInbox, tradeOutbox, expireTrades, tradeHistory,
         // ROTTE COMMERCIALI inter-regno (§7): proposta per araldo, corridoio
         // congelato alla firma, carovana a fine giro, razzia dei terzi.
-        routePlan, routeCheck, proposeRoute, acceptRoute, declineRoute, withdrawRoute, cancelRoute,
+        relationOf, routeAllowed, routePlan, routeCheck, proposeRoute, acceptRoute, declineRoute, withdrawRoute, cancelRoute,
         routesOf, routeInbox, routesCrossing, setRouteRaid, isRaiding, runTradeRoutes,
         // ROTTE NAVALI: mercato di rotta, dazi agli snodi (js/naval-routes.js).
         navalOn, navalPorts, navalMarkets, navalBoard, navalMarket, navalQuote, navalCheck, straitOwner, straitToll, straitsHeld,

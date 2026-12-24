@@ -3,7 +3,7 @@
 ## 5 tipi di patto (`Diplomacy.GRANTS`)
 1. **Non-belligeranza**: nessun attacco reciproco.
 2. **Alleanza**: concede non-aggressione, **vista** (automatica) e **rinforzi**; i rinforzi sono anche il requisito per ospitare un corpo di spedizione (serve poi che l'alleato apra il fronte — vedi sotto).
-3. **Commercio preferenziale**: sconto sulle carovane reciproche + **prerequisito per le rotte commerciali inter-regno** (vedi `MERCATI_COMMERCI.md § Prerequisiti`).
+3. **Commercio preferenziale**: sconto sui dazi navali, niente embargo, +15 al rapporto; apre le **rotte di terra** anche sotto 'Amichevoli' (vedi `MERCATI_COMMERCI.md § Prerequisiti`).
 4. **Vassallaggio**: il vassallo cede risorse, il signore protegge.
 5. **Tregua**: pausa temporanea (N turni), poi scade.
 
@@ -122,7 +122,7 @@ Una mossa di guerra per turno, in fase costruisci, dopo gli araldi. Le forze son
 - Numero −100 / +100 per coppia di regni.
 - `why[]`: lista motivi (tradimento, patto rispettato, aiuto...); si sfuma nel tempo (`fade`).
 - Standing basso blocca nuovi patti anche se fede compatibile.
-- `ctx`: `{ confinanti, turno, fedeMia, fedeSua, truppe_confine }` — passato dal chiamante.
+- `ctx`: `{ confinanti, turno, fedeMia, fedeSua, truppe_confine }` — passato dal chiamante. Lo costruisce `GameActions.relationOf(player, altro)`, usato da foglio Diplomazia e rotte di terra.
 
 ### Criteri di standing
 
@@ -133,7 +133,7 @@ Una mossa di guerra per turno, in fase costruisci, dopo gli araldi. Le forze son
 | 2 | Fedi sorelle (Catt/Ort, Sunn/Sciita) | **−15** (rivali: si contendono le stesse anime) |
 | 2 | Fedi di famiglie diverse | −10 |
 | 3 | Scambi commerciali conclusi | +7 cadauno, cap +28 |
-| 3b | Rotta commerciale instaurata (≥1 scambio) | +10 fisso |
+| 3b | **Attivi commercialmente**: rotta di terra aperta, oppure ≥3 scambi via rotta navale (`rottaScambi`, uno a turno) — utente 2026-12-24 | +10 fisso, una volta sola |
 | 4 | Rinforzi ricevuti (aiuti) | pesato per età, cap +27 |
 | 5 | Consensi di passaggio concessi | +4 cadauno, cap +8 |
 | 6 | Province prese in guerra | −(6 + 5×peso) × fade, cap −50 |
