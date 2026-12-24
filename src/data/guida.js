@@ -563,7 +563,7 @@ const GUIDA = [
 
 { id: 'rapporti', cat: 'Diplomazia', titolo: 'Rapporti fra regni',
   tag: 'standing reputazione relazioni fiducia rancore',
-  testo: `<p>La mappa del foglio <b>Diplomazia</b> colora ogni regno in contatto secondo il rapporto con te: verde amico, rosso nemico, più scuro = più forte; tu sei blu. Filo pieno = alleanza, punteggiato = altro patto, rosso = guerra. Clicca un regno per aprirne la scheda.</p>
+  testo: `<p>La mappa del foglio <b>Diplomazia</b> colora ogni regno in contatto secondo il rapporto con te: verde amico, rosso nemico, più scuro = più forte; tu sei bianco, i neutrali grigi, le altre terre grigio scuro. Filo pieno = alleanza, punteggiato = altro patto, rosso = guerra. Clicca un regno per aprirne la scheda.</p>
 <p>Il rapporto si chiama <b>Alleati</b> solo se avete firmato un'alleanza (piena o a tempo). Senza, per quanto sia buono, al massimo siete <b>Amichevoli</b>.</p>
 <p>Ogni coppia di regni ha un punteggio di rapporti. Migliorano con: stessa fede, scambi conclusi, rotte, rinforzi ricevuti, patti rispettati.</p>
 <p>Peggiorano con: province prese, attacchi, patti traditi, confini armati senza accordi, fedi rivali.</p>

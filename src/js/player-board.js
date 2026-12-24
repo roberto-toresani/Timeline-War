@@ -7364,8 +7364,8 @@ document.addEventListener('DOMContentLoaded', () => {
     // ============================================================
     const PACT_ICO = { alleanza: '🤝', alleanzaTempo: '⏳', nonBelligeranza: '🕊', rinforzi: '🛡', vista: '👁', commercio: '⚖' };
     // UNA lingua sola di colori, su mappa, stemmi ed elenco: verde = amico, rosso =
-    // nemico, più scuro = più forte. Tu sei blu; tutto il resto è un grigio unico.
-    const REL_COL = { io: '#46689c', allied: '#3f8a4a', warm: '#a9cf98', neutral: '#f1e7cb', tense: '#e8ab9b', hostile: '#c9503f', guerra: '#7a1512', resto: '#aaa59a' };
+    // nemico, più scuro = più forte. Chi guarda è bianco, i neutrali grigi, chi non c'entra grigio scuro.
+    const REL_COL = { io: '#ffffff', allied: '#3f8a4a', warm: '#a9cf98', neutral: '#cbc8c2', tense: '#e8ab9b', hostile: '#c9503f', guerra: '#7a1512', resto: '#8f8b83' };
     const relColor = r => REL_COL[r.inGuerra ? 'guerra' : r.st.level];
     const isAlliance = p => p.tipo === 'alleanza' || p.tipo === 'alleanzaTempo';
     const relUI = { tab: 'regni' };
@@ -7515,7 +7515,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     (ico.length ? '<rect class="pill" x="' + -(ico.length * 9 + 4) + '" y="19" width="' + (ico.length * 18 + 8) + '" height="20" rx="10"/><text y="33.5">' + ico.join(' ') + '</text>' : '') });
         });
         if (casa) map.mark({ x: casa.x, y: casa.y, px: 40, max: 13, cls: 'regno io', title: 'Il tuo regno',
-            html: '<circle r="18" style="stroke:' + REL_COL.io + '"/><g transform="translate(-12 -13)">' + flagHTML(player.name, player.color, 24) + '</g>' });
+            html: '<circle r="18" style="stroke:#2b2118"/><g transform="translate(-12 -13)">' + flagHTML(player.name, player.color, 24) + '</g>' });
         segni.forEach(s => map.mark(s));
 
         fr.key.innerHTML = [['io', 'tu'], ['allied', 'alleati'], ['warm', 'amichevoli'], ['neutral', 'neutrali'], ['tense', 'tesi'], ['hostile', 'ostili'], ['guerra', 'in guerra'], ['resto', 'altre terre']]
