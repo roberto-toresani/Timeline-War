@@ -2367,7 +2367,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         // MAGAZZINO: quanto c'è (col tetto) e quanto entra o esce al prossimo
         // raccolto. Stessi numeri del foglio Mercato (GameActions.stockForecast).
-        const st = GA().stockForecast(player), cap = st.cap;
+        const prev = GA().productionForecast(player), st = GA().stockForecast(player, prev), cap = st.cap;
         $('bp-resources').innerHTML = RES_KEYS.map(k => {
             const r = st.risorse[k], over = r.ho > cap, netto = r.arriva - r.paga;
             return `
@@ -2382,10 +2382,13 @@ document.addEventListener('DOMContentLoaded', () => {
         renderTreasuryUpgrade(player);
         renderUpkeepForecast(player);
 
-        const mod = pop ? GR().popEffectOf(pop.totale).risorse : 0;
+        // Popolarità e politica sono due cose diverse: ognuna col suo nome.
+        const somma = v => RES_KEYS.reduce((n, k) => n + prev.risorse[k][v], 0);
+        const mod = [pop && ['Popolarità ' + pop.totale + '/5', somma('popolarita')], ['Politica', somma('politica')]]
+            .filter(v => v && v[1]).map(v => v[0] + ': ' + signed(v[1])).join(' · ');
         const modEl = $('bp-pop-mod');
         modEl.style.display = mod ? '' : 'none';
-        modEl.textContent = mod ? 'Popolarità ' + pop.totale + '/5: ' + signed(mod) + ' unità di risorse per turno' : '';
+        modEl.textContent = mod ? mod + ' (risorse per turno)' : '';
 
         // Fede di stato: è quella della Capitale (Risiko.stateReligionOf), quindi
         // perderla o spostarla cambia religione all'impero. Sta nel cruscotto
@@ -5104,11 +5107,11 @@ document.addEventListener('DOMContentLoaded', () => {
             '<div class="sm-tile-src">' + (voci.filter(v => v[1]).map(v => '<span>' + v[0] + ' <b>' + signed(v[1]) + '</b></span>').join('') ||
                 '<span class="no">nessuna fonte</span>') + '</div></div>';
         box.innerHTML = tessera('<span class="sm-coin">🪙</span>', 'Monete', player.monete || 0, null, f.monete.totale,
-            [['tasse', f.monete.tasse], ['carovane', f.monete.rotte]]) +
+            [['tasse', f.monete.tasse], ['politica', f.monete.politica], ['carovane', f.monete.rotte]]) +
             RES().map(k => {
                 const r = f.risorse[k], s = st.risorse[k], netto = s.arriva - s.paga;
                 return tessera(resIcon(k), resName(k), s.ho, st.cap, netto,
-                    [['province', r.province], ['città', r.citta], ['popolarità ' + f.livelloPop + '/5', r.popolarita], ['carovane', r.rotte],
+                    [['province', r.province], ['città', r.citta], ['popolarità ' + f.livelloPop + '/5', r.popolarita], ['politica', r.politica], ['carovane', r.rotte],
                         ['mantenimento', -s.paga]],
                     (netto < 0 ? ' neg' : netto ? '' : ' zero') + (s.ho > st.cap ? ' over' : ''), stockBar(k, s, st.cap), stockTitle(k, s, st));
             }).join('');
@@ -7360,7 +7363,11 @@ document.addEventListener('DOMContentLoaded', () => {
     // scheda li elenca uno per uno col loro segno.
     // ============================================================
     const PACT_ICO = { alleanza: '🤝', alleanzaTempo: '⏳', nonBelligeranza: '🕊', rinforzi: '🛡', vista: '👁', commercio: '⚖' };
-    const REL_COL = { allied: '#4f8f52', warm: '#a3c585', neutral: '#d6c79c', tense: '#e0a565', hostile: '#bf5347', guerra: '#7d1d1a' };
+    // UNA lingua sola di colori, su mappa, stemmi ed elenco: verde = amico, rosso =
+    // nemico, più scuro = più forte. Tu sei blu; tutto il resto è un grigio unico.
+    const REL_COL = { io: '#46689c', allied: '#3f8a4a', warm: '#a9cf98', neutral: '#f1e7cb', tense: '#e8ab9b', hostile: '#c9503f', guerra: '#7a1512', resto: '#aaa59a' };
+    const relColor = r => REL_COL[r.inGuerra ? 'guerra' : r.st.level];
+    const isAlliance = p => p.tipo === 'alleanza' || p.tipo === 'alleanzaTempo';
     const relUI = { tab: 'regni' };
 
     // I regni con cui si può trattare, col rapporto: prima gli amici, in fondo i nemici.
@@ -7394,7 +7401,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     corpoControLui: (fronteggiati[p.id] || 0) > 0,
                     // In guerra dichiarata su lati opposti: −30.
                     inGuerra,
-                    // Stesso lato di una guerra: il rapporto si chiama 'Alleati'.
+                    // Stesso lato di una guerra: almeno 'Amichevoli'.
                     alleatiInGuerra: !!(guerre.length && window.Wars.alliedInWar(guerre, player.id, p.id))
                 })
             };
@@ -7424,7 +7431,7 @@ document.addEventListener('DOMContentLoaded', () => {
         // --- il quadro ---
         const conta = f => rel.filter(f).length;
         const tessere = [
-            ['Alleanze', conta(r => r.patti.some(p => p.tipo === 'alleanza' || p.tipo === 'alleanzaTempo')), 'regni', 'allied'],
+            ['Alleanze', conta(r => r.patti.some(isAlliance)), 'regni', 'allied'],
             ['Con un patto', conta(r => r.patti.length), 'regni', ''],
             ['Tesi o ostili', conta(r => r.st.level === 'tense' || r.st.level === 'hostile'), 'regni', 'hostile'],
             ['Guerre', guerre.length, 'guerre', guerre.length ? 'guerra' : ''],
@@ -7464,16 +7471,15 @@ document.addEventListener('DOMContentLoaded', () => {
         });
         const map = fr.map, per = {};
         rel.forEach(r => { per[r.p.name] = r; });
-        const colore = r => REL_COL[r.inGuerra ? 'guerra' : r.st.level];
         const scelto = rel.find(r => r.p.id === diploUI.verso);
         const fronte = new Set(scelto ? scelto.confini : []);
         map.paint(p => {
             const nome = R.engine.owner(p), lab = R.provinceLabel(p);
-            if (nome === player.name) return { fill: '#e9c46a', cls: 'mia', title: lab + ' · il tuo regno' };
-            if (!R.isVisible(p.id)) return { fill: SM_COL.ignota, title: '' };
+            if (nome === player.name) return { fill: REL_COL.io, cls: 'mia', title: lab + ' · il tuo regno' };
+            if (!R.isVisible(p.id)) return { fill: REL_COL.resto, title: '' };
             const r = per[nome];
-            if (!r) return { fill: nome ? '#c4bba8' : SM_COL.neutra, title: lab + (nome ? ' · ' + nome + ', non in contatto' : '') };
-            return { fill: colore(r), cls: fronte.has(p.id) ? 'fronte' : (r === scelto ? 'scelta' : ''), title: lab + ' · ' + nome + ' · ' + r.st.label };
+            if (!r) return { fill: REL_COL.resto, title: lab + (nome ? ' · ' + nome + ', non in contatto' : '') };
+            return { fill: relColor(r), cls: fronte.has(p.id) ? 'fronte' : (r === scelto ? 'scelta' : ''), title: lab + ' · ' + nome + ' · ' + r.st.label };
         });
 
         // Dove sta un regno: la Capitale se la si vede, se no la provincia vista
@@ -7500,20 +7506,21 @@ document.addEventListener('DOMContentLoaded', () => {
                 // Un filo appena curvo, così due regni sulla stessa linea non si coprono.
                 const mx = (casa.x + c.x) / 2 + (c.y - casa.y) * 0.12, my = (casa.y + c.y) / 2 - (c.x - casa.x) * 0.12;
                 map.line({ d: 'M' + casa.x + ',' + casa.y + 'Q' + mx + ',' + my + ' ' + c.x + ',' + c.y,
-                    cls: 'patto' + (r.inGuerra ? ' guerra' : ''), color: r.inGuerra ? '#c0261c' : '#2f6b34', title: titolo, onClick: vai });
+                    cls: 'patto' + (r.inGuerra ? ' guerra' : r.patti.some(isAlliance) ? '' : ' minore'),
+                    color: r.inGuerra ? '#c0261c' : r.patti.some(isAlliance) ? '#24642f' : '#f7efdc', title: titolo, onClick: vai });
             }
             const ico = (r.inGuerra ? ['⚔'] : []).concat(r.patti.map(p => PACT_ICO[p.tipo] || '•'), rotte.has(String(r.p.id)) ? ['🐫'] : []);
             segni.push({ x: c.x, y: c.y, px: 40, max: 13, cls: 'regno' + (r === scelto ? ' on' : ''), title: titolo, onClick: vai,
-                html: '<circle r="18" style="stroke:' + r.p.color + '"/><g transform="translate(-12 -13)">' + flagHTML(r.p.name, r.p.color, 24) + '</g>' +
+                html: '<circle r="18" style="stroke:' + relColor(r) + '"/><g transform="translate(-12 -13)">' + flagHTML(r.p.name, r.p.color, 24) + '</g>' +
                     (ico.length ? '<rect class="pill" x="' + -(ico.length * 9 + 4) + '" y="19" width="' + (ico.length * 18 + 8) + '" height="20" rx="10"/><text y="33.5">' + ico.join(' ') + '</text>' : '') });
         });
         if (casa) map.mark({ x: casa.x, y: casa.y, px: 40, max: 13, cls: 'regno io', title: 'Il tuo regno',
-            html: '<circle r="18" style="stroke:' + player.color + '"/><g transform="translate(-12 -13)">' + flagHTML(player.name, player.color, 24) + '</g>' });
+            html: '<circle r="18" style="stroke:' + REL_COL.io + '"/><g transform="translate(-12 -13)">' + flagHTML(player.name, player.color, 24) + '</g>' });
         segni.forEach(s => map.mark(s));
 
-        fr.key.innerHTML = [['allied', 'alleati'], ['warm', 'amici'], ['neutral', 'neutrali'], ['tense', 'tesi'], ['hostile', 'ostili'], ['guerra', 'in guerra']]
+        fr.key.innerHTML = [['io', 'tu'], ['allied', 'alleati'], ['warm', 'amichevoli'], ['neutral', 'neutrali'], ['tense', 'tesi'], ['hostile', 'ostili'], ['guerra', 'in guerra'], ['resto', 'altre terre']]
             .map(([k, t]) => '<span><i style="background:' + REL_COL[k] + '"></i>' + t + '</span>').join('') +
-            '<span><i style="background:#c4bba8"></i>non in contatto</span>';
+            '<span><i class="k-lega"></i>alleanza</span><span><i class="k-patto"></i>altro patto</span>';
         map.fit(ids, 'd' + player.id);
         map.done();
     }
@@ -7524,7 +7531,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const aperta = diploUI.verso === altro.id;
         const card = document.createElement('div');
         card.className = 'rel-card' + (aperta ? ' open' : '');
-        card.style.borderLeftColor = altro.color;
+        card.style.borderLeftColor = relColor(rel);
 
         // --- la riga: chi è, come sta il rapporto, cosa vi lega ---
         const head = document.createElement('button');
@@ -7535,7 +7542,7 @@ document.addEventListener('DOMContentLoaded', () => {
             '<span class="rel-flag">' + flagHTML(altro.name, altro.color) + '</span>' +
             '<span class="rel-name"></span><span class="rel-icos">' + patti.map(p =>
                 '<span title="' + escHTML(D.LABEL[p.tipo]) + '">' + (PACT_ICO[p.tipo] || '•') + '</span>').join('') + '</span>' +
-            '<span class="rel-level l-' + (rel.inGuerra ? 'hostile' : st.level) + '">' + (rel.inGuerra ? '⚔ In guerra' : st.label) + '</span>' +
+            '<span class="rel-level l-' + (rel.inGuerra ? 'guerra' : st.level) + '">' + (rel.inGuerra ? '⚔ In guerra' : st.label) + '</span>' +
             '<span class="rel-score">' + (st.score > 0 ? '+' : '') + st.score + '</span>';
         head.querySelector('.rel-name').textContent = altro.name;
         head.addEventListener('click', () => pickKingdom(player, altro.id));

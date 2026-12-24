@@ -3144,11 +3144,12 @@ svg path.state.spied {
     margin-bottom: 6px;
 }
 
-.rel-level.l-allied  { background: rgba(76, 175, 80, .22);  color: #a8cf83; }
-.rel-level.l-warm    { background: rgba(76, 175, 80, .12);  color: #9dbe86; }
+.rel-level.l-allied  { background: #3f8a4a; color: #fff; }
+.rel-level.l-warm    { background: rgba(169, 207, 152, .2); color: #a9cf98; }
 .rel-level.l-neutral { background: rgba(255, 255, 255, .07); color: var(--parchment-dim); }
-.rel-level.l-tense   { background: rgba(178, 59, 59, .14);  color: #d79a9a; }
-.rel-level.l-hostile { background: rgba(178, 59, 59, .26);  color: #ff9b9b; }
+.rel-level.l-tense   { background: rgba(232, 171, 155, .18); color: #e8ab9b; }
+.rel-level.l-hostile { background: #c9503f; color: #fff; }
+.rel-level.l-guerra  { background: #7a1512; color: #ffd9d3; }
 
 /* perché il rapporto è quello: i fatti, uno per riga, col loro segno */
 .rel-why { font-size: .78rem; line-height: 1.45; }
@@ -4475,6 +4476,8 @@ body.mobile-lite #board-solo-menu { display: none !important; }
 .sm-line.carovana .tratto { stroke: #ffd76a; stroke-width: 4; }
 .sm-line.carovana.ferma .tratto { stroke: #d99a5b; stroke-dasharray: 5 7; }
 .sm-line.patto .tratto { stroke-width: 2.6; }
+.sm-line.patto.minore .bordo { stroke-width: 4; }
+.sm-line.patto.minore .tratto { stroke-width: 2; stroke-dasharray: 1 5; }
 .sm-line.patto.guerra .tratto { stroke-dasharray: 7 6; }
 .sm-svg .go { cursor: pointer; }
 .sm-mark { font-size: 13px; }
@@ -4499,6 +4502,9 @@ body.mobile-lite #board-solo-menu { display: none !important; }
 .sm-key .k-strada { border-top: 2px dotted #c9a878; }
 .sm-key .k-navale { border-top: 2px dashed #9fc0d0; }
 .sm-key .k-carovana { border-top: 4px solid #ffd76a; }
+.sm-key .k-lega, .sm-key .k-patto { height: 0; border: 0; border-radius: 0; width: 20px; }
+.sm-key .k-lega { border-top: 3px solid #5fae6b; }
+.sm-key .k-patto { border-top: 2px dotted var(--parchment-dim); }
 .sm-key .in { color: var(--ok-soft); }
 .sm-key .out { color: var(--danger-text); }
 

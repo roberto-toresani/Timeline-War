@@ -62,12 +62,13 @@
   in alto, mappa a sinistra, linguette a destra (`sheetTabs`). Sotto i 1100px si impilano.
   - **Mercato**: striscia = resa a turno di oro e risorse, con la provenienza di ogni unità
     (`GameActions.productionForecast`, stessi conti di `beginTurn`); in grande la scorta col tetto, in alto
-    quanto entra o esce (`stockForecast`: raccolto, carovane, mantenimento in scadenza; niente somma finale) e la barra
+    quanto entra o esce (`stockForecast`: raccolto, popolarità e politica come voci distinte, carovane, mantenimento in scadenza; niente somma finale) e la barra
     (pieno = c'è, tratteggio = arriva, rosso = se ne va). Stessi numeri nel riquadro Magazzino del cruscotto; mappa = risorse (spente se non collegate),
     città e specializzazione, strade, carovane con le merci, rotte navali con lotti ▲ e ordini ▼; sotto, le città
     (clic = scheda città). Linguette: Scambi · Carovane · Mare (solo `navalOn`) · Registro.
     Comandi accesi in tutto il proprio turno, in qualunque fase.
-  - **Diplomazia**: mappa colorata secondo il rapporto (`standing`), fili dei patti e delle guerre. Linguette:
+  - **Diplomazia**: mappa colorata secondo il rapporto (`standing`; tavolozza unica `REL_COL` per mappa, stemmi ed elenco:
+    tu blu, verdi amici, rossi nemici, il resto un solo grigio), filo pieno = alleanza, punteggiato = altro patto. Linguette:
     Regni (clic = scheda con patti, proposta, concessioni, rinforzi, fronti) · Araldi · Guerre.
   - **La mappa** è `js/sheet-map.js`: copia le province una volta sola, senza `id` né `class="state"`, e a ogni render
     cambia solo i riempimenti. La nebbia la applica chi chiama (`R.isVisible`).

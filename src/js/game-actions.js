@@ -3521,8 +3521,10 @@
 
     // IL BILANCIO DEL PROSSIMO TURNO (foglio ⚖ Mercato): gli stessi conti di
     // beginTurn, senza toccare lo stato. Per ogni voce dice da dove viene.
-    //   risorse[k] = { province, citta, popolarita, rotte, totale }
-    //   monete     = { tasse, rotte, totale }
+    //   risorse[k] = { province, citta, popolarita, politica, rotte, totale }
+    //   monete     = { tasse, politica, rotte, totale }
+    // `politica` è quel che spostano il grado della corona e i decreti attivi:
+    // si legge per differenza, accendendo un pezzo alla volta.
     // Le rotte contano solo se la carovana arriva; la peste non si prevede.
     function productionForecast(player) {
         const paths = E().ownedPaths(player.name);
@@ -3531,21 +3533,27 @@
         const collegate = connectedOf(player);
         const pop = capital ? R().computePopularity(player, capital, collegate).totale : null;
         const rep = cityReport(player);
-        const conto = livello => GR().turnProduction(snapshotOf(player), collegate, unitsOf(paths), player.tassazione,
-            livello, null, policyContext(player, R().turn() + 1), dormantMap(player), rep ? cityTaxMap(rep) : null);
-        const prod = conto(pop), nuda = conto(null);
+        const pol = policyContext(player, R().turn() + 1);
+        // Se il prossimo turno apre un ciclo, la corona torna di un passo all'Equilibrio.
+        const P = POL(), poi = R().turn() + 1;
+        if (pol && capital && P.cycleStart(poi) && player.politicaTimbro !== P.cycleOf(poi)) pol.grado = P.drift(pol.grado);
+        const soloDecreti = pol && Object.assign({}, pol, { grado: 0 });
+        const conto = (livello, politica) => GR().turnProduction(snapshotOf(player), collegate, unitsOf(paths), player.tassazione,
+            livello, null, politica, dormantMap(player), rep ? cityTaxMap(rep) : null);
+        const nuda = conto(null, null), decreti = conto(null, soloDecreti), equilibrio = conto(pop, soloDecreti), prod = conto(pop, pol);
         const rotte = KingdomStats.routeIncome(player, GR().ROUTE_BONUS || 0);
         const spec = {};
         (rep ? rep.list : []).forEach(c => { if (c.resa) spec[c.resa.risorsa] = (spec[c.resa.risorsa] || 0) + c.resa.qty; });
         const risorse = {};
         GR().RES.forEach(k => {
-            const v = { province: nuda.risorse[k], popolarita: prod.risorse[k] - nuda.risorse[k], citta: spec[k] || 0, rotte: rotte.risorse[k] || 0 };
-            v.totale = v.province + v.popolarita + v.citta + v.rotte;
+            const v = { province: nuda.risorse[k], popolarita: equilibrio.risorse[k] - decreti.risorse[k],
+                politica: decreti.risorse[k] - nuda.risorse[k] + prod.risorse[k] - equilibrio.risorse[k], citta: spec[k] || 0, rotte: rotte.risorse[k] || 0 };
+            v.totale = v.province + v.popolarita + v.politica + v.citta + v.rotte;
             risorse[k] = v;
         });
         return {
             risorse, collegate, citta: rep, livelloPop: pop,
-            monete: { tasse: prod.monete, rotte: rotte.monete, totale: prod.monete + rotte.monete },
+            monete: { tasse: nuda.monete, politica: prod.monete - nuda.monete, rotte: rotte.monete, totale: prod.monete + rotte.monete },
             mare: seaLinksOf(paths, hubs)
         };
     }

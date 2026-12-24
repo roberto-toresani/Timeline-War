@@ -386,7 +386,7 @@ const GUIDA = [
 { id: 'magazzino', cat: 'Risorse ed economia', titolo: 'Magazzino (tetto delle scorte)',
   tag: 'tetto limite eccedenza vendita automatica ampliare',
   testo: `<p>Puoi tenere al massimo un certo numero di unità <b>per ogni tipo</b> di risorsa.</p>
-<p>Accanto a ogni scorta vedi quanta ne <b>entra o esce</b> al prossimo raccolto: conta raccolto, carovane e mantenimento in scadenza. La voce <b>popolarità</b> è il bonus o malus del regno (−2 unità in tutto a livello 1, −1 a 2, +1 a 4, +2 a 5): toglie dalle risorse più abbondanti e aggiunge alle più scarse fra quelle raccolte.</p>
+<p>Accanto a ogni scorta vedi quanta ne <b>entra o esce</b> al prossimo raccolto: conta raccolto, carovane e mantenimento in scadenza. La voce <b>popolarità</b> è il bonus o malus del regno (−2 unità in tutto a livello 1, −1 a 2, +1 a 4, +2 a 5): toglie dalle risorse più abbondanti e aggiunge alle più scarse fra quelle raccolte. La voce <b>politica</b> è quel che spostano nobiltà o popolo e i decreti in corso.</p>
 <table><tr><th>Livello</th><th>Tetto per tipo</th><th>Costo</th></tr>
 <tr><td>1</td><td>10</td><td>—</td></tr>
 <tr><td>2</td><td>20</td><td>1000 monete</td></tr>
@@ -563,7 +563,8 @@ const GUIDA = [
 
 { id: 'rapporti', cat: 'Diplomazia', titolo: 'Rapporti fra regni',
   tag: 'standing reputazione relazioni fiducia rancore',
-  testo: `<p>La mappa del foglio <b>Diplomazia</b> colora ogni regno in contatto secondo il rapporto con te; i fili sono patti e guerre. Clicca un regno per aprirne la scheda.</p>
+  testo: `<p>La mappa del foglio <b>Diplomazia</b> colora ogni regno in contatto secondo il rapporto con te: verde amico, rosso nemico, più scuro = più forte; tu sei blu. Filo pieno = alleanza, punteggiato = altro patto, rosso = guerra. Clicca un regno per aprirne la scheda.</p>
+<p>Il rapporto si chiama <b>Alleati</b> solo se avete firmato un'alleanza (piena o a tempo). Senza, per quanto sia buono, al massimo siete <b>Amichevoli</b>.</p>
 <p>Ogni coppia di regni ha un punteggio di rapporti. Migliorano con: stessa fede, scambi conclusi, rotte, rinforzi ricevuti, patti rispettati.</p>
 <p>Peggiorano con: province prese, attacchi, patti traditi, confini armati senza accordi, fedi rivali.</p>
 <p>Con rapporti molto bassi i patti non si firmano.</p>`,

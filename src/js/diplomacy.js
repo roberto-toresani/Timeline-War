@@ -192,8 +192,8 @@
     // PRIMA di qualsiasi fatto: due corone della stessa confessione si guardano
     // con simpatia dal giorno zero, e restano comunque a metà strada dai patti —
     // due corone della stessa confessione bastano a partire 'Amichevoli' (+18,
-    // appena sopra la soglia), ma 'Alleati' resta irraggiungibile senza firmare
-    // qualcosa — e un confine senza accordi le riporta comunque a 'Neutrali'.
+    // appena sopra la soglia), ma 'Alleati' lo si è solo firmando un'alleanza
+    // — e un confine senza accordi le riporta comunque a 'Neutrali'.
     // Fedi sorelle (cattolici/ortodossi, sunniti/sciiti: stessa FAMIGLIA,
     // confessione diversa) condividono radici e si riconoscono: +15.
     // Fedi di famiglie diverse (es. cristiani vs musulmani) partono da
@@ -339,10 +339,12 @@
         }
 
         const score = Math.max(-100, Math.min(100, why.reduce((s, w) => s + w.delta, 0)));
-        // ALLEANZA DICHIARATA (regola dell'utente 2026-12-13): con un'alleanza
-        // firmata, o sullo stesso lato di una guerra (entrambi entrati), il
-        // rapporto si chiama 'Alleati' qualunque sia il punteggio.
-        const lv = (areAllied(me, other) || opts.alleatiInGuerra) ? LEVELS[0] : levelOf(score);
+        // 'ALLEATI' È CHI HA FIRMATO UN'ALLEANZA (regola dell'utente 2026-12-24),
+        // qualunque sia il punteggio. Senza firma, per quanti punti ci siano, il
+        // massimo è 'Amichevoli'; chi combatte dallo stesso lato di una guerra
+        // parte da lì.
+        const lv = areAllied(me, other) ? LEVELS[0]
+            : (opts.alleatiInGuerra || score >= LEVELS[1].min) ? LEVELS[1] : levelOf(score);
         return { score, level: lv.key, label: lv.label, why };
     }
 
