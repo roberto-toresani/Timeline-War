@@ -7368,7 +7368,13 @@ document.addEventListener('DOMContentLoaded', () => {
     const REL_COL = { io: '#ffffff', allied: '#3f8a4a', warm: '#a9cf98', neutral: '#cbc8c2', tense: '#e8ab9b', hostile: '#c9503f', guerra: '#7a1512', resto: '#8f8b83' };
     const relColor = r => REL_COL[r.inGuerra ? 'guerra' : r.st.level];
     const isAlliance = p => p.tipo === 'alleanza' || p.tipo === 'alleanzaTempo';
-    const relUI = { tab: 'regni' };
+    const relUI = { tab: 'regni', filtro: null };
+    const REL_FILTRI = {
+        alleanze: { nome: 'Alleanze', cls: 'allied', f: r => r.patti.some(isAlliance) },
+        patti: { nome: 'Con un patto', cls: '', f: r => r.patti.length > 0 },
+        tesi: { nome: 'Tesi o ostili', cls: 'hostile', f: r => !r.inGuerra && (r.st.level === 'tense' || r.st.level === 'hostile') },
+        guerra: { nome: 'In guerra con te', cls: 'guerra', f: r => r.inGuerra }
+    };
 
     // I regni con cui si può trattare, col rapporto: prima gli amici, in fondo i nemici.
     function relationsOf(player) {
@@ -7416,6 +7422,8 @@ document.addEventListener('DOMContentLoaded', () => {
         if (altro && !D.canPropose(player, altro, diploUI.tipo).ok) {
             diploUI.tipo = D.TYPES.find(t => D.canPropose(player, altro, t).ok) || diploUI.tipo;
         }
+        // Un regno scelto fuori dal filtro (clic sulla mappa) lo spegne: se no non si vedrebbe.
+        if (relUI.filtro && !relationsOf(player).some(r => r.p.id === id && REL_FILTRI[relUI.filtro].f(r))) relUI.filtro = null;
         pickDiploTab(player, 'regni');
         const on = document.querySelector('#bp-relations .rel-card.open');
         if (on) on.scrollIntoView({ block: 'start' });
@@ -7429,27 +7437,40 @@ document.addEventListener('DOMContentLoaded', () => {
         const attesa = (player.pattiProposte || []).length + GA().helpInbox(player).length;
 
         // --- il quadro ---
-        const conta = f => rel.filter(f).length;
-        const tessere = [
-            ['Alleanze', conta(r => r.patti.some(isAlliance)), 'regni', 'allied'],
-            ['Con un patto', conta(r => r.patti.length), 'regni', ''],
-            ['Tesi o ostili', conta(r => r.st.level === 'tense' || r.st.level === 'hostile'), 'regni', 'hostile'],
-            ['Guerre', guerre.length, 'guerre', guerre.length ? 'guerra' : ''],
-            ['Araldi in attesa', attesa, 'araldi', attesa ? 'hot' : '']
-        ];
+        // Le caselle sono FILTRI (regola dell'utente 2026-12-24: cliccabile = filtra,
+        // se no è solo un numero): un clic restringe elenco e mappa, un altro li
+        // riapre. Un filtro rimasto vuoto si spegne da sé.
+        const quanti = {};
+        Object.keys(REL_FILTRI).forEach(k => { quanti[k] = rel.filter(REL_FILTRI[k].f).length; });
+        if (relUI.filtro && !quanti[relUI.filtro]) relUI.filtro = null;
         const strip = $('bp-diplo-strip');
         strip.innerHTML = '';
-        tessere.forEach(([nome, n, tab, cls]) => {
-            const b = document.createElement('button');
-            b.type = 'button'; b.className = 'sm-tile rel-tile ' + (n ? cls : 'zero');
+        const tessera = (tag, nome, n, cls) => {
+            const b = document.createElement(tag);
+            b.className = 'sm-tile rel-tile ' + (n ? cls : 'zero');
             b.innerHTML = '<div class="sm-tile-num"><b>' + n + '</b></div><div class="sm-tile-n">' + nome + '</div>';
-            b.addEventListener('click', () => pickDiploTab(player, tab));
             strip.appendChild(b);
+            return b;
+        };
+        Object.keys(REL_FILTRI).forEach(k => {
+            const F = REL_FILTRI[k], on = relUI.filtro === k, b = tessera('button', F.nome, quanti[k], F.cls);
+            b.type = 'button';
+            b.disabled = !quanti[k];
+            b.classList.toggle('on', on);
+            b.setAttribute('aria-pressed', on ? 'true' : 'false');
+            b.title = !quanti[k] ? '' : on ? 'Mostra di nuovo tutti i regni' : 'Mostra solo questi regni';
+            b.addEventListener('click', () => {
+                relUI.filtro = on ? null : k;
+                diploUI.verso = null;
+                pickDiploTab(player, 'regni');
+            });
         });
+        tessera('div', 'Araldi in attesa', attesa, 'hot');
+        const visti = relUI.filtro ? rel.filter(REL_FILTRI[relUI.filtro].f) : rel;
         sheetTabs($('bp-diplo-tabs'), [['regni', 'Regni', 0], ['araldi', 'Araldi', attesa], ['guerre', 'Guerre', guerre.length]],
             relUI.tab, id => pickDiploTab(player, id));
 
-        renderDiploMap(player, rel);
+        renderDiploMap(player, rel, visti);
 
         // --- l'elenco: una riga a regno, la scheda si apre sotto ---
         box.innerHTML = '';
@@ -7460,17 +7481,20 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
         const myTurn = isPlaying(player);
-        rel.forEach(r => box.appendChild(relationCard(player, r, myTurn)));
+        visti.forEach(r => box.appendChild(relationCard(player, r, myTurn)));
     }
 
-    function renderDiploMap(player, rel) {
+    // `rel` = tutti i regni in contatto (la mappa inquadra sempre quelli), `visti` =
+    // quelli che passano il filtro: gli altri restano grigio scuro, senza stemma né filo.
+    function renderDiploMap(player, rel, visti) {
         const fr = mapFrame($('bp-diplo-map'), id => {
             const p = currentPlayer(), path = R.engine.path(id);
             const chi = path && R.isVisible(id) && R.players().find(x => x.name === R.engine.owner(path));
             if (p && chi && diploKingdomsVisibili(p).some(x => x.id === chi.id)) pickKingdom(p, chi.id, true);
         });
         const map = fr.map, per = {};
-        rel.forEach(r => { per[r.p.name] = r; });
+        visti.forEach(r => { per[r.p.name] = r; });
+        const nomi = new Set(rel.map(r => r.p.name));
         const scelto = rel.find(r => r.p.id === diploUI.verso);
         const fronte = new Set(scelto ? scelto.confini : []);
         map.paint(p => {
@@ -7478,7 +7502,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (nome === player.name) return { fill: REL_COL.io, cls: 'mia', title: lab + ' · il tuo regno' };
             if (!R.isVisible(p.id)) return { fill: REL_COL.resto, title: '' };
             const r = per[nome];
-            if (!r) return { fill: REL_COL.resto, title: lab + (nome ? ' · ' + nome + ', non in contatto' : '') };
+            if (!r) return { fill: REL_COL.resto, title: lab + (nome ? ' · ' + nome + (nomi.has(nome) ? '' : ', non in contatto') : '') };
             return { fill: relColor(r), cls: fronte.has(p.id) ? 'fronte' : (r === scelto ? 'scelta' : ''), title: lab + ' · ' + nome + ' · ' + r.st.label };
         });
 
@@ -7500,6 +7524,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const c = sede(r.p);
             if (!c) return;
             R.ownedPaths(r.p.name).forEach(p => { if (R.isVisible(p.id)) ids.push(p.id); });
+            if (visti.indexOf(r) < 0) return;
             const titolo = r.p.name + ' · ' + r.st.label + (r.patti.length ? ' · ' + r.patti.map(p => window.Diplomacy.LABEL[p.tipo]).join(', ') : '');
             const vai = () => pickKingdom(player, r.p.id, true);
             if (casa && (r.patti.length || r.inGuerra)) {

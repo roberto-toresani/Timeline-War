@@ -68,7 +68,8 @@
     (clic = scheda città). Linguette: Scambi · Carovane · Mare (solo `navalOn`) · Registro.
     Comandi accesi in tutto il proprio turno, in qualunque fase.
   - **Diplomazia**: mappa colorata secondo il rapporto (`standing`; tavolozza unica `REL_COL` per mappa, stemmi ed elenco:
-    chi guarda bianco, verdi amici, rossi nemici, neutrali grigi, il resto grigio scuro), filo pieno = alleanza, punteggiato = altro patto. Linguette:
+    chi guarda bianco, verdi amici, rossi nemici, neutrali grigi, il resto grigio scuro), filo pieno = alleanza, punteggiato = altro patto.
+    Le caselle in alto filtrano elenco e mappa (`REL_FILTRI`, `relUI.filtro`); «Araldi in attesa» è solo informativa. Linguette:
     Regni (clic = scheda con patti, proposta, concessioni, rinforzi, fronti) · Araldi · Guerre.
   - **La mappa** è `js/sheet-map.js`: copia le province una volta sola, senza `id` né `class="state"`, e a ogni render
     cambia solo i riempimenti. La nebbia la applica chi chiama (`R.isVisible`).

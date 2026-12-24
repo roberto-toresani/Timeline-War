@@ -4555,8 +4555,10 @@ body.mobile-lite #board-solo-menu { display: none !important; }
 .rel-type:focus-visible, .rel-tile:focus-visible, .sm-zoom button:focus-visible { outline: 2px solid var(--gold-bright); outline-offset: -2px; }
 
 /* --- i regni della Diplomazia --- */
-.rel-tile { font: inherit; text-align: left; cursor: pointer; display: flex; align-items: center; gap: 9px; }
-.rel-tile:hover { border-color: var(--gold-edge); }
+.rel-tile { font: inherit; text-align: left; display: flex; align-items: center; gap: 9px; }
+button.rel-tile:not(:disabled) { cursor: pointer; }
+button.rel-tile:not(:disabled):hover { border-color: var(--gold-edge); }
+.rel-tile.on { border-color: var(--gold-coin); background: rgba(255, 215, 106, .16); }
 .rel-tile.allied b { color: var(--ok-soft); }
 .rel-tile.hostile b, .rel-tile.guerra b { color: var(--danger-text); }
 .rel-tile.hot { border-color: var(--gold-coin); }
