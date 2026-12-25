@@ -93,7 +93,7 @@ Verificato sullo stato vivo del turno 39: nessuna voce nasce compiuta.
 | Regno | P (5) | S (3) | T (2) |
 |---|---|---|---|
 | Abbasidi | **Le steppe del Caspio** — Turkmenia, Khiva, Uralsk e Merv (Merz), con una Città fra esse | **Oltre Bab el-Mandeb** — una provincia del Corno d'Africa ⚠ | **Le bombarde del Califfo** — 2 cannoni |
-| Sacro Impero | **L'ascesa degli Asburgo** — Fiandra, Olanda e Gheldria | **La corona di San Venceslao** — Boemia e Moravia, 8 uomini ciascuna | **Wiener Neustadt** — una Fortezza |
+| Sacro Impero | **L'ascesa degli Asburgo** — Frisia, Olanda e Gheldria *(rivisto il 2026-12-25)* | **La corona di San Venceslao** — Boemia e Moravia, 8 uomini ciascuna | **Wiener Neustadt** — una Fortezza |
 | Castiglia | **Le guerre d'Italia** — Toscana, Emilia e Romagna, 3 uomini ciascuna | **Colombo, 1492** — 2 province dei Caraibi | **Il regno di Isabella** — Benessere 4 |
 | Polonia | **Vitoldo sul Dnepr** — Kiev, Smolensk e Mogilev | **Gli ussari alati** — 10 cavalieri | **Le vie della Vistola** — 4 tipi di risorsa collegati |
 | Bizantini | **Il mare dei Paleologi** — Creta con 10 uomini, Cipro, e una fra Libia, Matruh e Basso Egitto | **I dynatoi** — Sicurezza 4, politica verso la Nobiltà | **I granai di Tessalonica** — 3 scorte di ogni risorsa |

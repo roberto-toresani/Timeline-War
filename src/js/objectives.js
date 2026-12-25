@@ -1446,10 +1446,11 @@
             // Voci FISSE (docs/CICLO5_RICERCA.md, scelte dell’utente 2026-12-14).
             { ciclo: 5, epoca: '1400-1499', tema: 'Gli Asburgo', voci: [
                 { id: 'sr5-1', tipo: 'espansione', titolo: 'L’ascesa degli Asburgo', fisso: true,
-                  tmpl: 'province', arg: { ids: ['Flanders', 'Holland', 'Gelre'] },
+                  // Rivisto il 2026-12-25 (utente): la Frisia al posto della Fiandra.
+                  tmpl: 'province', arg: { ids: ['Friesland', 'Holland', 'Gelre'] },
                   n: { avanzare: 0 },
-                  testo: n => `L’eredità di Borgogna: impossessati di Fiandra, Olanda e Gheldria scacciando gli inglesi dal continente.`,
-                  check: n => `Flanders, Holland e Gelre possedute` },
+                  testo: n => `L’eredità di Borgogna: impossessati di Frisia, Olanda e Gheldria scacciando gli inglesi dal continente.`,
+                  check: n => `Friesland, Holland e Gelre possedute` },
                 { id: 'sr5-2', tipo: 'espansione', titolo: 'La corona di San Venceslao', fisso: true,
                   tmpl: 'province', arg: { ids: ['Bohemia', 'Moravia'] },
                   n: { avanzare: 8 },
