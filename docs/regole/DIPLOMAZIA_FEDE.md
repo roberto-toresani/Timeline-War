@@ -122,7 +122,7 @@ Una mossa di guerra per turno, in fase costruisci, dopo gli araldi. Le forze son
 - Numero −100 / +100 per coppia di regni.
 - `why[]`: lista motivi (tradimento, patto rispettato, aiuto...); si sfuma nel tempo (`fade`).
 - Standing basso blocca nuovi patti anche se fede compatibile.
-- `ctx`: `{ confinanti, turno, fedeMia, fedeSua, truppe_confine }` — passato dal chiamante. Lo costruisce `GameActions.relationOf(player, altro)`, usato da foglio Diplomazia e rotte di terra.
+- `ctx`: `{ confinanti, turno, fedeMia, fedeSua, truppe_confine }` — passato dal chiamante. Lo costruisce `GameActions.relationOf(player, altro)`, usato da foglio Diplomazia, rotte di terra e bot (`standingWith`).
 
 ### Criteri di standing
 
@@ -140,7 +140,7 @@ Una mossa di guerra per turno, in fase costruisci, dopo gli araldi. Le forze son
 | 6 | Attacchi respinti | −5 × fade, cap −20 |
 | 7 | Patti traditi / rotti da lui | −30 / −14 cadauno |
 | 8 | Confinano senza accordi | −6 |
-| 8b | Confini armati (>6 truppe al confine, senza accordi) | −8 aggiuntivi |
+| 8b | Confini armati (>6 soldati in tutto nelle SUE province che toccano le tue, senza accordi). Attivo dal 2026-12-24: prima il conto era sbagliato e non scattava mai | −8 aggiuntivi |
 
 ## Bot e diplomazia
 - **Fede blocca prima**: famiglie di fede diverse non firmano (`canDealWith`).

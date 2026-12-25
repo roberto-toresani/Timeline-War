@@ -568,7 +568,7 @@ const GUIDA = [
 <p>Il rapporto si chiama <b>Alleati</b> solo se avete firmato un'alleanza (piena o a tempo). Senza, per quanto sia buono, al massimo siete <b>Amichevoli</b>.</p>
 <p>Ogni coppia di regni ha un punteggio di rapporti. Migliorano con: stessa fede, scambi conclusi, rinforzi ricevuti, patti firmati.</p>
 <p><b>Attivi commercialmente</b> (+10): vale quando avete una rotta commerciale aperta, oppure almeno <b>3 scambi</b> su una rotta navale (se ne conta uno a turno).</p>
-<p>Peggiorano con: province prese, attacchi, patti traditi, confini armati senza accordi, fedi rivali.</p>
+<p>Peggiorano con: province prese, attacchi, patti traditi, fedi rivali e confini senza accordi: −6 se vi toccate e non avete patti, altri <b>−8</b> (<b>confini armati</b>) se l'altro tiene più di <b>6 soldati</b> in tutto nelle province che toccano le tue. Un patto qualsiasi toglie entrambi.</p>
 <p>Con rapporti molto bassi i patti non si firmano.</p>`,
   vedi: ['patti', 'fede'] },
 
@@ -666,7 +666,8 @@ const GUIDA = [
   testo: `<p>Un accordo permanente fra due Mercati di regni diversi: ogni turno parte una carovana con fino a 2 risorse concordate e <b>+50 monete a testa</b>.</p>
 <p>Servono: un Mercato a testa, un rapporto almeno <b>Amichevole</b> e un <b>corridoio di terra</b> fra i due Mercati. L'alleanza non serve: qualche scambio e una non belligeranza di solito bastano. Col patto di <b>commercio preferenziale</b> la apri anche con rapporti più freddi. Ogni Mercato regge al massimo 2 rotte (1 per regno).</p>
 <p>Chi possiede una provincia del corridoio può <b>lasciar passare</b> o <b>razziare</b> (si prende il carico, ma peggiora i rapporti con entrambi).</p>
-<p>Se uno dei due Mercati cade, la rotta si scioglie.</p>`,
+<p>Se uno dei due Mercati cade, la rotta si scioglie.</p>
+<p>Anche i <b>regni dell'IA</b> rispondono alle proposte, nel loro turno, e ne mandano. Accettano se la merce che ricevono vale quella che danno, se la possono mandare ogni turno e se con te non sono Tesi, Ostili o in guerra.</p>`,
   vedi: ['mercato', 'patti', 'rottenavali'] },
 
 { id: 'rottenavali', cat: 'Commercio', titolo: 'Rotte navali',

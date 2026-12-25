@@ -83,6 +83,12 @@ Se un regno terzo possiede una provincia del corridoio, nella sua **sezione Merc
 
 **Nebbia sull'atto di razzia**: il capo non vede chi razzia se non confina né ha `vista`/spia sulla provincia. Riceve solo "una tua rotta è stata interrotta". Se vede la provincia → dettaglio pieno (chi e dove).
 
+### Bot (`bot.js`, fase costruisci — utente 2026-12-24)
+- **Rispondono** (`routeAnswers`) nel loro turno: sì se non sono in guerra, non portano rancore, il rapporto non è 'Tesi'/'Ostili' (salvo patto di commercio), quel che ricevono + 50 vale almeno `baratto` volte quel che danno, e la merce la reggono ogni giro (raccolto ≥ quantità, o scorta ≥ 4 volte).
+- **Propongono** (`routeProposal`) al più una rotta per turno, 1 unità contro 1: un'eccedenza contro quel che manca. Tetto di rotte = `commerci` del carattere; stesso regno non prima di 5 turni (`player.rotteInviate`). Il Difficile propone dal turno 21.
+- **Sciolgono** (`routesToDrop`) la rotta con un nemico di guerra o che porta via merce indispensabile al mantenimento.
+- Non razziano.
+
 ### Standing
 - Avere una rotta attiva con un regno, o ≥3 scambi via rotta navale → voce «attivi commercialmente», +10 standing (vedi `DIPLOMAZIA_FEDE.md § Criteri di standing`, criterio 3b).
 - Razziare → `aggressione` verso entrambi i capi → penalità standing automatica.
