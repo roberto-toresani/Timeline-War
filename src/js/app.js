@@ -1074,7 +1074,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function presenceBadge(rec) {
         const at = presenceAtMs(rec);
         if (presenceIsOnline(rec)) return { cls: 'is-online', text: '🟢 Online ora sulla plancia' };
-        return { cls: 'is-away', text: '👤 Preso dal giocatore · ' + (at ? 'visto ' + presenceAgo(at) : 'mai visto online') };
+        return { cls: 'is-away', text: '👤 Preso · ' + (at ? 'visto ' + presenceAgo(at) : 'mai visto online') };
     }
     // Ridipinge in place i badge della palette (il "visto N min fa" invecchia
     // anche senza snapshot nuovi): niente initPalette, non si perde un campo
@@ -4322,7 +4322,7 @@ const OFF_MAP = '#board-rail, #map-leaderboard, #map-order-hud, #map-deploy-hud,
                 // dell'admin, esattamente come un intervento: si forza il push.
                 forcePushOnce = true;
                 saveAutoSave();
-                initPalette();   // aggiorna il badge "Preso dal giocatore" e la voce scelta
+                initPalette();   // aggiorna il badge "Preso" e la voce scelta
                 // Se il turno è del regno appena passato all'IA e questa sessione
                 // è quella che pilota i bot (editor senza ?nodrive, solitaria), dà
                 // subito il calcio al driver — così non si aspetta il prossimo

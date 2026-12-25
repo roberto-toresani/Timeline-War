@@ -37,7 +37,7 @@
 - Regola Firestore: `match /presence/{id}` aperta a tutti.
 - `setPresence`/`onPresenceChange` in sync.js, con replay dell'ultimo stato.
 - `Risiko.markPresence(player)` la scrive dalla plancia quando `invitePinned`, saltando se è admin.
-- Badge "👤 Preso dal giocatore" solo se `!p.bot`.
+- Badge "👤 Preso" solo se `!p.bot`.
 
 ## Cedi il passo (2026-12-21)
 Con 21 regni umani un giro durava 33-60 ore e i turni oltre le 2 ore ne occupavano l'85%. Gioca sempre un regno solo alla volta: cambia chi viene dopo.
