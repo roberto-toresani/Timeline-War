@@ -525,7 +525,8 @@ const GUIDA = [
 <ul>
 <li>Porta <b>15 soldati</b>.</li>
 <li>Portata <b>170</b> negli oceani, <b>120</b> nei mari.</li>
-<li>Può partire in <b>spedizione</b> verso uno degli 8 punti cardinali e avanzare turno dopo turno.</li>
+<li>Può partire in <b>spedizione</b> verso uno degli 8 punti cardinali e avanzare turno dopo turno: scegli la rotta sulla bussola e premi <b>Parti</b>.</li>
+<li>Per <b>sbarcare</b> clicca sulla mappa una costa accesa: la nave si sceglie da sola. Vale anche per i Velieri già in mare.</li>
 </ul>
 <p>Suez non esiste: per l'Asia si passa dal Capo di Buona Speranza.</p>`,
   vedi: ['spedizioni', 'sbarco'] },
@@ -633,12 +634,30 @@ const GUIDA = [
   tag: 'resa pace bianca negoziata trattato arrendersi',
   testo: `<ul>
 <li><b>Resa</b>: uno dei due capi si arrende e perde. È l'unico modo di perdere: la caduta della Capitale non basta.</li>
-<li><b>Riscatto</b>: nei primi 2 turni chi ha subito la dichiarazione può pagare 300 monete e chiudere (vedi <i>Rispondere a una dichiarazione</i>).</li>
+<li><b>Riscatto</b>: nei primi 2 turni chi ha subito la dichiarazione può pagare 300 monete e chiudere, perdendo 1 Prestigio (vedi <i>Rispondere a una dichiarazione</i>).</li>
 <li><b>Pace bianca</b>: solo nei <b>primi 2 turni</b>, se entrambi i capi accettano. Il bottino in palio si cancella e nessuno paga.</li>
 <li><b>Pace negoziata</b>: in <b>qualunque turno</b> un capo propone una cifra, pagata dal suo schieramento o dall'altro, fino al bottino pieno maturato da chi paga. Se l'altro capo accetta, la guerra finisce e si paga solo quella cifra, divisa fra i membri in proporzione alle quote; quel che manca in cassa diventa debito. Non è una resa: attaccare dopo non costa Prestigio. Se rifiuta, si combatte ancora e si può proporre di nuovo.</li>
 <li>Attaccare chi si è arreso <b>entro i 2 turni successivi</b> alla resa costa <b>−2 Prestigio</b>.</li>
 </ul>`,
-  vedi: ['bottino'] },
+  vedi: ['bottino', 'premi-guerra'] },
+
+{ id: 'premi-guerra', cat: 'Guerra dichiarata', titolo: 'Premi di guerra',
+  tag: 'prestigio guerra vittoria sconfitta resa provincia 100 monete conquista',
+  testo: `<p>Ogni provincia tolta al <b>nemico di guerra</b> (il capo o un suo alleato già entrato) paga <b>100 monete</b> invece di 50. Le terre neutrali e gli altri regni pagano sempre 50.</p>
+<p>Quando la guerra finisce cambia il <b>Prestigio</b>:</p>
+<table><tr><th>Come finisce</th><th>Capo che vince</th><th>Capo che perde</th></tr>
+<tr><td><b>Vittoria piena</b>: resa dal 3° turno di guerra, con almeno 2 province diverse prese al nemico</td><td>+5</td><td>−2</td></tr>
+<tr><td>Resa prima di allora</td><td>+1</td><td>−2</td></tr>
+<tr><td>Riscatto di 300 monete, anche d'ufficio</td><td>+1</td><td>−1</td></tr>
+<tr><td>Pace negoziata</td><td>+2 a chi incassa, solo con le condizioni della vittoria piena</td><td>0</td></tr>
+<tr><td>Pace bianca</td><td>0</td><td>0</td></tr></table>
+<ul>
+<li><b>Alleati entrati in guerra</b>: +2 se vincono (+1 se la vittoria non è piena), −1 se il loro capo si arrende. Chi si è solo schierato non guadagna e non perde.</li>
+<li>Chi si <b>ritira</b> non prende il premio, ma perde 1 se il suo schieramento si arrende.</li>
+<li>Contano insieme le province prese da tutto lo schieramento. Il Prestigio non scende mai sotto zero.</li>
+<li>Le guerre dichiarate prima di questa regola finiscono con le regole di allora.</li>
+</ul>`,
+  vedi: ['fine-guerra', 'prestigio'] },
 
 /* ---------------- FEDE ---------------- */
 { id: 'fede', cat: 'Fede', titolo: 'Fede e conquista',
@@ -725,8 +744,9 @@ const GUIDA = [
 <li><b>La tua Capitale</b> perduta: −1.</li>
 <li><b>Alleanza</b> rotta: −1.</li>
 <li>Attaccare chi ti si è arreso in guerra, entro i 2 turni successivi: −2.</li>
+<li><b>Guerra dichiarata</b> vinta: fino a +5; persa: fino a −2 (vedi <i>Premi di guerra</i>).</li>
 </ul>`,
-  vedi: ['obiettivi', 'scopo'] },
+  vedi: ['obiettivi', 'premi-guerra', 'scopo'] },
 
 { id: 'obiettivi', cat: 'Prestigio e obiettivi', titolo: 'Obiettivi del ciclo',
   tag: 'obiettivo primario secondario terziario ciclo dieci turni leva',

@@ -5746,7 +5746,8 @@
                 { id: altro.id, lato: 'B', capo: true, dal: turno, ritiro: null }
             ],
             paceDa: null, fine: null,
-            risposta: null, attese: 0     // ultimatum: il difensore deve rispondere
+            risposta: null, attese: 0,    // ultimatum: il difensore deve rispondere
+            premi: true, prese: { A: [], B: [] }   // premi di guerra (2026-12-25)
         };
         if (!Array.isArray(player.guerre)) player.guerre = [];
         player.guerre.push(w);
@@ -5841,6 +5842,14 @@
                 });
             }
         });
+        // PRESTIGIO DI GUERRA: si segna quel che cambia davvero (mai sotto zero).
+        const prestigio = {};
+        W().prestigeOutcome(w, vince, trattato ? 'trattato' : riscatto ? 'riscatto' : 'resa', turno).forEach(x => {
+            const p = playerOf(x.id); if (!p) return;
+            const prima = p.puntiPrestigio || 0;
+            p.puntiPrestigio = Math.max(0, prima + x.punti);
+            prestigio[x.id] = p.puntiPrestigio - prima;
+        });
         w.membri.forEach(m => {
             const p = playerOf(m.id); if (!p) return;
             const vinto = m.lato === vince;
@@ -5855,11 +5864,11 @@
             pushPactNotice(p, {
                 tipo: trattato ? (vinto ? 'guerraTrattatoIncassa' : 'guerraTrattatoPaga')
                     : (vinto ? 'guerraVinta' : 'guerraPersa'), guerra: w.id, guerraNome: warName(w),
-                conNome: nameOf(W().leaderOf(w, W().other(vince))), importo,
+                conNome: nameOf(W().leaderOf(w, W().other(vince))), importo, prestigio: prestigio[m.id] || 0,
                 riscatto: riscatto ? (riscatto.auto ? 'auto' : 'pagato') : undefined
             });
         });
-        return { bottino: s.bottino };
+        return { bottino: s.bottino, prestigio };
     }
 
     function surrenderWar(player, warId) {
@@ -5872,7 +5881,11 @@
         const r = finishWar(w, W().other(m.lato));
         E().refresh(); E().save();
         return done('Ti sei arreso. Il bottino di ' + r.bottino + ' monete va ai vincitori; ' +
-            'quel che non puoi pagare ora diventa debito (al massimo ' + W().DEBT_MAX + ' a turno).', { prov: homeId(player) });
+            'quel che non puoi pagare ora diventa debito (al massimo ' + W().DEBT_MAX + ' a turno).' + warPrestigeText(r, player), { prov: homeId(player) });
+    }
+    function warPrestigeText(r, player) {
+        const n = (r.prestigio || {})[player.id] || 0;
+        return n ? ' ' + (n > 0 ? '+' : '−') + Math.abs(n) + ' prestigio.' : '';
     }
 
     // ULTIMATUM (regola dell'utente 2026-12-08): il capo aggredito ACCETTA la
@@ -5911,11 +5924,11 @@
         if (!sameId(w.dif, player.id)) return fail('Solo chi ha subito la dichiarazione può pagare il riscatto.');
         if (!W().awaitingReply(w)) return fail('Hai già accettato la guerra: ora puoi solo arrenderti o trattare la pace.');
         const aggr = playerOf(w.aggr);
-        payWarRansom(w, false);
+        const r = payWarRansom(w, false);
         turnLog(player, { az: 'guerra-riscatto', a: aggr ? aggr.name : '?', n: W().RANSOM });
         E().refresh(); E().save();
         return done('Hai pagato ' + W().RANSOM + ' monete a ' + (aggr ? aggr.name : '?') + ': la guerra finisce qui. ' +
-            'Quel che non avevi diventa debito (al massimo ' + W().DEBT_MAX + ' a turno).', { prov: homeId(player) });
+            'Quel che non avevi diventa debito (al massimo ' + W().DEBT_MAX + ' a turno).' + warPrestigeText(r, player), { prov: homeId(player) });
     }
     // Attaccare l'aggressore (o un suo alleato) vale come risposta.
     // INGRESSO IN GUERRA: il primo attacco (anche respinto, anche sbarco o
@@ -6024,12 +6037,12 @@
         }
         // La cifra non può superare il bottino maturato ora (dopo un ritiro può scendere).
         const cifra = Math.min(t.importo, W().treatyMax(w, t.pagaLato, R().turn()));
-        finishWar(w, W().other(t.pagaLato), null, { importo: cifra });
+        const r = finishWar(w, W().other(t.pagaLato), null, { importo: cifra });
         E().refresh(); E().save();
         const pago = t.pagaLato === m.lato;
         return done('Pace fatta con ' + nameOf(t.da) + ': ' + (pago ? 'il tuo schieramento paga ' : 'il tuo schieramento incassa ') +
             cifra + ' monete e la guerra finisce.' + (pago ? ' Quel che non avete in cassa diventa debito (al massimo ' +
-            W().DEBT_MAX + ' a turno).' : ''), { prov: homeId(player) });
+            W().DEBT_MAX + ' a turno).' : '') + warPrestigeText(r, player), { prov: homeId(player) });
     }
 
     // Sussidio di guerra: monete a un membro attivo del proprio schieramento.
@@ -6714,7 +6727,15 @@
             // copie — e i bot lo incassano senza un ramo apposta. L'importo si
             // appende al risultato della battaglia (`res`), che i chiamanti già
             // portano in giro: è così che il rapporto può dirlo al giocatore.
-            const bottino = GR().CONQUEST_BOUNTY || 0;
+            // IN GUERRA (2026-12-25) la provincia tolta al nemico paga WAR_BOUNTY
+            // e conta per la vittoria piena.
+            const guerre = defender && W() ? openWars().filter(w => W().takesInWar(w, winner.id, defender.id)) : [];
+            guerre.forEach(w => {
+                const lato = W().sideOf(w, winner.id);
+                if (!w.prese) w.prese = { A: [], B: [] };
+                if (!w.prese[lato].includes(to.id)) w.prese[lato].push(to.id);
+            });
+            const bottino = guerre.length ? W().WAR_BOUNTY : (GR().CONQUEST_BOUNTY || 0);
             if (bottino > 0) {
                 winner.monete = (winner.monete || 0) + bottino;
                 res.bottino = bottino;

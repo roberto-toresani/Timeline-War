@@ -103,6 +103,7 @@
        ------------------------------------------------------------------ */
 
     const GRAIN_TILE = 256;
+    const GRAIN_STEP = 240;   // passo sulla mappa: divide 1200, così ai bordi del mondo la grana combacia
 
     function fractalField(size, seed) {
         let s = seed >>> 0;
@@ -288,7 +289,6 @@
     // su questa mappa sono corridoi da 8-15 unità, e un nome che ci stia dentro
     // sarebbe illeggibile. Meglio nessun nome che una riga di formiche.
     const WATERS = [
-        ['OCEANVS GLACIALIS',  642,  10, 11, 4,   0, 'ocean'],
         ['OCEANVS|ATLANTICVS', 478, 152, 13, 5,  -6, 'ocean'],
         ['OCEANVS|PACIFICVS',  112, 248, 13, 5,   0, 'ocean'],
         ['MARE|PACIFICVM',    1090, 232, 13, 5,   0, 'ocean'],
@@ -326,6 +326,41 @@
         ${waves([[55, 300, 1.1], [150, 470, 1], [270, 155, .9], [470, 500, 1], [560, 430, 1], [700, 480, 1], [830, 440, 1], [1010, 545, 1], [1090, 300, .9], [1130, 460, 1]])}
     `;
 
+    /* ------------------------------------------------------------------
+       GHIACCI DEL NORD (2026-12-25). La mappa di MapChart finisce a ~74° e
+       taglia dritte Groenlandia, Canada artico e Siberia: la banchisa copre il
+       taglio e ne segue il profilo. Sta SOPRA le terre e sotto le pedine.
+       `cut(x)` è l'altezza del taglio dopo scripts/accorcia-nord.js: se cambia
+       KH là, va cambiato qui. Le onde usano solo giri interi su 1200, così il
+       bordo combacia fra una copia della mappa e l'altra.
+       ------------------------------------------------------------------ */
+    function iceCap() {
+        const sst = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
+        const cut = x => 24 * Math.max(sst(760, 880, x), 1 - sst(400, 545, x));
+        const wave = (x, n, f) => Math.sin(x / 1200 * 2 * Math.PI * n + f);
+        const edge = (x, off) => cut(x) + off + 1.1 * wave(x, 19, 0) + 0.9 * wave(x, 47, 1.3) +
+            0.7 * wave(x, 113, 2.1) + 0.5 * wave(x, 171, 0.4);
+        const line = off => {
+            let d = '';
+            for (let x = 0; x <= 1200; x += 3) d += (d ? 'L' : 'M') + x + ',' + edge(x, off).toFixed(2);
+            return d;
+        };
+        // i riempimenti sbordano di mezza unità, o fra le copie resta un filo
+        const fill = off => line(off) + 'h.5V-1200H-.5V' + edge(0, off).toFixed(2) + 'Z';
+        // lastroni alla deriva: solo dove davanti alla banchisa c'è mare
+        const floes = [[560, 9, 3], [588, 13, 2], [612, 8, 3.4], [655, 10, 2.4], [684, 8, 2], [18, 34, 2.4],
+            [1150, 33, 3], [1176, 37, 2], [1192, 32, 2.6]].map(([x, y, r]) =>
+            `<path d="M${x - r},${y} l${r * .5},${-r * .55} l${r},${-r * .1} l${r * .6},${r * .5} l${-r * .7},${r * .5} l${-r},${r * .05} z"/>`).join('');
+        return `
+            <path class="ice-rim" d="${fill(5.4)}"/>
+            <path class="ice-body" d="${fill(3.6)}"/>
+            <path class="ice-line" d="${line(3.6)}"/>
+            <path class="ice-line faint" d="${line(-0.6)}"/>
+            <path class="ice-line faint" d="${line(-4.4)}"/>
+            <g class="ice-floes">${floes}</g>
+            ${waterName('OCEANVS GLACIALIS', 652, -9, 7, 4, 0, 'ocean')}`;
+    }
+
     function decorate(svg) {
         if (!svg || svg.querySelector('#decor-defs')) return;   // già vestita
 
@@ -344,9 +379,10 @@
         bg.setAttribute('fill', 'url(#decor-sea)');
         svg.style.backgroundColor = 'transparent';
 
-        // Il fondale sborda ben oltre la tela: quando la mappa è inquadrata su un
-        // regno (viewBox stretto) il mare deve continuare fino al bordo del telaio.
-        const OVER = { x: -1800, y: -1200, width: 4800, height: 3000 };
+        // Il fondale sborda in ALTO e in BASSO (telefono in verticale). Di lato
+        // no: oltre 0..1200 c'è la copia della mappa (mondo continuo, app.js),
+        // che sta sotto e verrebbe coperta. Il filo in più evita la fessura.
+        const OVER = { x: -0.05, y: -1200, width: 1200.1, height: 3000 };
         Object.entries(OVER).forEach(([k, v]) => bg.setAttribute(k, v));
 
         // 2. velo di grana sopra il mare, sotto le terre. La piastrella cotta
@@ -360,12 +396,12 @@
             const pat = document.createElementNS(SVG_NS, 'pattern');
             pat.id = 'decor-grain-tile';
             pat.setAttribute('patternUnits', 'userSpaceOnUse');
-            pat.setAttribute('width', GRAIN_TILE);
-            pat.setAttribute('height', GRAIN_TILE);
+            pat.setAttribute('width', GRAIN_STEP);
+            pat.setAttribute('height', GRAIN_STEP);
             const im = document.createElementNS(SVG_NS, 'image');
             im.setAttribute('href', tile);
-            im.setAttribute('width', GRAIN_TILE);
-            im.setAttribute('height', GRAIN_TILE);
+            im.setAttribute('width', GRAIN_STEP);
+            im.setAttribute('height', GRAIN_STEP);
             im.setAttribute('preserveAspectRatio', 'none');
             pat.appendChild(im);
             defs.appendChild(pat);
@@ -404,6 +440,11 @@
         //    la ignora) e spenta durante zoom/pan via `svg.map-interacting`.
         //    Con la mappa leggera non si crea nemmeno (vedi setLight).
         landLayer = land;
+        const ice = document.createElementNS(SVG_NS, 'g');
+        ice.id = 'decor-ice';
+        ice.setAttribute('pointer-events', 'none');
+        ice.innerHTML = iceCap();
+        land.after(ice);
         document.documentElement.classList.toggle('map-light', isLight());
         if (!isLight()) addRelief();
 

@@ -126,6 +126,10 @@ document.addEventListener('DOMContentLoaded', () => {
     // e la rotta che si sta impostando per una spedizione già in mare. Si tengono
     // qui perché render() ricostruisce l'HTML a ogni azione (anche dei bot).
     let expedDir = null;
+    // Spedizione in mare per cui si sta scegliendo l'approdo sulla mappa (id), e le
+    // coste cliccabili dell'ultimo render: id provincia → { exp, t }.
+    let landingExpId = null;
+    let landTargets = new Map();
 
     // SPOSTAMENTO IN DUE CLIC (regola dell'utente): un clic sceglie la PARTENZA,
     // uno l'ARRIVO. Prima la partenza era semplicemente la provincia selezionata,
@@ -552,8 +556,8 @@ document.addEventListener('DOMContentLoaded', () => {
                     ? 'Fonda la Capitale (500 monete): senza, niente Popolarità né fede di stato.'
                     : 'Costruisci da 🔨, o Avanti per attaccare.');
         } else if (f === 'attacca') {
-            setText('lb-hint', orderTargets.size
-                ? 'Tocca una provincia a righe per attaccarla.'
+            setText('lb-hint', orderTargets.size || landTargets.size
+                ? 'Tocca una provincia evidenziata per attaccarla.'
                 : 'Tocca una tua provincia di confine: i bersagli si accendono a righe.');
         } else if (f === 'sposta') {
             const _rimLite = player.spostamentiRimasti || 0;
@@ -3105,7 +3109,9 @@ document.addEventListener('DOMContentLoaded', () => {
         for (let i = 0; i < ms.length; i++) {
             if (!/#pc-(citta|capitale)$/.test(ms[i].getAttribute('href') || '')) continue;
             const r = ms[i].getBoundingClientRect();
-            if (e.clientX >= r.left - 4 && e.clientX <= r.right + 4 &&
+            // il clic può cadere sulla copia della mappa, un giro più in là
+            const giro = R.worldPx();
+            if ([-giro, 0, giro].some(g => e.clientX >= r.left + g - 4 && e.clientX <= r.right + g + 4) &&
                 e.clientY >= r.top - 4 && e.clientY <= r.bottom + 4) return true;
         }
         return false;
@@ -3741,7 +3747,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 b.className = 'bp-vessel' + (attackVessel === tipo ? ' on' : '');
                 b.innerHTML = '<span class="bv-name">' + testo + '</span>' +
                     '<span class="bv-sub">' + sub + '</span>';
-                b.addEventListener('click', () => { attackVessel = tipo; render(); });
+                b.addEventListener('click', () => { attackVessel = tipo; closeOrder(); render(); });
                 row.appendChild(b);
             };
             pick(null, '⚔ Via terra', 'fino a ' + partenti + ' uomini');
@@ -3815,11 +3821,10 @@ document.addEventListener('DOMContentLoaded', () => {
         // Da quando si comanda dalla mappa, l'elenco dei bersagli serve in due
         // casi: gli SBARCHI (un Veliero tocca coste dall'altra parte del mondo,
         // sulla mappa non le trovi) e chi preferisce leggere tutte le
-        // percentuali una sotto l'altra. Quindi sta in una cartellina, e si apre
-        // da sé solo quando la mappa non può mostrarli tutti.
+        // percentuali una sotto l'altra. Quindi sta in una cartellina SEMPRE
+        // chiusa: aprirsi da sé chiudeva la bussola del Veliero (fisarmonica).
         const fold = document.createElement('details');
         fold.className = 'bp-fold';
-        fold.open = targets.length > ORDER_MAX_MARKS;
         fold.innerHTML = '<summary>Tutti i bersagli <span class="bp-fold-hint">' +
             targets.length + (targets.length === 1 ? ' raggiungibile' : ' raggiungibili') +
             ' · con la probabilità di vittoria</span></summary>';
@@ -3849,7 +3854,7 @@ document.addEventListener('DOMContentLoaded', () => {
         // il pronostico, se no la percentuale mostrata mentirebbe.
 
         const odds = [];
-        targets.forEach(t => {
+        byOwner(body, targets, t => {
             const bonus = t.fort ? ' +' + t.fort : '';
             const terr = terrainTag(t.terreno);
             // La ventura del difensore si vede come si vedono le sue truppe: è
@@ -3877,7 +3882,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 chip.title = [chargeNote(t, engagedFor()), mercNote(f)].filter(Boolean).join(' ');
                 chip.className = 'bp-odds ' + (f.p >= 60 ? 'good' : f.p >= 40 ? 'even' : 'bad');
             });
-            body.appendChild(btn);
+            return btn;
         });
 
         refreshOdds = () => odds.forEach(f => f());
@@ -3903,31 +3908,94 @@ document.addEventListener('DOMContentLoaded', () => {
             b.className = 'bp-dir bp-dir-' + d + (sel === d ? ' on' : '');
             b.innerHTML = '<span class="bp-dir-a">' + DIR_ARROW[d] + '</span>';
             b.title = 'Rotta verso ' + GA().EXPED_DIR_LABEL[d];
-            b.addEventListener('click', () => onPick(d));
+            b.addEventListener('click', () => {
+                wrap.querySelectorAll('.bp-dir').forEach(x => x.classList.toggle('on', x === b));
+                onPick(d);
+            });
             wrap.appendChild(b);
         });
         return wrap;
     }
 
+    // Il bottone che conferma la rotta: si aggiorna sul posto, senza render(), così
+    // cambiare direzione non azzera gli uomini già scelti. set(null, perché) lo spegne.
+    function routeButton(onClick) {
+        const el = document.createElement('button');
+        el.type = 'button';
+        el.className = 'bp-act bp-go';
+        el.addEventListener('click', onClick);
+        return { el, set(label, why) { el.disabled = !label; el.textContent = label || why; } };
+    }
+
+    // Un elenco lungo si legge per proprietario: una cartellina per regno (prima i
+    // regni, in fondo le terre di nessuno). Classe `bp-owner` e NON `bp-fold`: la
+    // fisarmonica del pannello chiuderebbe la cartella che le contiene.
+    function byOwner(box, targets, make) {
+        if (targets.length <= ORDER_MAX_MARKS) { targets.forEach(t => box.appendChild(make(t))); return; }
+        const gruppi = new Map();
+        targets.forEach(t => {
+            if (!gruppi.has(t.owner)) gruppi.set(t.owner, []);
+            gruppi.get(t.owner).push(t);
+        });
+        const peso = k => (k === 'Neutrale' ? 1 : 0);
+        Array.from(gruppi.keys()).sort((a, b) => peso(a) - peso(b) || a.localeCompare(b)).forEach(k => {
+            const d = document.createElement('details');
+            d.className = 'bp-owner';
+            const sum = document.createElement('summary');
+            sum.textContent = (k === 'Neutrale' ? 'Terre di nessuno' : k) + ' (' + gruppi.get(k).length + ')';
+            d.appendChild(sum);
+            gruppi.get(k).sort((a, b) => a.label.localeCompare(b.label)).forEach(t => d.appendChild(make(t)));
+            box.appendChild(d);
+        });
+    }
+
+    function landingOdds(exp, t) {
+        const f = RisikoBattle.winForecast(exp.carico, (t.troops || 0) + (t.fort || 0) + (t.gen || 0),
+            t.esponente, Math.min(exp.merc || 0, exp.carico), t.merc || 0, exp.cav || 0, t.cav || 0, t.fort || 0, t.terreno,
+            exp.cann || 0, t.cann || 0);
+        return { p: Math.round(100 * f.p), banda: Math.round(100 * f.banda) };
+    }
+
+    // La conferma dell'approdo di una spedizione: la stessa dal clic sulla mappa e
+    // dall'elenco del pannello.
+    function askLanding(player, exp, t) {
+        const uomini = exp.carico + (exp.carico === 1 ? ' uomo' : ' uomini');
+        const vai = () => { landingExpId = null; run(GA().expeditionLand(player, exp.id, t.id)); };
+        if (t.mia) {
+            R.confirm({
+                title: 'Approdare a ' + t.label + '?',
+                text: 'La spedizione sbarca ' + uomini + ' sulla tua costa e la nave getta l\'ancora lì.',
+                ok: '⚓ Approda', tone: 'calm'
+            }, vai);
+            return;
+        }
+        const { p, banda } = landingOdds(exp, t);
+        const occulto = !!(R.isHazed && R.isHazed(t.id));
+        R.confirm({
+            title: 'Sbarcare a ' + t.label + '?',
+            text: uomini + (occulto
+                    ? ' contro difese ignote · vittoria '
+                    : ' contro ' + t.troops + (t.fort ? ' difensori (+' + t.fort + ')' : ' difensori') + ' · vittoria ') +
+                (banda ? 'intorno al ' : '') + p + '%.' +
+                ' Sbarco totale: vinci e la costa è tua con la nave ancorata; perdi e la spedizione è perduta.',
+            ok: '⚓ Sbarca', tone: 'war'
+        }, vai);
+    }
+
     function expeditionLauncher(player, path, partenti) {
         const cap = R.engine.shipCapacity('vascello');
         const tetto = Math.min(partenti, cap);
-        const fold = document.createElement('details');
-        fold.className = 'bp-fold bp-exped-launch';
-        fold.open = true;
-        fold.innerHTML = '<summary>🧭 Spedizione oltremare <span class="bp-fold-hint">' +
-            'più turni · alla ricerca di una costa</span></summary>';
+        // Riquadro fisso e non cartellina: la fisarmonica del pannello la chiudeva,
+        // e col lanciatore spariva il bottone per partire.
         const body = document.createElement('div');
-        body.className = 'bp-fold-body';
-        fold.appendChild(body);
+        body.className = 'bp-exped bp-exped-launch';
+        body.innerHTML = '<div class="bp-exped-head">🧭 <b>Rotta aperta</b> · più turni, alla ricerca di una costa</div>';
 
         body.insertAdjacentHTML('beforeend',
             '<div class="bp-hint">Il Veliero salpa e <b>naviga di turno in turno</b> verso la ' +
             'direzione scelta, scoprendo le coste che avvista. Non sbarca subito: approderai quando ' +
             'vorrai, su una terra in vista. Uomini e nave lasciano ' + R.provinceLabel(path) +
             ' e restano in mare finché non tocchi terra.</div>');
-
-        body.appendChild(compass(expedDir, d => { expedDir = d; render(); }));
 
         // FANTI E CAVALIERI anche a bordo del Veliero (regola dell'utente).
         const pick = squadInputs(path, tetto);
@@ -3938,10 +4006,7 @@ document.addEventListener('DOMContentLoaded', () => {
         body.appendChild(row);
 
         const cargoFor = () => pick.n();
-        const go = actionButton(
-            expedDir ? '⛵ Salpa verso ' + GA().EXPED_DIR_LABEL[expedDir] : '⛵ Scegli prima una rotta',
-            'spedizione', expedDir ? null : 'Scegli una direzione sulla bussola',
-            () => {
+        const go = routeButton(() => {
                 const n = cargoFor(), cav = pick.cav(), cann = pick.cann();
                 const dir = expedDir;
                 if (!dir || !n) return;
@@ -3951,11 +4016,15 @@ document.addEventListener('DOMContentLoaded', () => {
                         ' con il Veliero. La spedizione navigherà per più turni: uomini e nave restano in ' +
                         'mare aperto finché non approdi su una costa avvistata. Non si può richiamare a metà, ' +
                         'e più a lungo resta in mare più rischia naufragi e morìa dell\'equipaggio.',
-                    ok: '⛵ Salpa', tone: 'war'
+                    ok: '⛵ Parti', tone: 'war'
                 }, () => { expedDir = null; run(GA().launchExpedition(player, path.id, dir, troopArg(n, cav, cann))); });
             });
-        body.appendChild(go);
-        return fold;
+        const segna = () => go.set(expedDir ? '⛵ Parti verso ' + GA().EXPED_DIR_LABEL[expedDir] : null,
+            'Scegli una rotta sulla bussola');
+        body.appendChild(compass(expedDir, d => { expedDir = d; segna(); }));
+        segna();
+        body.appendChild(go.el);
+        return body;
     }
 
     // Aggiunge il gruppo delle spedizioni in mare al pannello, se è il turno del
@@ -3989,63 +4058,54 @@ document.addEventListener('DOMContentLoaded', () => {
                     '<div class="bp-empty-hint">Mare aperto: nessuna costa in vista. Continua a navigare ' +
                     'verso ' + (GA().EXPED_DIR_LABEL[exp.dir] || exp.dir) + ' — puoi cambiare rotta qui sotto.</div>');
             } else {
-                card.insertAdjacentHTML('beforeend', '<div class="bp-hint">Coste avvistate — approda dove vuoi:</div>');
-                const mercA = Math.min(exp.merc || 0, exp.carico);
-                targets.forEach(t => {
-                    if (t.mia) {
-                        card.appendChild(actionButton('⚓ ' + t.label, 'tua costa · rinforzo', null,
-                            () => R.confirm({
-                                title: 'Approdare a ' + t.label + '?',
-                                text: 'La spedizione sbarca ' + exp.carico + (exp.carico === 1 ? ' uomo' : ' uomini') +
-                                    ' sulla tua costa e la nave getta l\'ancora lì.',
-                                ok: '⚓ Approda', tone: 'calm'
-                            }, () => run(GA().expeditionLand(player, exp.id, t.id)))));
-                        return;
-                    }
-                    const f = RisikoBattle.winForecast(exp.carico, (t.troops || 0) + (t.fort || 0) + (t.gen || 0),
-                        t.esponente, mercA, t.merc || 0, exp.cav || 0, t.cav || 0, t.fort || 0, t.terreno,
-                        exp.cann || 0, t.cann || 0);
-                    const p = Math.round(100 * f.p), banda = Math.round(100 * f.banda);
-                    const bonus = t.fort ? ' +' + t.fort : '';
-                    const vent = t.merc ? ' · ' + t.merc + '⚑' : '';
+                const scelta = landingExpId === exp.id;
+                card.insertAdjacentHTML('beforeend', '<div class="bp-hint">' + (scelta
+                    ? 'Le <b>' + targets.length + '</b> coste a portata sono <b>accese sulla mappa</b>: clicca quella dove approdare.'
+                    : '<b>' + targets.length + '</b> coste a portata: scegli dove approdare sulla mappa.') + '</div>');
+                const mappa = actionButton(scelta ? '✕ Lascia stare' : '⚓ Scegli l\'approdo sulla mappa', null, null, () => {
+                    landingExpId = scelta ? null : exp.id;
+                    closeOrder();
+                    render();
+                });
+                if (!scelta) mappa.classList.add('bp-go');
+                card.appendChild(mappa);
+
+                const lista = document.createElement('details');
+                lista.className = 'bp-owner';
+                lista.innerHTML = '<summary>Elenco delle coste (' + targets.length + ')</summary>';
+                byOwner(lista, targets, t => {
+                    if (t.mia) return actionButton('⚓ ' + t.label, 'tua costa · rinforzo', null, () => askLanding(player, exp, t));
+                    const { p, banda } = landingOdds(exp, t);
                     const terr = terrainTag(t.terreno);
                     // DIFESE IN NEBBIA (§9.2): la costa è avvistata dalla nave —
-                    // bandiera sì, guarnigione no. Si nasconde il numero dei
-                    // difensori (altrimenti la spedizione farebbe da spia), ma la
-                    // probabilità resta visibile (regola dell'utente).
+                    // bandiera sì, guarnigione no. La probabilità resta visibile.
                     const occulto = !!(R.isHazed && R.isHazed(t.id));
                     const btn = actionButton('⚓ ' + t.label,
-                        t.owner + (occulto
-                            ? ' · difese ignote' + (terr ? ' · ' + terr : '')
-                            : ' · ' + t.troops + bonus + vent + (terr ? ' · ' + terr : '')), null,
-                        () => R.confirm({
-                            title: 'Sbarcare a ' + t.label + '?',
-                            text: exp.carico + (exp.carico === 1 ? ' uomo' : ' uomini') +
-                                (occulto
-                                    ? ' contro difese ignote · vittoria '
-                                    : ' contro ' + t.troops +
-                                      (t.fort ? ' difensori (+' + t.fort + ')' : ' difensori') + ' · vittoria ') +
-                                (banda ? 'intorno al ' : '') + p + '%.' +
-                                ' Sbarco totale: vinci e la costa è tua con ' +
-                                'la nave ancorata; perdi e la spedizione è perduta.',
-                            ok: '⚓ Sbarca', tone: 'war'
-                        }, () => run(GA().expeditionLand(player, exp.id, t.id))));
+                        t.owner + (occulto ? ' · difese ignote'
+                            : ' · ' + t.troops + (t.fort ? ' +' + t.fort : '') + (t.merc ? ' · ' + t.merc + '⚑' : '')) +
+                            (terr ? ' · ' + terr : ''), null, () => askLanding(player, exp, t));
                     const chip = document.createElement('span');
                     chip.className = 'bp-odds ' + (p >= 60 ? 'good' : p >= 40 ? 'even' : 'bad');
                     chip.textContent = (banda ? '~' : '') + p + '%';
                     btn.appendChild(chip);
-                    card.appendChild(btn);
+                    return btn;
                 });
+                card.appendChild(lista);
             }
 
-            // Cambia rotta senza far avanzare la nave (l'avanzamento è a inizio turno).
+            // Cambia rotta: si sceglie sulla bussola e si conferma col bottone. La
+            // nave avanza comunque a inizio turno.
             const steer = document.createElement('details');
-            steer.className = 'bp-fold';
+            steer.className = 'bp-owner';
             steer.innerHTML = '<summary>Cambia rotta</summary>';
-            const sb = document.createElement('div');
-            sb.className = 'bp-fold-body';
-            sb.appendChild(compass(exp.dir, d => run(GA().steerExpedition(player, exp.id, d))));
-            steer.appendChild(sb);
+            let nuova = exp.dir;
+            const go = routeButton(() => run(GA().steerExpedition(player, exp.id, nuova)));
+            const segna = () => go.set(nuova !== exp.dir ? '⛵ Parti verso ' + GA().EXPED_DIR_LABEL[nuova] : null,
+                'Già in rotta verso ' + GA().EXPED_DIR_LABEL[exp.dir]);
+            steer.appendChild(compass(exp.dir, d => { nuova = d; segna(); }));
+            segna();
+            steer.appendChild(go.el);
+            steer.insertAdjacentHTML('beforeend', '<div class="bp-hint">La nave avanza da sola all\'inizio del tuo prossimo turno.</div>');
             card.appendChild(steer);
 
             g.appendChild(card);
@@ -4745,7 +4805,6 @@ document.addEventListener('DOMContentLoaded', () => {
         // ai rinforzi via nave, che sulla mappa possono cadere dall'altra parte.
         const fold = document.createElement('details');
         fold.className = 'bp-fold';
-        fold.open = targets.length > ORDER_MAX_MARKS;
         fold.innerHTML = '<summary>Tutte le destinazioni <span class="bp-fold-hint">' +
             targets.length + (moveVessel ? ' coste a portata della nave' : ' destinazioni via terra') +
             '</span></summary>';
@@ -6230,7 +6289,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let orderTargets = new Map();     // id → bersaglio, aggiornato a ogni render
     let order = null;                 // ordine aperto: {kind, fromId, target, n, max}
     let orderKey = '';                // firma dell'ordine disegnato adesso
-    const ORDER_MAX_MARKS = 24;       // oltre, la mappa si illumina tutta e non dice più niente
+    const ORDER_MAX_MARKS = 24;       // oltre, contorno leggero al posto del retino ed elenco per regno
 
     const orderHud = $('map-order-hud');
     let orderRaf = null;
@@ -6273,6 +6332,14 @@ document.addEventListener('DOMContentLoaded', () => {
         const path = selectedProvId ? R.engine.path(selectedProvId) : null;
         if (!path) return;
         const kind = phase(player);
+        // Il mezzo segue la meta: cliccata una costa che si raggiunge solo per mare
+        // si sceglie da sé la nave (la meno capiente che ci arriva, come il motore);
+        // su una confinante si torna a piedi.
+        if (kind === 'attacca') {
+            if (!target.viaMare) attackVessel = null;
+            else if (target.scafi.indexOf(attackVessel) < 0) attackVessel = target.scafi[0];
+            attackVesselProv = path.id;
+        }
         const max = orderMax(kind, path, target);
         if (max < 1) {
             showNotice('In ' + R.provinceLabel(path) + ' non c\'è nessuno che possa partire: ' +
@@ -6422,7 +6489,8 @@ document.addEventListener('DOMContentLoaded', () => {
                   (t.cav ? ' · ' + t.cav + '🐎' : '') +
                   (t.cann ? ' · ' + t.cann + '💣' : '') +
                   (t.merc ? ' · ' + t.merc + '⚑' : '') + (terr ? ' · ' + terr : '') +
-                  (aiuto ? ' · alleato' : t.consenso ? ' · consenso concesso' : tradisce ? ' · patto in essere' : ''))
+                  (aiuto ? ' · alleato' : t.consenso ? ' · consenso concesso' : tradisce ? ' · patto in essere' : '')) +
+              (sbarco ? ' · col' + (attackVessel === 'vascello' ? ' Veliero' : 'la Nave') : '')
             : t.troops + ' già lì · da ' + R.provinceLabel(path) + (navale ? ' · via nave' : '') +
               (corpo ? ' · corpo di spedizione, resta tuo' : dono ? ' · in aiuto di ' + (t.owner || 'un alleato') : '');
 
@@ -6649,6 +6717,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // cambiano dopo ogni conquista.
     function syncMapOrders(player) {
         orderTargets = new Map();
+        landTargets = new Map();
         const path = selectedProvId ? R.engine.path(selectedProvId) : null;
         const mio = path && R.engine.owner(path) === player.name;
         const f = phase(player);
@@ -6680,6 +6749,24 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
 
+        // SPEDIZIONI IN MARE (§9.2): le coste a portata si cliccano sulla mappa.
+        // Scelto l'approdo dal pannello valgono solo quelle, le proprie comprese;
+        // altrimenti solo le altrui, e gli ordini della provincia hanno precedenza.
+        const inMare = inFase && f === 'attacca' && Array.isArray(player.spedizioni) ? player.spedizioni : [];
+        if (!inMare.some(e => e.id === landingExpId)) landingExpId = null;
+        inMare.filter(e => !landingExpId || e.id === landingExpId).forEach(exp => {
+            GA().expeditionTargets(player, exp).forEach(t => {
+                if ((t.mia && !landingExpId) || landTargets.has(t.id)) return;
+                landTargets.set(t.id, { exp, t });
+            });
+        });
+        if (landTargets.size && (landingExpId || !attivo)) {
+            const ids = Array.from(landTargets.values()).map(x => (x.t.mia ? { id: x.t.id, kind: 'sposta' } : x.t.id));
+            R.clearAttackArrows();
+            R.markTargets(null, ids, 'attacca', ids.length > ORDER_MAX_MARKS);
+            return;
+        }
+
         if (!attivo || (f !== 'attacca' && f !== 'sposta')) {
             R.clearAttackArrows();
             R.clearTargets();
@@ -6694,6 +6781,9 @@ document.addEventListener('DOMContentLoaded', () => {
             scelti = attackVessel
                 ? targets.filter(t => t.viaMare && t.scafi.indexOf(attackVessel) >= 0)
                 : targets.filter(t => !t.viaMare);
+            // Accese sono quelle del mezzo scelto, ma il clic vale su tutte:
+            // openOrder cambia mezzo da sé.
+            targets.forEach(t => orderTargets.set(t.id, t));
         } else if (f === 'sposta' && (player.spostamentiRimasti || 0) > 0 && spareOf(path)) {
             scelti = moveChoices(player, path);
         }
@@ -6701,19 +6791,18 @@ document.addEventListener('DOMContentLoaded', () => {
         scelti.forEach(t => orderTargets.set(t.id, t));
 
         // Un Veliero tocca oltre cento province: accenderle tutte nasconderebbe
-        // proprio quel che si vuole vedere. Sopra la soglia si rinuncia al
-        // disegno (l'elenco del pannello le mostra comunque tutte), ma il clic
-        // resta valido — se una si trova, funziona.
-        const disegnabili = scelti.length <= ORDER_MAX_MARKS ? scelti : [];
+        // proprio quel che si vuole vedere. Sopra la soglia niente retino né
+        // frecce: solo un contorno leggero, che costa una classe CSS.
+        const tante = scelti.length > ORDER_MAX_MARKS;
         // In fase d'attacco la provincia di un ALLEATO si accende d'oro come una
         // meta di spostamento, non d'arancio come un bersaglio: è lì che si
         // marcia in aiuto (§Diplomazia). Il retino dice a colpo d'occhio quali
         // confini sono un fronte e quali no; il cursore d'ordine offre poi le due
         // strade (aiuto o tradimento).
         R.markTargets(path.id,
-            disegnabili.map(t => (t.rinforzabile ? { id: t.id, kind: 'sposta' } : t.id)), f);
+            scelti.map(t => (t.rinforzabile ? { id: t.id, kind: 'sposta' } : t.id)), f, tante);
         R.showAttackArrows(path.id,
-            disegnabili.filter(t => !t.rinforzabile).slice(0, 12).map(t => t.id), f);
+            (tante ? [] : scelti).filter(t => !t.rinforzabile).slice(0, 12).map(t => t.id), f);
     }
 
     // ---------- esito battaglia ----------
@@ -8614,6 +8703,15 @@ document.addEventListener('DOMContentLoaded', () => {
             '</b> dall’altra. Cresce di <b>' + perTurno + '</b> monete a turno. Chi perde paga la sua parte, ' +
             'chi vince se la spartisce.';
         box.appendChild(costo);
+        if (w.premi) {
+            const prem = document.createElement('div');
+            prem.className = 'bp-war-cost';
+            prem.textContent = 'Province prese al nemico: ' + (a ? a.name : '?') + ' ' + Wr.takenBy(w, 'A') + ', ' +
+                (b ? b.name : '?') + ' ' + Wr.takenBy(w, 'B') + '. Ognuna paga ' + Wr.WAR_BOUNTY + ' monete. Con ' +
+                Wr.FULL_TAKEN + ' province e dal ' + Wr.FULL_TURNS + '° turno di guerra la resa nemica vale +' +
+                Wr.PRESTIGE_WIN + ' prestigio al capo; prima, +' + Wr.PRESTIGE_EASY + '.';
+            box.appendChild(prem);
+        }
 
         // ULTIMATUM: il capo aggredito deve ancora rispondere.
         const attende = Wr.awaitingReply && Wr.awaitingReply(w);
@@ -8644,7 +8742,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 : !st.entrato
                     ? 'Sei schierato, ma non ancora in guerra: entri col primo attacco contro ' +
                       (nemicoCapo ? nemicoCapo.name : '?') + ' o i suoi alleati. Fino ad allora non paghi e non incassi.'
-                    : 'Se vincete incassi ' + st.incasso + ' monete. Se perdete ne paghi ' + st.paga + '.';
+                    : 'Se vincete incassi ' + st.incasso + ' monete' + warPrestige(w, me.lato, 'resa', player, t) +
+                      '. Se perdete ne paghi ' + st.paga + warPrestige(w, Wr.other(me.lato), 'resa', player, t) + '.';
             box.appendChild(mio);
         }
 
@@ -8694,7 +8793,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 title: 'Pagare il riscatto?',
                 text: 'Paghi ' + Wr.RANSOM + ' monete a ' + (a ? a.name : '?') + ' e la guerra finisce subito: è una resa. ' +
                     'Se ' + (a ? a.name : '?') + ' ti attacca entro ' + Wr.RESA_TURNS + ' turni perde ' + Wr.RESA_PRESTIGE +
-                    ' prestigio. Quel che non hai diventa debito.',
+                    ' prestigio. Quel che non hai diventa debito.' +
+                    (w.premi ? '\nPerdi ' + Wr.PRESTIGE_RANSOM_LOSS + ' prestigio.' : ''),
                 ok: 'Pago', cancel: 'Aspetta', tone: 'danger'
             }, () => run(GA().ransomWar(player, w.id)))));
         }
@@ -8723,7 +8823,8 @@ document.addEventListener('DOMContentLoaded', () => {
                         title: 'Accettare la pace?',
                         text: (pago ? 'Il tuo schieramento paga ' + tr.importo + ' monete, divise in proporzione alle quote. ' +
                                 'Quel che manca in cassa diventa debito, fino a ' + Wr.DEBT_MAX + ' a turno.'
-                            : 'Il tuo schieramento incassa ' + tr.importo + ' monete, divise in proporzione alle quote.') +
+                            : 'Il tuo schieramento incassa ' + tr.importo + ' monete, divise in proporzione alle quote.' +
+                                warPrestige(w, me.lato, 'trattato', player, t).replace(' e ', '\nIn più ').replace(/(.)$/, '$1.')) +
                             '\nLa guerra finisce. Non è una resa: attaccarvi dopo non costa prestigio.',
                         ok: 'Accetto', cancel: 'Aspetta'
                     }, () => run(GA().answerTreaty(player, w.id, true)))));
@@ -8769,7 +8870,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 acts.appendChild(actionButton('🏳 Chiedi la resa', null, turnWhy, () => R.confirm({
                     title: 'Arrenderti?',
                     text: 'Il tuo schieramento perde. Paghi ' + st.paga + ' monete subito; ' +
-                        'quel che manca diventa debito, prelevato fino a ' + Wr.DEBT_MAX + ' monete a turno.',
+                        'quel che manca diventa debito, prelevato fino a ' + Wr.DEBT_MAX + ' monete a turno.' +
+                        (w.premi ? '\nPerdi ' + Wr.PRESTIGE_LOSS + ' prestigio.' : ''),
                     ok: 'Mi arrendo', cancel: 'Combatto ancora', tone: 'danger'
                 }, () => run(GA().surrenderWar(player, w.id)))));
             } else {
@@ -8847,7 +8949,8 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!wars.length) {
             card.insertAdjacentHTML('beforeend', '<div class="bp-empty-hint">Nessuna guerra dichiarata. ' +
                 'Ogni turno di guerra vale ' + Wr.LEADER_QUOTA + ' monete al capo che vince e ' + Wr.ALLY_QUOTA +
-                ' a ogni suo alleato: le paga chi perde.</div>');
+                ' a ogni suo alleato: le paga chi perde. Ogni provincia tolta al nemico paga ' + Wr.WAR_BOUNTY +
+                ' monete, e una vittoria piena vale +' + Wr.PRESTIGE_WIN + ' prestigio.</div>');
         }
         wars.forEach(w => card.appendChild(warBlock(player, w, myTurn)));
 
@@ -8876,6 +8979,9 @@ document.addEventListener('DOMContentLoaded', () => {
                     title: 'Dichiarare guerra a ' + altro.name + '?',
                     text: 'Lo sapranno tutti i regni in contatto con voi due, e potranno schierarsi. ' +
                         'Ogni turno di guerra vale ' + Wr.LEADER_QUOTA + ' monete: le paga chi si arrende.' +
+                        '\nOgni provincia tolta al nemico paga ' + Wr.WAR_BOUNTY + ' monete. La sua resa vale +' + Wr.PRESTIGE_WIN +
+                        ' prestigio con ' + Wr.FULL_TAKEN + ' province prese e dal ' + Wr.FULL_TURNS + '° turno di guerra, altrimenti +' +
+                        Wr.PRESTIGE_EASY + '. Se ti arrendi tu, −' + Wr.PRESTIGE_LOSS + '.' +
                         (patti ? '\nI tuoi patti con ' + altro.name + ' si rompono.' : ''),
                     ok: 'Dichiara guerra', cancel: 'Lascia stare', tone: 'danger'
                 }, () => run(GA().declareWar(player, altro.id)));
@@ -9099,6 +9205,16 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     // Testo degli avvisi di GUERRA (§Guerra); stringa vuota se non è uno di loro.
     function warNoticeText(a) {
+        const n = a.prestigio || 0;
+        const base = warNoticeBase(a);
+        return base && n ? base + ' ' + (n > 0 ? '+' : '−') + Math.abs(n) + ' prestigio.' : base;
+    }
+    // " e +5 prestigio" se la guerra finisse adesso così; vuoto se non cambia nulla.
+    function warPrestige(w, vince, tipo, player, turno) {
+        const x = window.Wars.prestigeOutcome(w, vince, tipo, turno).find(p => String(p.id) === String(player.id));
+        return x ? ' e ' + (x.punti > 0 ? '+' : '−') + Math.abs(x.punti) + ' prestigio' : '';
+    }
+    function warNoticeBase(a) {
         const lato = a.capoNome || (a.lato === 'A' ? 'chi ha dichiarato guerra' : 'chi l’ha subita');
         switch (a.tipo) {
             case 'guerraSubita': return a.conNome + ' ti ha DICHIARATO GUERRA. I regni vicini lo sanno e possono schierarsi. ' +
@@ -10235,6 +10351,11 @@ document.addEventListener('DOMContentLoaded', () => {
         // suo compito: si spegne, così non resta acceso a intralciare.
         if (R.clearObjectiveSpot) R.clearObjectiveSpot();
         if (orderTargets.has(path.id)) { openOrder(path.id); return; }
+        if (landTargets.has(path.id) && currentPlayer()) {
+            const m = landTargets.get(path.id);
+            askLanding(currentPlayer(), m.exp, m.t);
+            return;
+        }
         closeOrder();
         // Fase di spostamento: questo clic è la PARTENZA (le mete sono già
         // ordini, e sono state intercettate sopra). Ricliccare la partenza la

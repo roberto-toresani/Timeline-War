@@ -81,6 +81,25 @@ A guerra finita:
 - **Chi vince spartisce**: il bottino si divide fra il vincitore e i suoi alleati **in proporzione alle loro quote maturate** (100 a turno il capo, 50 a turno l'alleato).
 - **Debito**: chi non può pagare subito versa quanto ha e il resto diventa debito. Il debito si preleva **d'obbligo a ogni turno**, **al massimo 200 monete a turno**, finché non è saldato. Le rate vanno ai vincitori con la stessa proporzione.
 
+### Premi di guerra (regola dell'utente 2026-12-25)
+Solo per le guerre con `w.premi` (dichiarate da allora); le precedenti finiscono con le regole vecchie. Online e single player.
+- **100 monete** (`Wars.WAR_BOUNTY`) invece di 50 per ogni provincia tolta al nemico di guerra: capo o alleato già entrato (`Wars.takesInWar`). L'attaccante solo schierato vale, perché l'attacco lo fa entrare. Neutrali e terzi: sempre 50.
+- `w.prese = {A: [prov], B: [prov]}`: province **diverse** prese da ciascun lato, segnate in `applyBattleOutcome`.
+- **Prestigio** a fine guerra (`Wars.prestigeOutcome`, applicato in `finishWar`, mai sotto zero):
+
+| Fine | Capo vincente | Alleato vincente | Capo perdente | Alleato perdente |
+|---|---|---|---|---|
+| Resa piena: dal 3° turno di guerra e almeno 2 province prese (`Wars.fullVictory`) | +5 | +2 | −2 | −1 |
+| Resa prima di allora | +1 | +1 | −2 | −1 |
+| Riscatto o silenzio | +1 | +1 | −1 | 0 |
+| Pace negoziata (chi incassa, solo a condizioni piene) | +2 | +2 | 0 | 0 |
+| Pace bianca | 0 | 0 | 0 | 0 |
+
+- Contano solo gli alleati **entrati**. Il ritirato non prende premi, ma perde 1 se il suo lato si arrende.
+- La caduta di un capo senza più province vale come una resa.
+- La pace negoziata senza condizioni piene dà 0, o due amici si passerebbero prestigio per una moneta.
+- I bot incassano i premi ma decidono come prima.
+
 ### Ultimatum all'aggredito (regola dell'utente 2026-12-08)
 - Chi subisce la dichiarazione **deve rispondere entro i suoi 2 turni** (`Wars.REPLY_TURNS`):
   - **💰 Paga 300** (`ransomWar`, `Wars.RANSOM`): è una **resa**. La guerra finisce, l'aggressore incassa 300 (spartiti col suo lato come un bottino; quel che manca diventa debito). In cambio, attaccare chi ha pagato **entro 2 turni** costa **−2 prestigio**, come dopo ogni resa.

@@ -829,6 +829,14 @@ svg path.battle-held { animation: battle-held-flash .55s ease-out 3; }
     opacity: .85;
 }
 
+/* Banchisa del nord (iceCap in map-decor.js): carta sbiancata, tratto a penna. */
+#decor-ice .ice-rim { fill: #dfeaec; opacity: .7; }
+#decor-ice .ice-body { fill: #f1efe4; }
+#decor-ice .ice-line { fill: none; stroke: #7d8f94; stroke-width: .45; }
+#decor-ice .ice-line.faint { opacity: .35; stroke-dasharray: 7 4 2 5; }
+#decor-ice .ice-floes { fill: #f1efe4; stroke: #7d8f94; stroke-width: .3; }
+#decor-ice text { font-family: 'Cinzel', Georgia, serif; fill: #6f858c; opacity: .8; }
+
 /* Mentre si zooma o si trascina, l'alone costiero sparisce: è una silhouette di
    mille e quattrocento path dentro due sfocature, e il browser la ricalcola da
    capo a ogni cambio di scala. Tenerlo acceso durante la gesture voleva dire

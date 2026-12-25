@@ -45,6 +45,24 @@
     //  - SILENZIO: allo scadere paga RANSOM d'ufficio, e attaccarlo dopo è gratis.
     const REPLY_TURNS = 2;
     const RANSOM = 300;
+    // PREMI DI GUERRA (regola dell'utente 2026-12-25): solo nelle guerre con
+    // `war.premi` — quelle dichiarate prima finiscono con le regole di allora.
+    // `war.prese = {A: [prov], B: [prov]}`: province DIVERSE tolte al nemico.
+    //  - vittoria PIENA (dal FULL_TURNS° turno, con FULL_TAKEN province): +5;
+    //  - vittoria facile (riscatto, silenzio, resa prima di allora): +1;
+    //  - pace negoziata: +2 a chi incassa, solo se varrebbe una vittoria piena
+    //    (o due amici si passerebbero prestigio per una moneta); 0 a chi paga;
+    //  - sconfitto: −2 il capo, −1 l'alleato; col riscatto −1 il solo capo.
+    const WAR_BOUNTY = 100;       // monete per provincia tolta al nemico di guerra
+    const FULL_TURNS = 3;
+    const FULL_TAKEN = 2;
+    const PRESTIGE_WIN = 5;
+    const PRESTIGE_EASY = 1;
+    const PRESTIGE_TREATY = 2;
+    const PRESTIGE_ALLY_WIN = 2;
+    const PRESTIGE_LOSS = 2;
+    const PRESTIGE_RANSOM_LOSS = 1;
+    const PRESTIGE_ALLY_LOSS = 1;
     // NOME DELLO SCHIERAMENTO (regola dell'utente): "Alleanza polacco-svedese",
     // "franco-spagnola", "unghero-germanica". Per ogni regno: la forma che fa
     // da PRIMO pezzo del composto e l'aggettivo femminile che lo CHIUDE.
@@ -224,6 +242,36 @@
         return out;
     }
 
+    // `winnerId` toglie una provincia a `loserId`: vale il premio di guerra?
+    // Chi attacca basta che sia schierato (l'attacco stesso lo fa entrare);
+    // chi perde la terra dev'essere un capo o un alleato già entrato.
+    function takesInWar(war, winnerId, loserId) {
+        if (!war || war.fine || !war.premi) return false;
+        const a = memberOf(war, winnerId), b = memberOf(war, loserId);
+        return !!(a && b && a.lato !== b.lato && active(a) && active(b) && entered(b));
+    }
+    function takenBy(war, lato) { return ((war.prese || {})[lato] || []).length; }
+    function fullVictory(war, lato, turn) {
+        return warTurns(war, turn) >= FULL_TURNS && takenBy(war, lato) >= FULL_TAKEN;
+    }
+    // Prestigio di fine guerra: [{id, punti}] (punti con segno, mai 0).
+    // `tipo`: 'resa' | 'riscatto' | 'trattato'. Gli alleati mai entrati non
+    // contano; il ritirato non vince, ma se il suo lato perde perde anche lui.
+    function prestigeOutcome(war, vince, tipo, turn) {
+        if (!war.premi || !vince) return [];
+        const piena = fullVictory(war, vince, turn);
+        const premio = tipo === 'trattato' ? (piena ? PRESTIGE_TREATY : 0)
+            : tipo === 'resa' && piena ? PRESTIGE_WIN : PRESTIGE_EASY;
+        return (war.membri || []).filter(entered).map(m => {
+            let punti = 0;
+            if (m.lato === vince) {
+                if (active(m)) punti = m.capo ? premio : Math.min(PRESTIGE_ALLY_WIN, premio);
+            } else if (tipo === 'resa') punti = m.capo ? -PRESTIGE_LOSS : -PRESTIGE_ALLY_LOSS;
+            else if (tipo === 'riscatto' && m.capo) punti = -PRESTIGE_RANSOM_LOSS;
+            return { id: m.id, punti };
+        }).filter(x => x.punti);
+    }
+
     // Cosa rischia e cosa spera un membro, se la guerra finisse adesso.
     function stakeOf(war, playerId, turn) {
         const m = memberOf(war, playerId);
@@ -242,6 +290,8 @@
 
     root.Wars = {
         LEADER_QUOTA, ALLY_QUOTA, WHITE_PEACE_TURNS, RESA_PRESTIGE, RESA_TURNS, DEBT_MAX, REPLY_TURNS, RANSOM,
+        WAR_BOUNTY, FULL_TURNS, FULL_TAKEN, PRESTIGE_WIN, PRESTIGE_EASY, PRESTIGE_TREATY, PRESTIGE_ALLY_WIN,
+        PRESTIGE_LOSS, PRESTIGE_RANSOM_LOSS, PRESTIGE_ALLY_LOSS, takesInWar, takenBy, fullVictory, prestigeOutcome,
         allianceName, awaitingReply, replyTurnsLeft,
         other, entryOf, entered, treatyMax, treatySettlement, atWarBetween, alliedInWar, turnsOf, rateOf, quotaOf, warTurns, sideOf, memberOf, leaderOf, members, active,
         sideTotal, whitePeaceOpen, settlement, split, stakeOf

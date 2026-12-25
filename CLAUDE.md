@@ -71,6 +71,7 @@ src/
 firebase/firestore.rules  regole di sicurezza Firestore
 scripts/serve.ps1        server locale dependency-free
 scripts/genera-geografia.js  rigenera data/geografia.js (`--check` controlla soltanto)
+scripts/accorcia-nord.js   stringe la Russia nella mappa (parte dall'originale)
 driver/                  motore headless Node+Puppeteer per turni bot
 worker/chat-ia/           Cloudflare Worker: custodisce la chiave dell'API di Claude
 docs/                    documentazione per topic (non auto-caricata)
@@ -113,6 +114,7 @@ Queste regole si applicano a OGNI modifica — leggerle prima di toccare il codi
 - **`GA_MUTATORS`** in `player-board.js`: ogni nuovo mutatore di `GameActions` usato dalla plancia va aggiunto a quell'elenco, o il gate anti-admin non lo coprirà.
 - **`reachCached`** obbligatorio per le portate delle navi nei cicli di render: `prepare()` in `sea-routes.js` è asincrona (~0.5 s) e ogni portata da Veliero costa ~30 ms senza cache.
 - **Mappa modificata → rigenera la geografia**: dopo ogni modifica a `data/embedded_map.js` (o agli algoritmi/costanti geometrici di `map-anchors.js`, `sea-routes.js`, e di risorse/confini in `app.js`) lancia UNA volta `node scripts/genera-geografia.js` e alza `?v=` di `data/geografia.js` (e di `embedded_map.js`) in `index.html` e `play.html`. Se lo dimentichi il gioco funziona, ma torna lento (avviso `[geo]` in console).
+- **La mappa è dentro due `<svg>`**: `svg.map-view` (cornice, viewBox) e `svg.map-world` (mappa vera). Usa `mapSvg()`, mai `querySelector('svg')`: il mondo gira con copie `<use>` → `docs/design/MAPPA_GRAFICA.md`.
 - **`salvataggi/`** è git-ignored: non committare file JSON di partite.
 - **`Risiko.confirm`** scrive `textContent`, non `innerHTML`: no tag HTML nelle stringhe passate. Per a-capo usare `\n` e assicurarsi che `#ui-confirm .uc-text` abbia `white-space: pre-line`.
 

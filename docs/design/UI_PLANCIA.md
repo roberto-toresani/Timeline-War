@@ -27,7 +27,9 @@
 - Insegue la provincia con `requestAnimationFrame`; rimane dentro la cornice (`placeOrderHud` fa clamp).
 - **Riga per reparto** quando la partenza ha cavalieri (`squadRowsHtml`/`setSquad`).
 - **Un'unica conferma** per cursore e elenco (`askAttack()` / `askMove()`).
-- L'elenco "Tutti i bersagli" resta chiuso; si apre da sé sopra `ORDER_MAX_MARKS = 24`.
+- L'elenco "Tutti i bersagli" resta **sempre chiuso** (aprirsi da sé chiudeva, per la fisarmonica, la bussola del Veliero). Sopra `ORDER_MAX_MARKS = 24` si divide per regno (`byOwner`, classe `bp-owner`, mai `bp-fold`) e la mappa usa un contorno leggero (`order-far`).
+- **Il clic vale su ogni bersaglio**, anche di un mezzo non scelto: `openOrder` cambia nave da sé.
+- **Spedizioni in mare**: coste cliccabili in `landTargets`, conferma unica `askLanding()`. Le coste proprie valgono solo dopo «Scegli l'approdo sulla mappa».
 
 ## Colonna del turno (destra)
 - In alto: cruscotto `#bp-status` (una riga sola: oro, province+rinforzi, fede, scorte). Non scorre mai.

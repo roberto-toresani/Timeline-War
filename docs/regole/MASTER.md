@@ -34,6 +34,7 @@ Isole: solo via nave (`seaLinksOf`). `pesteBlocco` blocca raccolta per 1 turno.
 | Bonus mura Città / Fortezza | +1 / +2 (`FORT_BONUS`) |
 | Generale | +2 uomini in difesa e in attacco (`GENERAL_VALUE`, `genD`/`genA` in `battle.js`); cade per ultimo: muore solo se non resta nessun superstite (o con la provincia) |
 | Prestigio di conquista | Capitale nemica +2, Città nemica +1 (`PRESTIGE_CAPITAL`/`PRESTIGE_CITY`); chi perde la Capitale −1 e la sposta nella sua Città con più uomini, senza benessere (`succeedCapital`) |
+| Premi di guerra (`Wars`, guerre con `premi`) | 100 monete a provincia tolta al nemico (50 le altre); prestigio: vittoria piena +5, facile +1, pace negoziata +2, resa −2, riscatto −1; alleati +2 / −1 |
 | Penale resa | −2 prestigio attaccando lo sconfitto entro 2 turni dalla resa (`Wars.RESA_TURNS`) |
 | Reclute Fortezza | max 5 in tutto: +1 lì, +1 a 4 tue confinanti (le più sguarnite) |
 | Cavaliere (attacco aperto / chiuso / vs Città / vs Fortezza / difesa) | 1,4 / 0,8 / 0,75 / 0,65 / 1 |

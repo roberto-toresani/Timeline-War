@@ -1694,6 +1694,11 @@ svg path.state.order-spy {
 
 svg path.state.order-spy:hover { stroke-width: 2.4 !important; stroke-dasharray: none; }
 
+/* Le mete di un Veliero (§9.2), quando sono decine: contorno pieno e leggero. */
+svg path.state.order-far { stroke: #ff7a45 !important; stroke-width: 1 !important; stroke-dasharray: none; }
+svg path.state.order-far-mov { stroke: #ffd479 !important; stroke-width: 1 !important; stroke-dasharray: none; }
+svg path.state.order-far:hover, svg path.state.order-far-mov:hover { stroke-width: 2.2 !important; }
+
 /* Dove sta una NOSTRA spia adesso: un contorno fermo, non un bersaglio. La
    provincia resta in nebbia leggera (.haze) — si vede la bandiera, non la
    guarnigione — e questo dice soltanto che l'occhio è lì.
@@ -2936,7 +2941,15 @@ svg path.state.spied {
 .bp-dir-S  { grid-area: 3 / 2; }
 .bp-dir-SE { grid-area: 3 / 3; }
 
-.bp-exped-launch > summary { color: var(--gold); }
+.bp-act.bp-go { justify-content: center; text-align: center; margin-top: 8px; }
+.bp-act.bp-go:not(:disabled) { background: var(--gold); color: var(--bg-panel-solid); font-weight: 700; }
+.bp-act.bp-go:hover:not(:disabled) { background: var(--gold-bright); }
+
+/* Elenchi lunghi divisi per regno. */
+.bp-owner { margin: 6px 0; }
+.bp-owner > summary { cursor: pointer; padding: 7px 4px; color: var(--gold); border-bottom: 1px solid var(--rule); }
+.bp-owner > .bp-act { margin-top: 6px; }
+.bp-owner > .bp-owner { margin-left: 10px; }
 
 .bp-exped {
     margin: 8px 0;

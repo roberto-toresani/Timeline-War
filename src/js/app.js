@@ -44,7 +44,26 @@ document.addEventListener('DOMContentLoaded', () => {
     // closure; `container` esiste già al momento della CHIAMATA (init in poi).
     function mapSvg() {
         const c = container || document.getElementById('svg-container');
-        return c ? c.querySelector('svg') : null;
+        return c ? (c.querySelector('svg.map-world') || c.querySelector('svg')) : null;
+    }
+
+    // MONDO CONTINUO (2026-12-25): l'<svg> della mappa sta DENTRO un <svg
+    // class="map-view"> che porta il viewBox. Quando la vista scavalca il bordo,
+    // wireMapZoom accende un <use> della mappa intera spostato di WORLD_W: una
+    // copia viva (pedine, colori, nebbia) senza id doppi e senza nodi in più nel
+    // DOM. Tutto il resto del codice continua a lavorare sulla mappa vera.
+    const WORLD_W = 1200;
+    function wrapWorld(svg) {
+        const view = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        view.setAttribute('class', 'map-view');
+        svg.classList.add('map-world');
+        svg.removeAttribute('viewBox');
+        svg.style.width = WORLD_W + 'px';
+        svg.style.height = '575px';
+        svg.style.overflow = 'visible';
+        svg.parentNode.insertBefore(view, svg);
+        view.appendChild(svg);
+        return view;
     }
     const nameDisplay = document.getElementById('province-name');
     const gameNameDisplay = document.getElementById('p-name');
@@ -726,8 +745,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const svg = container.querySelector('svg');
         if (!svg) return;
 
-        svg.style.width = '100%';
-        svg.style.height = '100%';
+        const view = wrapWorld(svg);
 
         // Vestizione "carta antica": mare, grana, alone costiero (js/map-decor.js).
         if (window.MapDecor) MapDecor.decorate(svg);
@@ -750,10 +768,10 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         // ViewBox della mappa mondiale (MapChart world map).
-        svg.setAttribute('viewBox', '0 0 1200 575');
-        svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+        view.setAttribute('viewBox', '0 0 1200 575');
+        view.setAttribute('preserveAspectRatio', 'xMidYMid meet');
 
-        wireMapZoom(svg);
+        wireMapZoom(view, svg);
 
         // Simboli-risorsa e simboli-figura disponibili subito (li usano anche i chip della palette).
         injectResourceDefs(svg);
@@ -1234,6 +1252,8 @@ document.addEventListener('DOMContentLoaded', () => {
             ['South_Tyrol', 'Styria'], ['Skopia', 'Western_Thrace'],
             // lembo di contatto in Lapponia, geograficamente impossibile
             ['Trondelag', 'Oulu'],
+            // col nord accorciato (2026-12-25) lo stretto dei Tartari è diventato un filo
+            ['Amur', 'Sakhalin'],
             // punte che si sfiorano — Asia, Africa, Americhe
             ['Armenia', 'Erzurum'], ['Hedjaz', 'Palestine'], ['Aktobe', 'Ufa'],
             ['Aktobe', 'Khiva'], ['Dzungaria', 'Fergana'], ['Fergana', 'Pashtunistan'],
@@ -3163,7 +3183,8 @@ document.addEventListener('DOMContentLoaded', () => {
     // Zoom (rotella) + pan (trascinamento) manipolando il viewBox del root <svg>.
     // Approccio "mappa di gioco": la mappa riempie sempre la cornice (niente scrollbar),
     // lo zoom punta verso il cursore e il pan sposta la vista senza uscire dai confini.
-    function wireMapZoom(svg) {
+    // `svg` è la cornice col viewBox, `world` la mappa vera (vedi wrapWorld).
+    function wireMapZoom(svg, world) {
         const wrapper = document.getElementById('map-wrapper');
         if (!wrapper) return;
 
@@ -3179,49 +3200,99 @@ document.addEventListener('DOMContentLoaded', () => {
         const MAX_ZOOM = 60;
         const DRAG_THRESHOLD = 4;  // px prima di considerarlo un vero trascinamento
 
-        // Bounding box dei soli territori: serve a scartare i margini vuoti (oceano)
-        // che l'SVG di MapChart lascia intorno alle terre emerse.
-        function landBBox() {
-            let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-            provincePaths(svg).forEach(p => {
-                let b; try { b = p.getBBox(); } catch (e) { return; }
-                if (!b || (!b.width && !b.height)) return;
-                if (b.x < minX) minX = b.x;
-                if (b.y < minY) minY = b.y;
-                if (b.x + b.width > maxX) maxX = b.x + b.width;
-                if (b.y + b.height > maxY) maxY = b.y + b.height;
-            });
-            if (minX === Infinity) return { x: 0, y: 0, w: 1200, h: 575 };
-            return { x: minX, y: minY, w: maxX - minX, h: maxY - minY };
-        }
+        // Quanto si vede da nord a sud: dai ghiacci alla Terra del Fuoco. In
+        // larghezza non c'è limite: il mondo gira (normX).
+        const TOP = -22, BOTTOM = 540;
 
-        // Vista "tutto il mondo": bbox delle terre + piccolo margine, allargato per
-        // combaciare con l'aspetto della cornice -> la mappa riempie il riquadro senza
-        // bande vuote sopra/sotto. Allarga soltanto (non taglia mai) i territori.
+        // Vista "tutto il mondo": un giro intero, mai di più (se no la stessa
+        // provincia si vedrebbe due volte). `y0`/`y1` sono i limiti del pan.
+        // I pannelli della plancia spostano il centro nella fascia libera.
         function computeBaseViewBox() {
-            const b = landBBox();
-            const pad = 0.02;
-            let x = b.x - b.w * pad, y = b.y - b.h * pad;
-            let w = b.w * (1 + 2 * pad), h = b.h * (1 + 2 * pad);
-            // Allarga la vista di quanto coprono i pannelli, in modo che le terre
-            // restino tutte nella fascia centrale visibile (e che il pan possa
-            // comunque portare una provincia di bordo al centro).
-            const usable = Math.max(0.2, 1 - insets.left - insets.right);
-            if (insets.left || insets.right) {
-                const nw = w / usable;
-                x -= nw * insets.left;
-                w = nw;
-            }
             const frameAR = (wrapper.clientWidth || 1) / (wrapper.clientHeight || 1);
-            const vbAR = w / h;
-            if (vbAR < frameAR) {
-                const nw = h * frameAR; x -= (nw - w) / 2; w = nw;
-            } else {
-                const nh = w / frameAR; y -= (nh - h) / 2; h = nh;
-            }
-            return { x, y, w, h };
+            const w = WORLD_W, h = w / frameAR;
+            const x = w / 2 - w * (insets.left + (1 - insets.left - insets.right) / 2);
+            const extra = Math.max(0, h - (BOTTOM - TOP)) / 2;
+            const y0 = TOP - extra * 0.7, y1 = BOTTOM + extra * 1.3;   // meno ghiaccio, più oceano
+            return { x, y: (y0 + y1) / 2 - h / 2, w, h, y0, y1 };
         }
 
+        // Le due copie della mappa, di fianco e SOTTO quella vera. Senza href
+        // non costano niente; si accendono solo quando la vista passa il bordo.
+        const copies = [-1, 1].map(k => {
+            const use = document.createElementNS(SVG_NS, 'use');
+            use.setAttribute('class', 'map-copy');
+            use.setAttribute('x', k * WORLD_W);
+            svg.insertBefore(use, svg.firstChild);
+            return { k, use, on: false };
+        });
+        function drawViewBox() {
+            svg.setAttribute('viewBox', vb.x + ' ' + vb.y + ' ' + vb.w + ' ' + vb.h);
+            copies.forEach(c => {
+                const on = c.k < 0 ? vb.x < 0 : vb.x + vb.w > WORLD_W;
+                if (on === c.on) return;
+                c.on = on;
+                if (on) c.use.setAttribute('href', '#' + world.id);
+                else c.use.removeAttribute('href');
+            });
+        }
+
+        // Il centro della vista resta sempre nel mondo vero (0..WORLD_W). Un
+        // gesto in corso si sposta con lei, così la mappa non fa salti.
+        function normX() {
+            const k = -Math.floor((vb.x + vb.w / 2) / WORLD_W) * WORLD_W;
+            if (!k) return;
+            vb.x += k;
+            startVBx += k;
+            if (touchPan) touchPan.vbx += k;
+            if (live) live.vb0.x += k;
+        }
+        // Un punto letto dallo schermo può venire dal giro prima (il viewBox si
+        // riscrive a fotogrammi): lo riporta accanto alla vista di adesso.
+        function nearView(p) {
+            if (p) p.x += Math.round((vb.x + vb.w / 2 - p.x) / WORLD_W) * WORLD_W;
+            return p;
+        }
+
+        /* CLIC E PASSAGGIO DEL MOUSE SULLE COPIE. Dentro un <use> l'evento
+           arriva alla copia, non alla provincia: si cerca la provincia sotto il
+           punto e le si gira l'evento, con le coordinate dello schermo intatte. */
+        let copyHover = null;
+        function provinceUnder(e) {
+            const p = cursorUserPoint(e);
+            if (!p) return null;
+            const x = p.x - Math.floor(p.x / WORLD_W) * WORLD_W;
+            return provincePaths(world).find(el => {
+                const b = el.getBBox();
+                return x >= b.x && x <= b.x + b.width && p.y >= b.y && p.y <= b.y + b.height &&
+                    pointInPath(el, x, p.y);
+            }) || null;
+        }
+        const forward = (el, type, e, bubbles) => el.dispatchEvent(new MouseEvent(type, {
+            bubbles, cancelable: true, view: window, clientX: e.clientX, clientY: e.clientY,
+            button: e.button, buttons: e.buttons, ctrlKey: e.ctrlKey, shiftKey: e.shiftKey,
+            altKey: e.altKey, metaKey: e.metaKey
+        }));
+        const onCopy = e => copies.some(c => c.on && c.use === e.target);
+        ['click', 'contextmenu'].forEach(type => svg.addEventListener(type, e => {
+            if (!onCopy(e)) return;
+            const el = provinceUnder(e);
+            if (!el) return;
+            e.stopPropagation();
+            if (!forward(el, type, e, true)) e.preventDefault();
+        }));
+        function hoverCopy(el, e) {
+            if (el === copyHover) return;
+            if (copyHover) forward(copyHover, 'mouseleave', e, false);
+            copyHover = el;
+            if (el) forward(el, 'mouseenter', e, false);
+        }
+        svg.addEventListener('mousemove', e => {
+            hoverCopy(onCopy(e) && !dragging ? provinceUnder(e) : null, e);
+            if (copyHover) forward(copyHover, 'mousemove', e, false);
+        });
+        svg.addEventListener('mouseleave', e => hoverCopy(null, e));
+
+        let dragging = false, startVBx = 0, touchPan = null;   // letti da normX e dalle copie
         let base = computeBaseViewBox();
         let vb = { x: base.x, y: base.y, w: base.w, h: base.h };
 
@@ -3236,7 +3307,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 svg.classList.remove('map-interacting');
                 live = null;
             }
-            svg.setAttribute('viewBox', vb.x + ' ' + vb.y + ' ' + vb.w + ' ' + vb.h);
+            drawViewBox();
         }
 
         /* --------------------------------------------------------------
@@ -3316,7 +3387,7 @@ document.addEventListener('DOMContentLoaded', () => {
             // questo ridisegno costa un terzo; quello pieno arriva al rilascio
             svg.classList.add('map-interacting');
             svg.style.transform = '';
-            svg.setAttribute('viewBox', vb.x + ' ' + vb.y + ' ' + vb.w + ' ' + vb.h);
+            drawViewBox();
             live.vb0 = { x: vb.x, y: vb.y, w: vb.w, h: vb.h };
             live.a *= s; live.d *= s;
         }
@@ -3355,14 +3426,13 @@ document.addEventListener('DOMContentLoaded', () => {
             }, 140);
         }
 
-        // Non uscire mai dai confini della vista intera.
+        // In verticale non si esce dal mondo; in orizzontale si gira.
         function clampPan() {
             if (vb.w > base.w) vb.w = base.w;
             if (vb.h > base.h) vb.h = base.h;
-            if (vb.x < base.x) vb.x = base.x;
-            if (vb.y < base.y) vb.y = base.y;
-            if (vb.x + vb.w > base.x + base.w) vb.x = base.x + base.w - vb.w;
-            if (vb.y + vb.h > base.y + base.h) vb.y = base.y + base.h - vb.h;
+            if (vb.y < base.y0) vb.y = base.y0;
+            if (vb.y + vb.h > base.y1) vb.y = base.y1 - vb.h;
+            normX();
         }
 
         // Frazioni della larghezza della mappa coperte dai pannelli fissi della
@@ -3398,18 +3468,32 @@ document.addEventListener('DOMContentLoaded', () => {
         // Usato dalla plancia per aprire il gioco gia' sul regno del giocatore.
         function fitToProvinces(ids) {
             if (!ids || !ids.length) return false;
-            let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+            let minY = Infinity, maxY = -Infinity;
+            const spans = [];
             ids.forEach(id => {
                 const p = document.getElementById(id);
                 if (!p) return;
                 let b; try { b = p.getBBox(); } catch (e) { return; }
                 if (!b || (!b.width && !b.height)) return;
-                if (b.x < minX) minX = b.x;
+                // Chi scavalca il bordo (Alaska, Figi) ha un riquadro largo
+                // quanto il mondo: vale il suo corpo principale.
+                if (b.width > WORLD_W / 3) {
+                    const m = mainBodyBBox(p);
+                    if (m) b = { x: m.x, y: m.y, width: m.w, height: m.h };
+                }
+                spans.push([b.x, b.x + b.width]);
                 if (b.y < minY) minY = b.y;
-                if (b.x + b.width > maxX) maxX = b.x + b.width;
                 if (b.y + b.height > maxY) maxY = b.y + b.height;
             });
-            if (minX === Infinity) return false;
+            if (!spans.length) return false;
+            // Il mondo gira: il regno comincia dopo il vuoto più largo.
+            spans.sort((p, q) => p[0] - q[0]);
+            let end = spans[0][1], gap = -Infinity, minX = spans[0][0], maxX;
+            spans.forEach(s => {
+                if (s[0] - end > gap && s !== spans[0]) { gap = s[0] - end; minX = s[0]; maxX = end + WORLD_W; }
+                end = Math.max(end, s[1]);
+            });
+            if (spans[0][0] + WORLD_W - end >= gap) { minX = spans[0][0]; maxX = end; }
 
             lastFit = ids.slice();
             const pad = 0.25;                      // respiro attorno al regno
@@ -3469,7 +3553,7 @@ const OFF_MAP = '#board-rail, #map-leaderboard, #map-order-hud, #map-deploy-hud,
         wrapper.addEventListener('wheel', (e) => {
             if (offMap(e)) return;
             e.preventDefault();
-            const p = cursorUserPoint(e);
+            const p = nearView(cursorUserPoint(e));
             if (!p) return;
             const minW = base.w / MAX_ZOOM;
             const factor = e.deltaY < 0 ? 1 / 1.15 : 1.15; // su = zoom in
@@ -3487,8 +3571,8 @@ const OFF_MAP = '#board-rail, #map-leaderboard, #map-order-hud, #map-deploy-hud,
 
         // Pan con trascinamento. Attivo solo oltre una soglia, altrimenti il click
         // resta una normale selezione di provincia.
-        let dragging = false, moved = false;
-        let startClientX = 0, startClientY = 0, startVBx = 0, startVBy = 0;
+        let moved = false;
+        let startClientX = 0, startClientY = 0, startVBy = 0;
 
         wrapper.addEventListener('mousedown', (e) => {
             if (e.button !== 0) return; // solo tasto sinistro
@@ -3534,7 +3618,7 @@ const OFF_MAP = '#board-rail, #map-leaderboard, #map-order-hud, #map-deploy-hud,
         // provincia (il browser genera il click da sé solo se il dito non si è
         // mosso). `touch-action: none` su #map-wrapper (style.css) toglie al
         // browser lo scroll e lo zoom della pagina.
-        let touchPan = null;     // { x, y, vbx, vby, moved }
+        // touchPan = { x, y, vbx, vby, moved }, dichiarato in cima
         let pinch = null;        // { dist, w, h }
 
         function touchMid(t0, t1) {
@@ -3561,7 +3645,7 @@ const OFF_MAP = '#board-rail, #map-leaderboard, #map-order-hud, #map-deploy-hud,
                 e.preventDefault();
                 liveBegin();
                 const mid = touchMid(e.touches[0], e.touches[1]);
-                const p = live ? liveUserPoint(mid) : cursorUserPoint(mid);
+                const p = nearView(live ? liveUserPoint(mid) : cursorUserPoint(mid));
                 if (!p) return;
                 const minW = base.w / MAX_ZOOM;
                 const ratio = pinch.dist / touchDist(e.touches[0], e.touches[1]);
@@ -7387,13 +7471,14 @@ const OFF_MAP = '#board-rail, #map-leaderboard, #map-order-hud, #map-deploy-hud,
 
     function clearTargets() {
         markedTargets.forEach(p =>
-            p.classList.remove('order-clickable', 'order-spy'));
+            p.classList.remove('order-clickable', 'order-spy', 'order-far', 'order-far-mov'));
         markedTargets = [];
         const layer = document.querySelector('#order-marks');
         if (layer) layer.textContent = '';
     }
 
-    function markTargets(fromId, ids, kind) {
+    // `lieve`: mete a decine (un Veliero) — contorno via classe CSS, niente retino.
+    function markTargets(fromId, ids, kind, lieve) {
         clearTargets();
         const svg = mapSvg();
         if (!svg) return;
@@ -7439,7 +7524,8 @@ const OFF_MAP = '#board-rail, #map-leaderboard, #map-order-hud, #map-deploy-hud,
             const k = (v && v.kind) || kind;
             const p = document.getElementById(id);
             if (!p || p === from) return;
-            paintHatch(layer, p, k === 'sposta' ? 'sposta' : 'attacca');
+            if (lieve) p.classList.add(k === 'sposta' ? 'order-far-mov' : 'order-far');
+            else paintHatch(layer, p, k === 'sposta' ? 'sposta' : 'attacca');
             p.classList.add('order-clickable');
             markedTargets.push(p);
         });
@@ -7591,6 +7677,12 @@ const OFF_MAP = '#board-rail, #map-leaderboard, #map-order-hud, #map-deploy-hud,
         return validi.length;
     }
 
+    // Un giro del mondo in pixel dello schermo, allo zoom di adesso.
+    function worldPx() {
+        const svg = mapSvg(), m = svg && svg.getScreenCTM();
+        return m ? m.a * WORLD_W : 0;
+    }
+
     // Posizione della provincia in pixel dentro #map-wrapper: serve alla plancia
     // per ancorare il cursore di schieramento HTML sopra la mappa. In pixel e non
     // in coordinate SVG apposta — l'overlay è HTML, non entra nel viewBox.
@@ -7611,11 +7703,18 @@ const OFF_MAP = '#board-rail, #map-leaderboard, #map-order-hud, #map-deploy-hud,
             px = ctm.a * a.x + ctm.c * a.y + ctm.e;
             py = ctm.b * a.x + ctm.d * a.y + ctm.f;
         }
+        // Mondo continuo: se la provincia vera è fuori dalla cornice può vedersi
+        // la sua copia, un giro più in là.
+        const giro = worldPx();
+        let dx = 0;
+        if (giro) [-giro, giro].forEach(g => {
+            if ((px < w.left || px > w.right) && px + g >= w.left && px + g <= w.right) dx = g;
+        });
         return {
-            x: px - w.left,
+            x: px + dx - w.left,
             y: py - w.top,
             w: b.width, h: b.height,
-            visible: b.right > w.left && b.left < w.right && b.bottom > w.top && b.top < w.bottom
+            visible: b.right + dx > w.left && b.left + dx < w.right && b.bottom > w.top && b.top < w.bottom
         };
     }
 
@@ -8492,6 +8591,7 @@ const OFF_MAP = '#board-rail, #map-leaderboard, #map-order-hud, #map-deploy-hud,
         fitToProvinces(ids) { return mapView ? mapView.fitToProvinces(ids) : false; },
         setViewInsets(left, right) { if (mapView) mapView.setInsets(left, right); },
         resetView() { if (mapView) mapView.resetView(); },
+        worldPx,
         mapReady: () => !!mapView,
 
         // --- NEBBIA ---
