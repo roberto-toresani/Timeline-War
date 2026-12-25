@@ -6854,7 +6854,8 @@ const OFF_MAP = '#board-rail, #map-leaderboard, #map-order-hud, #map-deploy-hud,
         // che non dice che è successo qualcosa di grosso — regola dell'utente:
         // il giocatore non deve rischiare di non accorgersene.
         crociata: 'La Crociata — l’oste giunge in Terra Santa',
-        mongoli: 'Cronaca delle steppe — l’Orda'
+        mongoli: 'Cronaca delle steppe — l’Orda',
+        natale: 'Un messaggio di festa a tutti i regni'
     };
 
     // UN REGNO È COMPATTO IN UN'UNICA FEDE (regola dell'utente, generalizzata):
@@ -7053,8 +7054,14 @@ const OFF_MAP = '#board-rail, #map-leaderboard, #map-order-hud, #map-deploy-hud,
             }
         };
         function onKey(e) {
-            if (e.key === 'Escape' || e.key === 'Enter') { e.preventDefault(); close(e.key === 'Enter'); }
+            if (e.key === 'Escape' || e.key === 'Enter') {
+                e.preventDefault();
+                // Con un bottone suo (`okLabel`, es. Riscatta) si agisce solo cliccandolo.
+                if (e.key === 'Enter' && info.okLabel) return;
+                close(e.key === 'Enter');
+            }
         }
+        if (info.okLabel) wrap.querySelector('.uf-ok').textContent = info.okLabel;
         wrap.querySelector('.uf-ok').addEventListener('click', () => close(true));
         wrap.querySelector('.uf-x').addEventListener('click', () => close());
         if (info.onOk) wrap.querySelector('.uf-x').title = 'Chiudi (resta da leggere)';

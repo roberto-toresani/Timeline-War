@@ -96,6 +96,7 @@
   localStorage `risiko_letti_<id>` (impronta `noticeKey`) e `flushAcks` la porta sul record al proprio turno.
 - Le non lette restano per il ciclo in corso e quello prima, poi le pota `pruneReadNotices` (game-actions.js).
 - Avviso nuovo → aggiungilo a `collectUpdates` (e a `NOTICE_LISTS` se ha una lista sua), mai un pop-up automatico.
+- **Doni** (`DONI` in game-actions.js, `openGift` in plancia): regalo dell'admin a tutti i regni umani online, si prende solo con «Riscatta» nel proprio turno, una volta (`player.doni`), fino a `fine`. Il primo: Natale 2026, 2 reclute + 200 monete.
 - In vista semplice da telefono la rail resta con la sola pillola 📣.
 
 ## Vista da telefono / mobile

@@ -3462,6 +3462,36 @@
     // punto che muta lo stato: da qui arrivano gratis il salvataggio, il `prov`
     // per il registro che rispetta la nebbia, e il fatto che l'IA e il giocatore
     // usino la stessa strada.
+    // ---------- DONI (regola dell'utente, Natale 2026) ----------
+    // Un dono dell'admin a tutti i regni umani della partita ONLINE. Sta nel codice,
+    // non nello stato: compare da sé in 📣 Aggiornamenti e chi lo riscatta lascia
+    // l'id in `player.doni`, così vale una volta sola. Dopo `fine` sparisce.
+    const DONI = [{
+        id: 'natale-2026', reclute: 2, monete: 200, fine: Date.UTC(2027, 0, 31, 23),
+        titolo: 'Buon Natale!',
+        testo: 'Per una notte tacciono le armi e in tutte le corti si accendono i fuochi. ' +
+            'Tanti auguri di buon Natale a te e al tuo regno!\n\nSotto l\'albero trovi 2 soldati e 200 monete.',
+        scadenza: 'Si può riscattare fino al 31 gennaio.'
+    }];
+    function giftsFor(player) {
+        const online = typeof MultiplayerSync !== 'undefined' && MultiplayerSync.isConfigured;
+        if (!online || !player || player.bot || player.eliminato) return [];
+        return DONI.filter(d => Date.now() < d.fine)
+            .map(d => Object.assign({ riscosso: (player.doni || []).includes(d.id) }, d));
+    }
+    function claimGift(player, id) {
+        const turnErr = requireTurn(player); if (turnErr) return turnErr;
+        const d = giftsFor(player).find(x => x.id === id);
+        if (!d) return fail('Questo dono non è più disponibile.');
+        if (d.riscosso) return fail('Hai già riscattato questo dono.');
+        player.doni = (player.doni || []).concat(id);
+        player.monete = (player.monete || 0) + d.monete;
+        player.recluteDaSchierare = (player.recluteDaSchierare || 0) + d.reclute;
+        E().refresh();
+        E().save();
+        return done('Dono riscattato: +' + d.reclute + ' soldati fra le reclute libere e +' + d.monete + ' monete.');
+    }
+
     function setTax(player, livello) {
         const turnErr = requireTurn(player); if (turnErr) return turnErr;
         const L = (typeof Popularity !== 'undefined') ? Popularity.TAX_LEVELS : null;
@@ -8753,6 +8783,7 @@
         build, buildWelfare, maintainWelfare, welfareHubs, buildRoad, moveCapital, resolveCapital, recruit, attack, attackTargets,
         destroyMarket, destroyShip,
         // MAGAZZINO E MANUTENZIONE (docs/regole/RISORSE_ECONOMIA.md)
+        giftsFor, claimGift,
         upgradeWarehouse, payUpkeep, payTroopGrain, upkeepPreview, upkeepForecast, warehouseCapOf, applyWarehouseCap,
         maintainKingdom, dormantList, isDormant, hullsOf,
         launchExpedition, expeditionTargets, expeditionLand, steerExpedition, advanceExpeditions,
@@ -8880,6 +8911,7 @@
         moveCapital:   (a) => ({ az: 'sposta-capitale', p: a[1] }),
         upgradeWarehouse: () => ({ az: 'magazzino' }),
         payUpkeep:     () => ({ az: 'manutenzione' }),
+        claimGift:     (a) => ({ az: 'dono', id: a[1] }),
         payTroopGrain: (a) => ({ az: a[1] === 'bestiame' ? 'nutri-cavalieri' : 'sfama-truppe' }),
         tradeWithBank: (a) => ({ az: 'banca', dai: a[1], prendi: a[2], n: a[3] }),
         sendSpy:       (a) => ({ az: 'spia', p: a[1] }),

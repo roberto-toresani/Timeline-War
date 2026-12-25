@@ -69,7 +69,7 @@ document.addEventListener('DOMContentLoaded', () => {
         'sendCorps', 'recallCorps', 'corpsAttack', 'showFront', 'hideFront',
         'resolveConquest', 'resolveCapital', 'launchExpedition', 'expeditionLand',
         'steerExpedition', 'sendSpy', 'setTax',
-        'setCityTax', 'demolishCity', 'specializeCity', 'donateCity', 'tradeWithBank', 'proposeTrade', 'acceptTrade',
+        'claimGift', 'setCityTax', 'demolishCity', 'specializeCity', 'donateCity', 'tradeWithBank', 'proposeTrade', 'acceptTrade',
         'refuseTrade', 'cancelTrade', 'proposePact', 'requestDissolve', 'acceptPact', 'declinePact', 'breakPact', 'seaContact',
         'grantAttack', 'askReinforcements', 'cancelHelp', 'upgradeWarehouse', 'payUpkeep', 'payTroopGrain',
         'proposeRoute', 'acceptRoute', 'declineRoute', 'withdrawRoute', 'cancelRoute', 'setRouteRaid',
@@ -9842,6 +9842,15 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         });
 
+        // Doni dell'admin (GameActions.DONI): da leggere finché non li si riscatta.
+        GA().giftsFor(player).forEach(d => push({
+            key: 'dono|' + d.id, turno: turn, ico: '🎁', cat: d.riscosso ? 'Dono riscattato' : 'Un dono per te',
+            text: d.titolo + ' ' + d.reclute + ' soldati e ' + d.monete + ' monete' +
+                (d.riscosso ? ', già riscattati.' : ' da riscattare.'),
+            letto: d.riscosso,
+            apri: () => openGift(d.id)
+        }));
+
         // Proposte di patto: restano finché non si risponde.
         (player.pattiProposte || []).forEach(o => {
             if (!o || pactAnswered.has(o.id)) return;
@@ -9952,6 +9961,23 @@ document.addEventListener('DOMContentLoaded', () => {
         list.querySelectorAll('.bu-item').forEach((row, i) => {
             row.querySelector('.bu-item-cat').textContent = items[i].cat;
             row.querySelector('.bu-item-text').textContent = items[i].text;
+        });
+    }
+
+    // Il dono si prende SOLO col bottone «Riscatta», e solo nel proprio turno
+    // (online si scrive la partita soltanto allora).
+    function openGift(id) {
+        const player = currentPlayer();
+        const d = player && GA().giftsFor(player).find(x => x.id === id);
+        if (!d || !R.showFoundation) return;
+        const puo = !d.riscosso && isPlaying(player) && ownsBoard(player);
+        R.showFoundation({
+            tipo: 'natale', anno: yearAt(), regno: player.name,
+            titolo: d.titolo, testo: d.testo,
+            nota: d.riscosso ? 'Dono già riscattato.'
+                : (puo ? '' : 'Potrai riscattarlo nel tuo turno. ') + d.scadenza,
+            okLabel: puo ? '🎁 Riscatta' : 'Chiudi',
+            onOk: puo ? () => { const p = currentPlayer(); if (p) run(GA().claimGift(p, id)); } : undefined
         });
     }
 

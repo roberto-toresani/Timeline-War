@@ -506,6 +506,7 @@ svg path.haze {
 /* La leva degli obiettivi (§10): sono uomini che accorrono per un'impresa
    compiuta — verde d'alloro, non l'oro di chi comanda da fuori. */
 #ui-foundation .uf-scroll.uf-leva { --kingdom: #3f6b3a; }
+#ui-foundation .uf-scroll.uf-natale { --kingdom: #a3262a; }
 #ui-foundation .uf-scroll.uf-conquistaSubita { --kingdom: #8b1f1f; }
 
 #ui-foundation .uf-text {
