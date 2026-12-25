@@ -48,7 +48,10 @@
         NOTICE_LISTS.forEach(k => {
             const l = player[k];
             if (!Array.isArray(l) || !l.length) return;
-            const tenuti = l.filter(a => !a || !a.letto || !(typeof a.turno === 'number' && a.turno < soglia)
+            // Le NON lette restano finché 📣 Aggiornamenti le mostra: il ciclo in
+            // corso e quello prima. Oltre, nessuno le vedrebbe più.
+            const vecchia = Math.floor((R().turn() - 1) / 10) * 10 + 1 - 10;
+            const tenuti = l.filter(a => !a || !(typeof a.turno === 'number' && a.turno < (a.letto ? soglia : vecchia))
                 || (k === 'pattiAvvisi' && (a.tipo === 'tradito' || a.tipo === 'rotto')));
             if (tenuti.length !== l.length) player[k] = tenuti;
         });
@@ -3903,7 +3906,7 @@
         player.politica = P.drift(prima);
 
         // Il ritorno NON fa una pergamena a sé: lo ricorda soltanto, e lo dice
-        // il pop-up «Il Consiglio si riunisce» (showPendingCouncil in
+        // l'avviso «Il Consiglio si riunisce» (councilNotice in
         // player-board.js) insieme alla convocazione. Due finestre per la stessa
         // riunione sarebbero una di troppo.
         player.politicaRitorno = (prima === player.politica) ? null
@@ -6581,7 +6584,7 @@
             // AVVISO DI CONQUISTA SUBITA: chi perde una provincia deve saperlo,
             // anche se l'attacco è arrivato nel turno di un altro (o di un bot) e
             // lui non c'era. Resta in coda sul suo record finché la plancia non
-            // srotola la pergamena (player-board.showPendingConquisteSubite).
+            // la mostra in 📣 Aggiornamenti e il giocatore non la spunta.
             // Si scrive qui, nell'unica porta della conquista, quindi vale per
             // terra, sbarco, spedizione ed editto. I bot non leggono: niente coda.
             let avviso = null;
@@ -7290,7 +7293,7 @@
     }
 
     // Il naufragio si scopre all'apertura del proprio turno, con la pergamena
-    // (player-board.showPendingWrecks): la mappa — e il mare — non cambiano mai di
+    // (player-board, 📣 Aggiornamenti): la mappa — e il mare — non cambiano mai di
     // nascosto. Coda potata come gli editti, così un regno che non apre la plancia
     // non si trascina dietro cinquanta avvisi.
     const WRECK_MAX = 12;

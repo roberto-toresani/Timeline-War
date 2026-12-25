@@ -555,15 +555,51 @@ body.spectating #map-wrapper { box-shadow: inset 0 0 0 2px var(--gold-edge); }
 /* Le notizie brutte (terre cadute, tradimenti) si fanno notare. */
 .bu-item.bad .bu-item-cat { color: var(--danger); }
 
-/* Non letta: il pop-up d'inizio turno non è mai comparso. Si può aprire col
-   clic — pallino d'oro accanto alla categoria e sfondo al passaggio. */
-.bu-item.unread { cursor: pointer; }
+/* Ogni voce si apre col clic. DA LEGGERE = barra d'oro (rossa se è una brutta
+   notizia): si spunta solo con «Così sia» nella pergamena. */
+.bu-item { cursor: pointer; }
+.bu-item:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
+.bu-item.unread {
+    background: rgba(255, 255, 255, .05);
+    box-shadow: inset 3px 0 0 var(--gold);
+    padding-left: 10px;
+}
+.bu-item.unread.bad { box-shadow: inset 3px 0 0 var(--danger); }
+.bu-item:not(.unread) { opacity: .7; }
 .bu-item.unread .bu-item-cat::after {
     content: ' \2022';
     color: var(--gold);
 }
 .bu-item.unread .bu-item-text { color: var(--parchment); }
-.bu-item.unread:hover { background: rgba(255, 255, 255, .06); }
+.bu-item:hover { background: rgba(255, 255, 255, .1); opacity: 1; }
+.bu-sec {
+    padding: 6px 6px 4px;
+    color: var(--parchment-dim);
+    font-size: .64rem;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+}
+/* Il richiamo: niente si apre più da sé, quindi il numero deve farsi vedere. */
+#board-updates.has-unread { border-color: var(--gold-bright); }
+/* La testata è stretta: con notizie da leggere il numero prende il posto del ciclo. */
+.bu-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#board-updates.has-unread .bu-cycle { display: none; }
+/* Nell'elenco basta l'inizio: il testo intero è nella pergamena. */
+.bu-item-text {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 4;
+    line-clamp: 4;
+    overflow: hidden;
+}
+#board-updates.has-unread .bu-count { background: var(--danger); color: #fff; }
+#board-updates.closed.has-unread { animation: bu-richiamo 1.8s ease-in-out infinite; }
+@keyframes bu-richiamo {
+    50% { box-shadow: 0 0 0 4px rgba(214, 178, 94, .45), 0 3px 12px rgba(0, 0, 0, .45); }
+}
+@media (prefers-reduced-motion: reduce) {
+    #board-updates.closed.has-unread { animation: none; }
+}
 
 .dock-btn {
     position: relative;
@@ -3732,9 +3768,16 @@ body.mobile-lite #board-main #map-wrapper {
 }
 body.mobile-lite #board-right,
 body.mobile-lite #board-right-tab,
-body.mobile-lite #board-rail,
 body.mobile-lite #map-border-key,
 body.mobile-lite #bp-costs-pop { display: none !important; }
+
+/* Della rail resta 📣 Aggiornamenti: è l'unico posto dove arrivano le notizie. */
+body.mobile-lite #board-dock { display: none; }
+body.mobile-lite.lite-build #board-rail { display: none; }
+body.mobile-lite #board-rail { width: min(270px, calc(100% - 20px)); }
+body.mobile-lite #board-updates:not(.closed) { flex: 0 1 auto; max-height: 60%; }
+body.mobile-lite #board-updates.closed .bu-head { min-width: 44px; min-height: 40px; justify-content: center; }
+body.mobile-lite .bu-list { padding-bottom: 8px; }
 
 /* --- il foglio 👑 Corona: tutta la scena, una colonna che scorre ---
    L'unico foglio raggiungibile da telefono (bottone 👑 della barra). */

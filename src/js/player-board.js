@@ -662,7 +662,7 @@ document.addEventListener('DOMContentLoaded', () => {
             // I bot rispondono a chi li nomina in chat (solo il browser che li muove).
             handleIncomingChat(chatMessages);
             const p = currentPlayer();
-            if (p) renderChat(p);
+            if (p) { renderChat(p); renderUpdates(p); }   // le lettere del Papa stanno anche lì
         });
     }
 
@@ -1601,7 +1601,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // giocatore vero: la mia board ne aveva segnato `letto`/`cronacheFatte` e
     // salvato. Col PROPRIO link (`invitePinned`) o su un regno che nessun
     // giocatore ha preso (solitaria, o regno che gioca davvero l'admin) si
-    // consuma come prima. Ogni showPendingXXX passa di qui.
+    // consuma come prima. Le spunte di 📣 Aggiornamenti passano di qui.
     // Il regno è di un giocatore se l'admin l'ha affidato a lui (🔗 Player,
     // `controllo`) — vale da subito, anche prima che il giocatore apra il link —
     // oppure se la presenza dice che qualcuno l'ha preso.
@@ -6909,304 +6909,6 @@ document.addEventListener('DOMContentLoaded', () => {
         }));
     }
 
-    // ---------- editti dell'admin (GameActions.decree) ----------
-    // L'admin interviene fuori dal turno del giocatore: truppe che partono per la
-    // crociata, province che cambiano padrone, carestie. Il giocatore lo scopre
-    // QUI, all'apertura del proprio turno, con la stessa pergamena delle
-    // fondazioni. Non appena l'ha vista si segna `letto` e si salva: un editto si
-    // srotola una volta sola, ma finché non lo si è visto resta in coda anche
-    // dopo un ricaricamento della pagina.
-    function showPendingEditti(player) {
-        const attesa = (player.editti || []).filter(e => !e.letto);
-        if (!attesa.length || !R.showFoundation) return;
-        // Solo nel proprio turno: mentre si guardano giocare gli altri l'editto
-        // interromperebbe la partita di qualcun altro.
-        if (!isPlaying(player)) return;
-        if (!ownsBoard(player)) return;
-
-        attesa.forEach(e => { e.letto = true; });
-        R.save();
-
-        // Più editti nello stesso intervallo si leggono in una pergamena sola,
-        // invece di farne comparire una dietro l'altra.
-        const primo = attesa[0];
-        const anno = (typeof Chronicle !== 'undefined' && Chronicle.yearOfTurn)
-            ? Chronicle.yearOfTurn(primo.turno || R.turn())
-            : (primo.turno || R.turn());
-        R.showFoundation({
-            tipo: 'editto',
-            anno,
-            regno: player.name,
-            colore: player.color,
-            titolo: primo.titolo || 'Editto',
-            testo: attesa.map(e => e.testo).filter(Boolean).join('\n\n'),
-            nota: attesa.length > 1 ? attesa.length + ' editti ti attendevano.' : ''
-        });
-    }
-
-    // ---------- messaggi privati del Papa ----------
-    // Il Papa scrive privatamente ai regni; i messaggi viaggiano nella collezione
-    // `chat` (m.papa === true, m.to === nome-regno). Questa funzione li srotola come
-    // una pergamena all'apertura del turno del giocatore legittimo, indipendentemente
-    // dal fatto che l'admin li abbia già visti nella console ✝ (risiko_papa_seen è
-    // solo lo stato lato-admin, non conta qui). Il tracking usa localStorage per
-    // non modificare lo stato condiviso di partita: comodità locale di chi guarda.
-    function showPendingPapaMessages(player) {
-        if (!R.showFoundation) return;
-        if (!isPlaying(player)) return;
-        if (!ownsBoard(player)) return;
-
-        const PAPA = 'Il Papa';
-        // Messaggi privati che il Papa ha mandato A questo regno
-        const papaMsgs = chatMessages.filter(m =>
-            m.papa === true && m.to === player.name
-        );
-        if (!papaMsgs.length) return;
-
-        // Tracking: array di timestamp già mostrati, in localStorage per giocatore
-        const lsKey = 'risiko_papa_msg_' + (player.id || player.name);
-        let seen = [];
-        try { seen = JSON.parse(localStorage.getItem(lsKey) || '[]'); } catch (e) {}
-        const seenSet = new Set(seen);
-
-        // Solo i messaggi non ancora mostrati, e SOLO del ciclo corrente: una
-        // lettera dei cicli passati (o senza data) non srotola più una pergamena
-        // a schermo — resta in Chat (col pallino) e la si legge quando si vuole.
-        // Così l'arretrato del Papa non interrompe il turno 12 decenni dopo.
-        // (regola dell'utente)
-        const curTurn = R.turn ? R.turn() : 0;
-        const cycleFrom = cycleStartTurn(curTurn);
-        const nuovi = papaMsgs.filter(m => {
-            const k = m.ts || m.id || (m.regno + '|' + m.testo);
-            if (seenSet.has(k)) return false;
-            if (!m.turno || m.turno < cycleFrom) return false;
-            return true;
-        });
-        if (!nuovi.length) return;
-
-        // Segna come visti SOLO quelli che srotoliamo: i vecchi restano in Chat.
-        nuovi.forEach(m => {
-            const k = m.ts || m.id || (m.regno + '|' + m.testo);
-            seenSet.add(k);
-        });
-        try { localStorage.setItem(lsKey, JSON.stringify([...seenSet])); } catch (e) {}
-
-        const primo = nuovi[0];
-        // La data è quella in cui il Papa ha scritto (m.turno), non quella di
-        // oggi: una lettera arretrata non deve sembrare di questo turno. (bug
-        // segnalato dall'utente: pergamena del ciclo 2 stampata "1220")
-        const annoTurno = primo.turno || curTurn;
-        const anno = (typeof Chronicle !== 'undefined' && Chronicle.yearOfTurn)
-            ? Chronicle.yearOfTurn(annoTurno)
-            : annoTurno;
-        R.showFoundation({
-            tipo: 'editto',
-            anno,
-            regno: PAPA,
-            colore: '#7a3a9a',  // viola papale — lo stesso usato nel canale PAPA_CHAN
-            titolo: nuovi.length > 1
-                ? 'Il Santo Padre ti scrive (' + nuovi.length + ' lettere)'
-                : 'Il Santo Padre ti scrive',
-            testo: nuovi.map(m => m.testo || m.msg || '').filter(Boolean).join('\n\n'),
-            nota: ''
-        });
-    }
-
-    // ---------- eventi storici (js/events.js) ----------
-    // Crociata bandita, orda in arrivo, peste, guerra dichiarata: game-actions
-    // (applyEvents/tickEvents via ctx.notify) lascia l'avviso in coda
-    // (player.eventiAvvisi); qui lo si srotola all'apertura del proprio turno, una
-    // volta sola, con la stessa pergamena degli editti. È in TESTA alla catena di
-    // precedenza: un evento storico è il titolo del decennio. Il `tipo` (crociata/
-    // mongoli/peste/guerra) colora la pergamena — la sua veste CSS arriva quando si
-    // specifica l'evento; per ora ricade sullo stile neutro.
-    //
-    // LETTO SOLO ALLA CHIUSURA (regola dell'utente 2026-12-04, la Peste): la
-    // pergamena di un evento storico il giocatore DEVE chiuderla. Finché non la
-    // chiude resta in coda (`letto: false`): ricaricando la pagina riappare, e
-    // le altre pergamene aspettano dietro di lei (ritorna true = "c'è un evento
-    // aperto o in attesa", e render non srotola le altre). L'admin che sbircia
-    // non la consuma (ownsBoard).
-    function showPendingEventi(player) {
-        const attesa = (player.eventiAvvisi || []).filter(a => !a.letto);
-        if (!attesa.length || !R.showFoundation) return false;
-        if (!isPlaying(player)) return false;
-        if (!ownsBoard(player)) return false;
-        // Già aperta (render gira a ogni snapshot): non la si ridisegna.
-        if (document.querySelector('#ui-foundation .uf-evento-attesa')) return true;
-
-        // Alla chiusura si segnano letti sul record VIVO del regno (uno snapshot
-        // arrivato nel frattempo può aver sostituito l'oggetto `player`), solo
-        // gli avvisi mostrati in questa pergamena.
-        const chiave = a => (a.turno || '') + '|' + (a.titolo || '') + '|' + (a.testo || '');
-        const mostrati = new Set(attesa.map(chiave));
-        const onClose = () => {
-            const vivo = (R.players() || []).find(p => p.id === player.id) || player;
-            (vivo.eventiAvvisi || []).forEach(a => { if (!a.letto && mostrati.has(chiave(a))) a.letto = true; });
-            R.save();
-            render();
-        };
-
-        const primo = attesa[0];
-        const anno = (typeof Chronicle !== 'undefined' && Chronicle.yearOfTurn)
-            ? Chronicle.yearOfTurn(primo.turno || R.turn())
-            : (primo.turno || R.turn());
-        R.showFoundation({
-            tipo: primo.tipo || 'evento',
-            anno,
-            regno: player.name,
-            colore: player.color,
-            titolo: primo.titolo || 'Cronaca del decennio',
-            testo: attesa.map(a => a.testo).filter(Boolean).join('\n\n'),
-            nota: (attesa.length > 1 ? attesa.length + ' notizie ti attendevano. ' : '') +
-                (primo.nota || ''),
-            classe: 'uf-evento-attesa',
-            onClose
-        });
-        return true;
-    }
-
-    // ---------- naufragi e morìa in mare (GameActions.advanceExpeditions) ----------
-    // Le spedizioni avanzano fra un turno e l'altro (§9.2): se il mare si è preso
-    // parte dell'equipaggio, o ha inghiottito una nave intera, il giocatore lo
-    // scopre QUI, all'apertura del proprio turno, con la stessa pergamena degli
-    // editti e delle fondazioni. Il mare non cambia le cose di nascosto.
-    function showPendingWrecks(player) {
-        const attesa = (player.spedizioniAvvisi || []).filter(a => !a.letto);
-        if (!attesa.length || !R.showFoundation) return;
-        if (!isPlaying(player)) return;
-        if (!ownsBoard(player)) return;
-
-        // Una sola pergamena per volta (#ui-foundation): se un editto dell'admin
-        // attende, ha la precedenza e questa aspetta il render dopo — così un
-        // naufragio non copre un editto senza lasciarne traccia.
-        if ((player.editti || []).some(e => !e.letto)) return;
-
-        attesa.forEach(a => { a.letto = true; });
-        R.save();
-
-        const dirLabel = d => (GA().EXPED_DIR_LABEL && GA().EXPED_DIR_LABEL[d]) || d || '?';
-        const riga = a => {
-            const rotta = 'In rotta verso ' + dirLabel(a.dir) + ', al ' + a.turniInMare +
-                'º turno di mare aperto, ';
-            return a.tipo === 'totale'
-                ? rotta + 'una tempesta ha inghiottito la nave e gli ultimi ' + a.morti +
-                    (a.morti === 1 ? ' uomo a bordo' : ' uomini a bordo') + ': la spedizione è perduta.'
-                : rotta + 'il mare si è preso ' + a.morti +
-                    (a.morti === 1 ? ' uomo dell\'equipaggio.' : ' uomini dell\'equipaggio.');
-        };
-        const naufragio = attesa.some(a => a.tipo === 'totale');
-        const primo = attesa[0];
-        const anno = (typeof Chronicle !== 'undefined' && Chronicle.yearOfTurn)
-            ? Chronicle.yearOfTurn(primo.turno || R.turn())
-            : (primo.turno || R.turn());
-        R.showFoundation({
-            tipo: 'naufragio',
-            anno,
-            regno: player.name,
-            colore: player.color,
-            titolo: naufragio ? 'Naufragio' : 'Il pedaggio del mare',
-            testo: attesa.map(riga).join('\n\n'),
-            nota: attesa.length > 1 ? attesa.length + ' notizie dal mare ti attendevano.' : ''
-        });
-    }
-
-    // ---------- conquiste SUBITE (richiesta dell'utente) ----------
-    // Chi perde una provincia deve saperlo subito, qualunque sia il turno e chiunque
-    // l'abbia presa (un giocatore, un bot, uno sbarco). applyBattleOutcome lascia
-    // l'avviso in player.conquisteSubite; qui lo si srotola non appena la plancia
-    // si ridisegna — NON serve che sia il tuo turno, anzi: di solito non lo è.
-    // Ha la precedenza su ogni altra pergamena. Ritorna true se ne ha una a
-    // schermo (o in attesa che la scena della battaglia finisca).
-    function showPendingConquisteSubite(player) {
-        if (document.querySelector('#ui-foundation .uf-conquistaSubita')) return true;
-        if (!(player.conquisteSubite || []).some(a => !a.letto) || !R.showFoundation) return false;
-        // Un admin che sbircia un regno preso da un giocatore vero NON consuma né
-        // fa scadere l'avviso: resta in coda per il legittimo giocatore.
-        if (!ownsBoard(player)) return false;
-        // L'avviso vale solo per il turno IMMEDIATAMENTE successivo all'invasione:
-        // se quel turno è passato senza che lo leggesse, scade in silenzio e non
-        // ricompare più tardi.
-        let scaduto = false;
-        (player.conquisteSubite || []).forEach(a => {
-            if (!a.letto && R.turn() > (a.turno || 0) + 1) { a.letto = true; scaduto = true; }
-        });
-        if (scaduto) R.save();
-        // Compare quando il giocatore apre il SUO turno (non mentre attende).
-        if (!isPlaying(player)) return false;
-        const attesa = (player.conquisteSubite || []).filter(a => !a.letto);
-        if (!attesa.length) return false;
-        // Non coprire la scena di una battaglia in corso: si riprova a scena finita.
-        if (R.battleFxBusy && R.battleFxBusy()) {
-            clearTimeout(showPendingConquisteSubite._t);
-            showPendingConquisteSubite._t = setTimeout(() => {
-                const p = currentPlayer();
-                if (p && p.id === player.id) render();
-            }, 600);
-            return true;
-        }
-        attesa.forEach(a => { a.letto = true; });
-        R.save();
-
-        const primo = attesa[0];
-        const anno = (typeof Chronicle !== 'undefined' && Chronicle.yearOfTurn)
-            ? Chronicle.yearOfTurn(primo.turno || R.turn()) : (primo.turno || R.turn());
-        const riga = a => (a.capitale ? 'LA CAPITALE ' : '') + a.nome + ' è caduta in mano a ' + a.da +
-            (a.difensori ? ' (' + a.difensori + (a.difensori === 1 ? ' difensore travolto' : ' difensori travolti') + ')' : '') + '.' +
-            (a.tesoro ? ' Il tesoro del regno passa a ' + a.da + '.' : '') +
-            (a.prestigioPerso ? ' Perdi ' + a.prestigioPerso + ' punto di prestigio.' : '') +
-            (a.nuovaCapitale ? ' La nuova Capitale è ' + a.nuovaCapitale + ', la tua Città con più uomini.' : '');
-        const fuori = attesa.some(a => a.eliminato);
-        R.showFoundation({
-            tipo: 'conquistaSubita',
-            anno,
-            regno: player.name,
-            colore: player.color,
-            titolo: fuori ? 'Il regno è caduto'
-                : attesa.length > 1 ? 'Il regno perde ' + attesa.length + ' province' : 'Una provincia è perduta',
-            testo: attesa.map(riga).join('\n\n'),
-            nota: fuori ? 'Non ti resta nessuna provincia: sei fuori dal gioco.'
-                : 'Puoi riprendertela attaccando dalle province confinanti.'
-        });
-        return true;
-    }
-
-    // ---------- carovane concluse (§7, richiesta dell'utente) ----------
-    // Uno scambio ANDATO A BUON FINE lo conclude l'altro regno, spesso nel suo
-    // turno: il proponente lo scopre QUI, all'apertura del proprio, con la stessa
-    // pergamena degli editti. game-actions.recordTrade lascia l'avviso in coda
-    // (player.commerciAvvisi); qui lo si srotola una volta sola e si segna letto.
-    function showPendingCommerci(player) {
-        const attesa = (player.commerciAvvisi || []).filter(a => !a.letto);
-        if (!attesa.length || !R.showFoundation) return;
-        if (!isPlaying(player)) return;
-        if (!ownsBoard(player)) return;
-        // Una pergamena per volta (#ui-foundation): editti e avvisi di mare hanno
-        // la precedenza, questa aspetta il render dopo.
-        if ((player.editti || []).some(e => !e.letto)) return;
-        if ((player.spedizioniAvvisi || []).some(a => !a.letto)) return;
-
-        attesa.forEach(a => { a.letto = true; });
-        R.save();
-
-        const primo = attesa[0];
-        const anno = (typeof Chronicle !== 'undefined' && Chronicle.yearOfTurn)
-            ? Chronicle.yearOfTurn(primo.turno || R.turn())
-            : (primo.turno || R.turn());
-        const riga = a => (a.via === 'mare' ? 'Sulla rotta navale, con ' : 'Accordo con ') + a.conNome + ': hai dato ' +
-            GR().goodsText(a.dato) + ', ricevuto ' + GR().goodsText(a.ricevuto) + '.';
-        R.showFoundation({
-            tipo: 'commercio',
-            anno,
-            regno: player.name,
-            colore: player.color,
-            titolo: attesa.length > 1 ? 'Le carovane sono tornate' : 'La carovana è tornata',
-            testo: attesa.map(riga).join('\n\n'),
-            nota: attesa.every(a => a.via === 'mare') ? 'Le ritrovi nello storico dei Commerci.'
-                : 'Le ritrovi nello storico dei Commerci, pronte da riproporre.'
-        });
-    }
-
     // ---------- diplomazia: il PANNELLO (§Diplomazia) ----------
     // (regola dell'utente) Come i commerci, ma per i PATTI: proporre a un regno
     // con cui CONFINI davvero (vederlo da spia o nave NON basta), vedere i patti attivi e romperli/tradirli,
@@ -9435,62 +9137,6 @@ document.addEventListener('DOMContentLoaded', () => {
             default: return '';
         }
     }
-    function showPendingPactNotices(player) {
-        const attesa = (player.pattiAvvisi || []).filter(a => !a.letto);
-        if (!attesa.length || !R.showFoundation) return;
-        if (!isPlaying(player)) return;
-        if (!ownsBoard(player)) return;
-        // Una pergamena per volta (#ui-foundation): editti, mare e commerci hanno
-        // la precedenza, questa aspetta il render dopo.
-        if ((player.editti || []).some(e => !e.letto)) return;
-        if ((player.spedizioniAvvisi || []).some(a => !a.letto)) return;
-        if ((player.commerciAvvisi || []).some(a => !a.letto)) return;
-
-        attesa.forEach(a => { a.letto = true; });
-        R.save();
-
-        const provLabel = id => { const p = R.engine && R.engine.path(id); return p ? R.provinceLabel(p) : id; };
-        const riga = a => {
-            const patto = pactLabel(a.patto);
-            switch (a.tipo) {
-                case 'accettato': return a.conNome + ' ha accettato: ' + patto.toLowerCase() + ' in vigore.';
-                case 'rotto': return a.conNome + ' ha sciolto il patto con te (' + patto.toLowerCase() + ').';
-                case 'sciolto': return a.conNome + ' ha accettato di sciogliere ' + patto.toLowerCase() + ': nessuno perde prestigio.';
-                case 'sciogliRifiutato': return a.conNome + ' ha rifiutato di sciogliere ' + patto.toLowerCase() + ': l\'alleanza resta.';
-                case 'tradito': return a.conNome + ' ti ha TRADITO: ha infranto ' + patto.toLowerCase() + ' e ti ha attaccato.';
-                case 'scaduto': return 'L\'accordo con ' + a.conNome + ' (' + patto.toLowerCase() + ') è giunto a scadenza.';
-                case 'consenso': return a.conNome + ' ti concede di attaccare ' + provLabel(a.prov) + ' senza rompere il patto.';
-                case 'aiuto': return a.conNome + ' chiede rinforzi a ' + provLabel(a.prov) +
-                    ': mandagli rinforzi da una tua provincia confinante, nella fase di spostamento.';
-                case 'rinforzi': return a.conNome + ' ha mandato ' + (a.uomini || 0) +
-                    (a.uomini === 1 ? ' uomo' : ' uomini') + ' in tuo aiuto a ' + provLabel(a.prov) +
-                    ': sono tuoi.';
-                case 'corpoRientrato': return a.prov
-                    ? 'Finito il patto con ' + a.conNome + ', il tuo corpo di spedizione (' + (a.uomini || 0) +
-                      (a.uomini === 1 ? ' uomo' : ' uomini') + ') è rientrato a ' + provLabel(a.prov) + '.'
-                    : 'Finito il patto con ' + a.conNome + ', il tuo corpo di spedizione non aveva dove tornare e si è sciolto.';
-                case 'contattoMare': return 'Una nave di ' + a.conNome + ' è approdata a ' + provLabel(a.prov) +
-                    ' con un ambasciatore: ora i vostri regni sono in contatto e potete trattare.';
-                case 'contattoRotta': return 'Dopo tre scambi per mare sei in contatto con ' + a.conNome + ': ora potete trattare.';
-                default: return warNoticeText(a) || (isRouteNotice(a) ? routeNoticeText(a) : '');
-            }
-        };
-        const tradito = attesa.some(a => a.tipo === 'tradito' || a.tipo === 'guerraSubita');
-        const primo = attesa[0];
-        const anno = (typeof Chronicle !== 'undefined' && Chronicle.yearOfTurn)
-            ? Chronicle.yearOfTurn(primo.turno || R.turn())
-            : (primo.turno || R.turn());
-        R.showFoundation({
-            tipo: tradito ? 'tradimento' : 'patto',
-            anno,
-            regno: player.name,
-            colore: player.color,
-            titolo: tradito ? 'Un araldo reca cattive nuove' : 'Un araldo reca notizia',
-            testo: attesa.map(riga).filter(Boolean).join('\n\n'),
-            nota: attesa.length > 1 ? attesa.length + ' notizie ti attendevano.' : ''
-        });
-    }
-
     // ---------- diplomazia: proposte di patto in arrivo (§Diplomazia) ----------
     // (regola dell'utente) Come le richieste di commercio, una proposta di patto
     // deve COMPARIRE a inizio turno, non restare nascosta in un pannello: un
@@ -9544,31 +9190,26 @@ document.addEventListener('DOMContentLoaded', () => {
     // questa sessione. Serve perché la risposta rimuove la proposta dallo stato
     // locale, ma un'eco stantia dal cloud (o un refresh del driver dei bot) può
     // ri-aggiungerla a `pattiProposte` prima che la scrittura propaghi: senza
-    // questo filtro il pop-up dell'araldo si ripresentava 2-3 volte anche dopo
-    // aver risposto (bug segnalato dall'utente). Le proposte ids sono unici
-    // (newTradeId), quindi sopprimere per id è sicuro. "Decido dopo" (Esc/click
-    // fuori) NON segna la proposta come risposta: resta in coda e torna al turno
-    // successivo, come deve.
+    // questo filtro la proposta si ripresentava anche dopo aver risposto (bug
+    // segnalato dall'utente). Gli id sono unici (newTradeId), quindi sopprimere
+    // per id è sicuro. "Ci penso dopo" (Esc/clic fuori) la lascia in attesa.
     let pactAnswered = new Set();
-    const pactDismissed = new Set();   // proposte chiuse dall'admin senza decidere
-    function showPendingPactProposals(player) {
-        if (!isPlaying(player) || !R.confirm) return;
-        if (!ownsBoard(player)) return;
-        // TUTTI possono chiudere il banner SENZA decidere ("Ci penso dopo"): si
-        // decide a ragion veduta, dopo aver guardato la plancia. La proposta resta
-        // in coda intatta (né accettata né rifiutata) e il banner non ricompare in
-        // questa sessione; la si ritrova nel pannello Diplomazia.
-        const list = (player.pattiProposte || []).filter(o => o && !pactAnswered.has(o.id) &&
-            !pactDismissed.has(o.id));
-        if (!list.length) return;
-        // Una modale per volta: se una pergamena o un'altra conferma è aperta,
-        // si riprova al render dopo.
-        if (document.getElementById('ui-foundation') || document.getElementById('ui-confirm')) return;
+    // Si apre da 📣 Aggiornamenti; la stessa proposta sta fra gli araldi in 🕊.
+    function openPactProposal(playerId, offId) {
+        const player = R.players().find(p => p.id === playerId);
+        const off = player && (player.pattiProposte || []).find(o => o && o.id === offId);
+        if (!off || !R.confirm || pactAnswered.has(offId)) return;
+        if (observing(player)) { showNotice(SPECTATE_MSG, false); return; }
+        if (!isPlaying(player)) { showNotice('Potrai rispondere all\'araldo nel tuo turno.', false); return; }
 
-        const off = list[0];
         const mittente = R.players().find(p => p.id === off.da);
         const nome = mittente ? mittente.name : 'Un regno';
         const costa = typeof Diplomacy !== 'undefined' && Diplomacy.costsPrestige && Diplomacy.costsPrestige(off.tipo);
+        const rispondi = fn => () => {
+            pactAnswered.add(off.id);
+            const p = currentPlayer();
+            if (p) run(GA()[fn](p, off.id));
+        };
         R.confirm({
             title: off.sciogli ? 'Un araldo chiede congedo' : 'Un araldo alla tua corte',
             text: off.sciogli
@@ -9581,79 +9222,58 @@ document.addEventListener('DOMContentLoaded', () => {
                        : 'È un patto leggero: si può sciogliere senza costo.'),
             ok: 'Accetta',
             cancel: 'Rifiuta',
-            later: 'Ci penso dopo',
-            onLater: () => { pactDismissed.add(off.id); }   // Esc / click fuori inclusi
-        },
-        () => { pactAnswered.add(off.id); run(GA().acceptPact(player, off.id)); },
-        () => { pactAnswered.add(off.id); run(GA().declinePact(player, off.id)); });
+            later: 'Ci penso dopo'
+        }, rispondi('acceptPact'), rispondi('declinePact'));
     }
 
     // ---------- «IL CONSIGLIO SI RIUNISCE» (regola dell'utente) ----------
     // Il Consiglio della Corona siede due volte per ciclo e vale un decreto per
     // seduta: se nessuno lo dice, un giocatore può lasciar passare la finestra
-    // senza accorgersi che c'era. Un pop-up a inizio seduta, UNA volta per
-    // seduta (la chiave unisce ciclo e seduta, quindi apertura e straordinaria
-    // si annunciano entrambe). Se la corona è scivolata verso l'Equilibrio a
+    // senza accorgersi che c'era. Voce in 📣 Aggiornamenti per tutta la seduta,
+    // finché il decreto non c'è. Se la corona è scivolata verso l'Equilibrio a
     // inizio ciclo lo dice qui, e non in una pergamena a parte.
-    const councilShown = new Set();
-    let councilRetry = null;
-
-    function showPendingCouncil(player) {
+    function councilNotice(player) {
         const P = POL();
-        if (!P || !R.confirm) return;
-        if (!isPlaying(player) || !ownsBoard(player)) return;
-        if (!R.getCapitalPathFor(player)) return;           // senza Capitale non siede
-
+        if (!P || !R.confirm || !isPlaying(player)) return null;
+        if (!R.getCapitalPathFor(player)) return null;      // senza Capitale non siede
         const turno = R.turn();
         const slot = P.councilSlot(turno, player.nato || 1);
-        if (!slot) return;
-        const chiave = player.id + '|' + P.cycleOf(turno) + '|' + slot;
-        if (councilShown.has(chiave)) return;
+        if (!slot) return null;
         // Se il decreto di questa seduta c'è già, non c'è niente da annunciare.
-        if ((GA().councilIssued(player, turno) || []).length >= P.MAX_DECREES) return;
-
-        // Non sopra la guida del primo turno né sopra un'altra finestra: una
-        // per volta. Chiudere una pergamena NON ridisegna la plancia, quindi
-        // "riprovare al render dopo" non basta — il Consiglio resterebbe muto
-        // finché il giocatore non fa un'altra mossa. Si riprova da soli.
-        if (tourEl || document.getElementById('ui-foundation') ||
-            document.getElementById('ui-confirm')) {
-            if (!councilRetry) {
-                councilRetry = setTimeout(() => {
-                    councilRetry = null;
-                    const p = currentPlayer();
-                    if (p) showPendingCouncil(p);
-                }, 700);
-            }
-            return;
-        }
-        councilShown.add(chiave);
-
-        const g = P.grade(player.politica || 0);
-        const ritorno = player.politicaRitorno;
+        if ((GA().councilIssued(player, turno) || []).length >= P.MAX_DECREES) return null;
         const left = P.councilTurnsLeft(turno, player.nato || 1);
-        const quando = left > 1 ? 'Hai ' + left + ' turni per decidere.' : 'Si decide in questo turno.';
-        const righe = [];
+        return {
+            key: 'consiglio|' + P.cycleOf(turno) + '|' + slot, slot,
+            quando: left > 1 ? 'hai ' + left + ' turni per decidere.' : 'si decide in questo turno.'
+        };
+    }
 
-        if (slot === 'straordinaria') {
+    function openCouncil(player, c) {
+        const P = POL();
+        const ritorno = player.politicaRitorno;
+        const righe = [];
+        if (c.slot === 'straordinaria') {
             righe.push('Il Consiglio è convocato in via straordinaria: un decreto per ' +
                 'correggere la rotta, verso l\'equilibrio o verso l\'estremo.');
         } else {
             righe.push('Si apre il Consiglio della Corona: un decreto per stabilire ' +
                 'l\'orientamento del ciclo.');
-            if (ritorno && ritorno.ciclo === P.cycleOf(turno)) {
+            if (ritorno && ritorno.ciclo === P.cycleOf(R.turn())) {
                 righe.push('I favori concessi si dimenticano: la corona è scivolata da ' +
                     P.grade(ritorno.da).label + ' a ' + P.grade(ritorno.a).label + '.');
             }
         }
-        righe.push('La corona oggi è ' + g.label + '. ' + quando);
+        righe.push('La corona oggi è ' + P.grade(player.politica || 0).label + '. ' + capitalize(c.quando));
 
         R.confirm({
             title: 'Il Consiglio si riunisce',
             text: righe.join('\n\n'),
             ok: 'Apri la Corona',
             cancel: 'Più tardi'
-        }, () => { if (openSheet !== 'corona') showSheet('corona'); });
+        }, () => {
+            if (ownsBoard(player)) { addAck(player, c.key); renderUpdates(currentPlayer() || player); }
+            if (openSheet !== 'corona') showSheet('corona');
+        });
     }
 
     // ---------- schieramento automatico dei rinforzi obbligatori ----------
@@ -9715,6 +9335,9 @@ document.addEventListener('DOMContentLoaded', () => {
             { sel: '#bp-next-phase', apri: true,
               titolo: 'Avanti',
               testo: 'Finito con una fase, questo bottone passa alla successiva. Dopo l\'ultima resta solo "Fine turno".' },
+            { sel: '#board-updates',
+              titolo: 'Aggiornamenti',
+              testo: 'Province perse, patti, guerre, eventi, lettere: tutte le notizie arrivano qui. Il numero dice quante ne hai da leggere. Clicca una notizia per aprirla e premi "Così sia" per spuntarla.' },
             { sel: '#board-dock',
               titolo: 'Da consultare',
               testo: '👑 Corona: Popolarità, obiettivi, il regno in numeri. 🕊 Diplomazia: patti e rapporti. ⚖ Mercato: scambi. 💬 Chat. 📜 Costi: prezzi ed effetti di ogni costruzione, apribile in qualunque momento.' }
@@ -9746,6 +9369,9 @@ document.addEventListener('DOMContentLoaded', () => {
             { sel: '#map-wrapper',
               titolo: 'Si comanda dalla mappa',
               testo: 'Un dito trascina, due dita zoomano. Tocca una tua provincia: in Schiera compaiono + e −; in Attacca e Sposta le mete si accendono a righe, toccane una e scegli quanti uomini.' },
+            { sel: '#board-updates',
+              titolo: 'Aggiornamenti',
+              testo: 'Il 📣 raccoglie tutte le notizie: il numero dice quante ne hai da leggere. Toccane una per aprirla e premi "Così sia" per spuntarla.' },
             { sel: '#lb-next',
               titolo: 'Avanti e Fine turno',
               testo: 'Finita una fase, passi alla successiva. All\'ultima il bottone diventa "Fine turno".' },
@@ -9931,140 +9557,310 @@ document.addEventListener('DOMContentLoaded', () => {
         run(GA().deployAllBound(player));
     }
 
-    // ---------- 📣 AGGIORNAMENTI: il giornale del ciclo ----------
-    // (richiesta dell'utente) I pop-up facevano perdere le notizie: comparivano
-    // una volta e sparivano. Questo pannello a sinistra tiene a vista TUTTE le
-    // notizie del ciclo in corso — diplomazia, editti, terre cadute, tradimenti,
-    // mercato, leva — e si svuota da sé a ogni nuovo ciclo (ogni 10 turni),
-    // perché mostra solo le voci col turno dentro il ciclo corrente.
+    // ---------- 📣 AGGIORNAMENTI: le notifiche del regno ----------
+    // (regola dell'utente, 2026-12-25) Le notizie NON si aprono più da sole come
+    // pop-up (tranne la guerra subita, showWarDeclared): comparivano una volta, venivano segnate lette prima di essere viste
+    // e un ricaricamento le perdeva. Ora stanno tutte qui, "da leggere", finché il
+    // giocatore non ne apre la pergamena e preme «Così sia». Chiuderla con ✕, Esc
+    // o un clic fuori NON la spunta. Le lette restano ancora qualche turno e
+    // si possono riaprire; le non lette restano anche nel ciclo dopo.
     //
-    // È un LETTORE puro: non consuma né segna letto nulla (quello lo fanno i
-    // pop-up con `letto`). Attinge agli stessi registri che il regno già tiene
-    // sul proprio record, così non serve ricablare chi li produce in
-    // game-actions.js. I pallini sul dock (chat/mercato/diplomazia) restano:
-    // questo è in aggiunta, non al loro posto.
+    // Dove sta il "letto": sul record del regno (`letto` di ogni avviso). Online
+    // però si scrive la partita solo nel proprio turno: una spunta data mentre
+    // gioca un altro si tiene in localStorage (`acks`) e passa sul record al primo
+    // render del proprio turno (flushAcks). Spunta solo il legittimo giocatore
+    // (ownsBoard): un admin che sbircia apre le pergamene ma non le consuma.
     function cycleStartTurn(turn) { return Math.floor((turn - 1) / 10) * 10 + 1; }
+    function yearAt(turno) {
+        const t = turno || R.turn();
+        return (typeof Chronicle !== 'undefined' && Chronicle.yearOfTurn) ? Chronicle.yearOfTurn(t) : t;
+    }
+    function provLabelOf(id) {
+        const p = R.engine && R.engine.path && R.engine.path(id);
+        return p ? R.provinceLabel(p) : id;
+    }
 
+    // Impronta di un avviso: uguale prima e dopo il giro su Firestore, che
+    // riordina le chiavi delle mappe. Se il contenuto cambia (un dazio che cresce)
+    // l'avviso torna da leggere.
+    function noticeKey(list, a) {
+        const stable = v => Array.isArray(v) ? '[' + v.map(stable).join(',') + ']'
+            : (v && typeof v === 'object')
+                ? '{' + Object.keys(v).filter(k => k !== 'letto' && v[k] !== undefined).sort()
+                    .map(k => k + ':' + stable(v[k])).join(',') + '}'
+                : JSON.stringify(v);
+        const s = stable(a);
+        let h = 5381;
+        for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0;
+        return list + '|' + (a.turno || 0) + '|' + h.toString(36) + s.length.toString(36);
+    }
+
+    const ACK_MAX = 300;
+    const ackSets = {};
+    function isOnlineGame() {
+        return typeof MultiplayerSync !== 'undefined' && !!MultiplayerSync.isConfigured;
+    }
+    function acksOf(player) {
+        if (!ackSets[player.id]) {
+            let l = [];
+            // In locale e in single player il record si salva sempre: basta la memoria.
+            if (isOnlineGame()) {
+                try { l = JSON.parse(localStorage.getItem('risiko_letti_' + player.id) || '[]'); } catch (e) { l = []; }
+            }
+            ackSets[player.id] = new Set(Array.isArray(l) ? l : []);
+        }
+        return ackSets[player.id];
+    }
+    function addAck(player, key) {
+        const set = acksOf(player);
+        set.add(key);
+        if (!isOnlineGame()) return;
+        try { localStorage.setItem('risiko_letti_' + player.id, JSON.stringify([...set].slice(-ACK_MAX))); }
+        catch (e) { /* privato: resta in memoria */ }
+    }
+    const NOTICE_LISTS = ['editti', 'eventiAvvisi', 'conquisteSubite', 'pattiAvvisi', 'commerciAvvisi',
+        'obiettiviAvvisi', 'welfareAvvisi', 'spedizioniAvvisi'];
+    function flushAcks(player) {
+        if (!isOnlineGame() || !isPlaying(player) || !ownsBoard(player)) return;
+        const set = acksOf(player);
+        if (!set.size) return;
+        let changed = false;
+        NOTICE_LISTS.forEach(k => (player[k] || []).forEach(a => {
+            if (a && !a.letto && set.has(noticeKey(k, a))) { a.letto = true; changed = true; }
+        }));
+        if (changed) R.save();
+    }
+
+    // Lettere del Papa: vivono nella chat, quindi il letto è solo di questo browser.
+    function papaKey(m) { return m.ts || m.id || (m.regno + '|' + m.testo); }
+    function papaSeen(player) {
+        try { return new Set(JSON.parse(localStorage.getItem('risiko_papa_msg_' + (player.id || player.name)) || '[]')); }
+        catch (e) { return new Set(); }
+    }
+    function markPapaSeen(player, m) {
+        const seen = papaSeen(player);
+        seen.add(papaKey(m));
+        try { localStorage.setItem('risiko_papa_msg_' + (player.id || player.name), JSON.stringify([...seen])); }
+        catch (e) { /* privato */ }
+        addAck(player, 'papa|' + papaKey(m));
+    }
+
+    // ---- i testi di ogni famiglia di avvisi ----
+    function pactNoticeText(a) {
+        const patto = pactLabel(a.patto).toLowerCase();
+        const uomini = n => (n || 0) + (n === 1 ? ' uomo' : ' uomini');
+        switch (a.tipo) {
+            case 'accettato': return a.conNome + ' ha accettato: ' + patto + ' in vigore.';
+            case 'rotto': return a.conNome + ' ha sciolto il patto con te (' + patto + ').';
+            case 'sciolto': return a.conNome + ' ha accettato di sciogliere ' + patto + ': nessuno perde prestigio.';
+            case 'sciogliRifiutato': return a.conNome + ' ha rifiutato di sciogliere ' + patto + ': l\'alleanza resta.';
+            case 'tradito': return a.conNome + ' ti ha TRADITO: ha infranto ' + patto + ' e ti ha attaccato.';
+            case 'scaduto': return 'L\'accordo con ' + a.conNome + ' (' + patto + ') è giunto a scadenza.';
+            case 'consenso': return a.conNome + ' ti concede di attaccare ' + provLabelOf(a.prov) + ' senza rompere il patto.';
+            case 'aiuto': return a.conNome + ' chiede rinforzi a ' + provLabelOf(a.prov) +
+                ': mandagli rinforzi da una tua provincia confinante, nella fase di spostamento.';
+            case 'rinforzi': return a.conNome + ' ha mandato ' + uomini(a.uomini) + ' in tuo aiuto a ' +
+                provLabelOf(a.prov) + ': sono tuoi.';
+            case 'corpoRientrato': return a.prov
+                ? 'Finito il patto con ' + a.conNome + ', il tuo corpo di spedizione (' + uomini(a.uomini) +
+                  ') è rientrato a ' + provLabelOf(a.prov) + '.'
+                : 'Finito il patto con ' + a.conNome + ', il tuo corpo di spedizione non aveva dove tornare e si è sciolto.';
+            case 'contattoMare': return 'Una nave di ' + a.conNome + ' è approdata a ' + provLabelOf(a.prov) +
+                ' con un ambasciatore: ora i vostri regni sono in contatto e potete trattare.';
+            case 'contattoRotta': return 'Dopo tre scambi per mare sei in contatto con ' + a.conNome + ': ora potete trattare.';
+            default: return warNoticeText(a) || (isRouteNotice(a) ? routeNoticeText(a) : '');
+        }
+    }
+
+    function wreckText(a) {
+        const dir = (GA().EXPED_DIR_LABEL && GA().EXPED_DIR_LABEL[a.dir]) || a.dir || '?';
+        const rotta = 'In rotta verso ' + dir + ', al ' + a.turniInMare + 'º turno di mare aperto, ';
+        return a.tipo === 'totale'
+            ? rotta + 'una tempesta ha inghiottito la nave e gli ultimi ' + a.morti +
+                (a.morti === 1 ? ' uomo a bordo' : ' uomini a bordo') + ': la spedizione è perduta.'
+            : rotta + 'il mare si è preso ' + a.morti +
+                (a.morti === 1 ? ' uomo dell\'equipaggio.' : ' uomini dell\'equipaggio.');
+    }
+
+    function conquestText(a) {
+        return (a.capitale ? 'LA CAPITALE ' : '') + a.nome + ' è caduta in mano a ' + a.da +
+            (a.difensori ? ' (' + a.difensori + (a.difensori === 1 ? ' difensore travolto' : ' difensori travolti') + ')' : '') + '.' +
+            (a.tesoro ? ' Il tesoro del regno passa a ' + a.da + '.' : '') +
+            (a.prestigioPerso ? ' Perdi ' + a.prestigioPerso + ' punto di prestigio.' : '') +
+            (a.nuovaCapitale ? ' La nuova Capitale è ' + a.nuovaCapitale + ', la tua Città con più uomini.' : '');
+    }
+
+    // Migliorie civiche (senza `kind`) e magazzino/manutenzione del regno (`kind`)
+    // di UN avviso: una voce sola, con tutte le righe nella pergamena.
+    function welfareLines(a) {
+        const verbo = { dormiente: 'è andata dormiente', riattivata: 'è tornata attiva', crollata: 'è CROLLATA' };
+        const resLabel = k => (GR().RES_LABEL && GR().RES_LABEL[k]) || k;
+        const out = { righe: [], crolli: 0, regno: false, bad: false };
+        (a.eventi || []).forEach(ev => {
+            if (ev && ev.kind) {
+                const line = upkeepEventLine(ev, provLabelOf);
+                if (line) { out.righe.push(line); out.regno = true; if (upkeepEventBad(ev)) out.bad = true; }
+                return;
+            }
+            // Senza `key` ed `esito` è un avviso che questa versione non sa
+            // leggere: meglio tacere che stampare «undefined».
+            if (!ev || !ev.key || !verbo[ev.esito]) return;
+            let frase = GR().welfareLabel(ev.key) + ' ' + verbo[ev.esito];
+            if (ev.esito === 'dormiente') frase += ': mancava 1 ' + resLabel(ev.res) +
+                '. Procurala entro la prossima manutenzione o crollerà.';
+            else if (ev.esito === 'crollata') frase += ': senza 1 ' + resLabel(ev.res) +
+                ' per due manutenzioni. Per riaverla va ricostruita a prezzo pieno.';
+            else frase += ' (1 ' + resLabel(ev.res) + ' versata).';
+            if (ev.esito === 'crollata') out.crolli++;
+            if (ev.esito !== 'riattivata') out.bad = true;
+            out.righe.push(frase);
+        });
+        return out;
+    }
+
+    // Tutte le voci del pannello: prima le non lette, poi le più recenti.
+    // Voce = {key, turno, ico, cat, text, bad, letto, foglio | apri, spunta}
+    //   foglio  ciò che si passa a R.showFoundation
+    //   apri    azione al posto della pergamena (proposte, Consiglio)
+    //   spunta  come si segna letta (assente = si toglie da sé, rispondendo)
     function collectUpdates(player) {
         const turn = R.turn ? R.turn() : 0;
         if (!turn || !player) return [];
         const from = cycleStartTurn(turn);
+        const acks = acksOf(player);
         const out = [];
-        // seq tiene l'ordine di inserimento per spareggiare le voci dello stesso
-        // turno (gli array sono già in ordine cronologico di arrivo).
         let seq = 0;
-        // src = l'oggetto avviso nel registro del regno (ha `.letto`): serve per
-        // sapere se la voce è stata letta e per riaprire la sua pergamena al clic.
-        // titolo/tipo/ptesto vestono quella pergamena (R.showFoundation).
-        const add = (turno, ico, cat, text, bad, src, titolo, tipo, ptesto) => {
-            if (!text) return;
-            if ((turno || 0) < from) return;
-            out.push({
-                turno: turno || 0, seq: seq++, ico, cat, text, bad: !!bad,
-                src: src || null,
-                letto: src ? !!src.letto : true,
-                titolo: titolo || cat,
-                tipo: tipo || 'evento',
-                ptesto: ptesto || text
+        const push = v => { if (v.text) out.push(Object.assign({ seq: seq++, bad: false }, v)); };
+        // Un avviso del record del regno. `foglio` = {tipo, titolo, testo, nota, occhiello}
+        const add = (list, a, ico, cat, text, bad, foglio) => {
+            if (!a || !text) return;
+            const key = noticeKey(list, a);
+            const letto = !!a.letto || acks.has(key);
+            // Una non letta sopravvive al cambio di ciclo; oltre i 10 turni
+            // precedenti è storia vecchia (la pota anche game-actions).
+            if ((a.turno || 0) < (letto ? from : from - 10)) return;
+            push({
+                key, src: a, turno: a.turno || 0, ico, cat, text, bad: !!bad, letto,
+                foglio: Object.assign({ testo: text }, foglio),
+                spunta: () => {
+                    addAck(player, key);
+                    // Il record VIVO: uno snapshot può aver sostituito l'oggetto.
+                    const vivo = (R.players() || []).find(p => p.id === player.id) || player;
+                    (vivo[list] || []).forEach(x => { if (x && !x.letto && noticeKey(list, x) === key) x.letto = true; });
+                    R.save();
+                }
             });
         };
-        const provLabel = id => {
-            const p = R.engine && R.engine.path && R.engine.path(id);
-            return p ? R.provinceLabel(p) : id;
-        };
 
-        // Editti dell'admin
         (player.editti || []).forEach(e => {
             const t = (e.titolo && e.titolo !== 'Editto') ? e.titolo : '';
             const body = e.testo || t || 'Editto promulgato.';
-            add(e.turno, '📜', 'Editto', t && e.testo ? (t + ' — ' + e.testo) : body,
-                false, e, e.titolo || 'Editto', 'editto', e.testo || body);
+            add('editti', e, '📜', 'Editto', t && e.testo ? (t + ' — ' + e.testo) : body, false,
+                { tipo: 'editto', titolo: e.titolo || 'Editto', testo: body });
         });
 
-        // Eventi storici e cronache del decennio
-        (player.eventiAvvisi || []).forEach(a => {
-            add(a.turno, '📰', 'Cronaca', a.titolo || a.testo,
-                false, a, a.titolo || 'Cronaca del decennio', a.tipo || 'evento', a.testo || a.titolo);
-        });
+        // Eventi storici, scismi e cronache del regno
+        (player.eventiAvvisi || []).forEach(a => add('eventiAvvisi', a, '📰', 'Cronaca', a.titolo || a.testo, false,
+            { tipo: a.tipo || 'evento', titolo: a.titolo || 'Cronaca del decennio', testo: a.testo || a.titolo, nota: a.nota }));
 
-        // Diplomazia e tradimenti
-        (player.pattiAvvisi || []).forEach(a => {
-            const patto = pactLabel(a.patto);
-            let ico = '🕊', cat = 'Diplomazia', bad = false, text = '';
-            switch (a.tipo) {
-                case 'accettato': text = a.conNome + ' ha accettato: ' + patto.toLowerCase() + ' in vigore.'; break;
-                case 'rotto': text = a.conNome + ' ha sciolto ' + patto.toLowerCase() + ' con te.'; break;
-                case 'sciolto': text = a.conNome + ' ha accettato di sciogliere ' + patto.toLowerCase() + ' (nessun prestigio perso).'; break;
-                case 'sciogliRifiutato': text = a.conNome + ' ha rifiutato di sciogliere ' + patto.toLowerCase() + '.'; break;
-                case 'tradito': ico = '⚔'; cat = 'Tradimento'; bad = true;
-                    text = a.conNome + ' ti ha TRADITO: ha infranto ' + patto.toLowerCase() + ' e ti ha attaccato.'; break;
-                case 'scaduto': text = 'Scaduto il patto con ' + a.conNome + ' (' + patto.toLowerCase() + ').'; break;
-                case 'consenso': text = a.conNome + ' ti concede di attaccare ' + provLabel(a.prov) + '.'; break;
-                case 'aiuto': text = a.conNome + ' chiede rinforzi a ' + provLabel(a.prov) + '.'; break;
-                case 'rinforzi': text = a.conNome + ' ha mandato ' + (a.uomini || 0) +
-                    (a.uomini === 1 ? ' uomo' : ' uomini') + ' a ' + provLabel(a.prov) + '.'; break;
-                case 'corpoRientrato': text = a.prov
-                    ? 'Il corpo di spedizione presso ' + a.conNome + ' è rientrato a ' + provLabel(a.prov) + '.'
-                    : 'Il corpo di spedizione presso ' + a.conNome + ' si è sciolto: nessuna provincia dove tornare.'; break;
-                case 'contattoMare': ico = '⛵';
-                    text = 'Una nave di ' + a.conNome + ' è approdata a ' + provLabel(a.prov) + ': ora siete in contatto.'; break;
-                case 'contattoRotta': ico = '⛵';
-                    text = 'Dopo tre scambi per mare sei in contatto con ' + a.conNome + '.'; break;
-                default:
-                    if (warNoticeText(a)) {
-                        ico = '⚔'; cat = 'Guerra'; bad = a.tipo === 'guerraSubita' || a.tipo === 'guerraPersa';
-                        text = warNoticeText(a);
-                    } else if (isRouteNotice(a)) {
-                        ico = '🐫'; cat = 'Mercato'; bad = a.tipo === 'rottaRazziata';
-                        text = routeNoticeText(a);
-                    }
-            }
-            add(a.turno, ico, cat, text, bad, a, bad ? 'Tradimento' : 'Diplomazia', 'evento');
-        });
-
-        // Nota: gli attacchi subiti o respinti (player.aggressioni) NON entrano
-        // qui: non hanno mai avuto una pergamena d'inizio turno (nessun `.letto`).
-        // Il feed rispecchia SOLO i pop-up — richiesta dell'utente.
-
-        // Mercato: carovane concluse
-        (player.commerciAvvisi || []).forEach(a => add(a.turno, '⚖', 'Mercato',
-            'Accordo con ' + a.conNome + ': dato ' + GR().goodsText(a.dato) +
-            ', ricevuto ' + GR().goodsText(a.ricevuto) + '.', false, a, 'Mercato', 'evento'));
-
-        // Leva: gli uomini versati dagli obiettivi a fine ciclo
-        (player.obiettiviAvvisi || []).forEach(a => {
-            if (a.leva) add(a.turno, '🎖', 'Leva', 'La leva risponde: ' + a.leva +
-                (a.leva === 1 ? ' uomo' : ' uomini') + ' dalle imprese del ciclo.',
-                false, a, 'La leva risponde', 'evento');
-        });
-
-        // Capitale: migliorie civiche crollate
-        (player.welfareAvvisi || []).forEach(a => {
-            const crolli = (a.eventi || []).filter(ev => ev.esito === 'crollata').length;
-            if (crolli) add(a.turno, '🏛', 'Capitale', crolli +
-                (crolli === 1 ? ' opera della Capitale è crollata.' : ' opere della Capitale sono crollate.'),
-                true, a, 'Capitale', 'evento');
-        });
-
-        // Magazzino e manutenzione del regno: conti pagati, eccedenze vendute,
-        // strutture dormienti, disertori.
-        (player.welfareAvvisi || []).forEach(a => (a.eventi || []).forEach(ev => {
-            if (!ev || !ev.kind) return;
-            const line = upkeepEventLine(ev, provLabel);
-            if (!line) return;
-            add(a.turno, ev.kind === 'magazzino' ? '🏚' : ev.kind === 'conto' ? '🧾' : '💤',
-                ev.kind === 'magazzino' ? 'Magazzino' : 'Manutenzione', line,
-                upkeepEventBad(ev), a, 'Manutenzione del regno', 'evento');
+        // Province perse: niente scadenza, restano finché non le si è viste.
+        (player.conquisteSubite || []).forEach(a => add('conquisteSubite', a, '🔥', 'Provincia perduta', conquestText(a), true, {
+            tipo: 'conquistaSubita',
+            titolo: a.eliminato ? 'Il regno è caduto' : a.capitale ? 'La Capitale è perduta' : 'Una provincia è perduta',
+            nota: a.eliminato ? 'Non ti resta nessuna provincia: sei fuori dal gioco.'
+                : 'Puoi riprendertela attaccando dalle province confinanti.'
         }));
 
-        // Mare: naufragi e morìa delle spedizioni
-        (player.spedizioniAvvisi || []).forEach(a => add(a.turno, '🌊', 'Mare',
-            a.tipo === 'totale' ? 'Una tempesta ha inghiottito una spedizione.'
-                : 'Il mare si è preso ' + a.morti + (a.morti === 1 ? ' uomo' : ' uomini') + ' di una spedizione.',
-            false, a, 'Il mare', 'evento'));
+        // Diplomazia, guerre e rotte
+        (player.pattiAvvisi || []).forEach(a => {
+            const guerra = !!warNoticeText(a), rotta = !guerra && isRouteNotice(a);
+            const bad = a.tipo === 'tradito' || a.tipo === 'guerraSubita' || a.tipo === 'guerraPersa' || a.tipo === 'rottaRazziata';
+            const mare = a.tipo === 'contattoMare' || a.tipo === 'contattoRotta';
+            add('pattiAvvisi', a, guerra || a.tipo === 'tradito' ? '⚔' : rotta ? '🐫' : mare ? '⛵' : '🕊',
+                a.tipo === 'tradito' ? 'Tradimento' : guerra ? 'Guerra' : rotta ? 'Mercato' : 'Diplomazia',
+                pactNoticeText(a), bad, {
+                    tipo: a.tipo === 'tradito' ? 'tradimento' : 'patto',
+                    occhiello: guerra ? 'Guerra — un araldo alla tua corte' : rotta ? 'Commercio — notizie dalle rotte' : undefined,
+                    titolo: bad ? 'Un araldo reca cattive nuove' : 'Un araldo reca notizia'
+                });
+        });
 
-        // Più recenti in cima; a parità di turno, l'ultimo arrivato prima.
-        out.sort((x, y) => (y.turno - x.turno) || (y.seq - x.seq));
+        // Nota: gli attacchi respinti (player.aggressioni) NON entrano qui.
+
+        (player.commerciAvvisi || []).forEach(a => add('commerciAvvisi', a, '⚖', 'Mercato',
+            (a.via === 'mare' ? 'Sulla rotta navale, con ' : 'Accordo con ') + a.conNome + ': hai dato ' +
+            GR().goodsText(a.dato) + ', ricevuto ' + GR().goodsText(a.ricevuto) + '.', false, {
+                tipo: 'commercio', titolo: 'La carovana è tornata',
+                nota: 'La ritrovi nello storico dei Commerci' + (a.via === 'mare' ? '.' : ', pronta da riproporre.')
+            }));
+
+        // La LEVA degli obiettivi (§10): uomini versati a ciclo chiuso
+        (player.obiettiviAvvisi || []).forEach(a => {
+            if (!a.leva) return;
+            const n = a.leva + (a.leva === 1 ? ' uomo' : ' uomini');
+            const imprese = (a.fatti || []).map(f => f.titolo + ' — ' + f.punti + (f.punti === 1 ? ' uomo' : ' uomini'));
+            add('obiettiviAvvisi', a, '🎖', 'Leva', 'La leva risponde: ' + n + ' alle armi.', false, {
+                tipo: 'leva', titolo: 'La leva risponde alla corona',
+                testo: 'Si è chiuso un ciclo e il regno risponde: ' + n + ' alle armi.' +
+                    (imprese.length ? '\n\n' + imprese.join('\n') : ''),
+                nota: 'Li trovi fra le reclute libere: schierali dove vuoi, in questo turno o nei prossimi.'
+            });
+        });
+
+        (player.welfareAvvisi || []).forEach(a => {
+            const w = welfareLines(a);
+            if (!w.righe.length) return;
+            const altre = w.righe.length - 1;
+            add('welfareAvvisi', a, w.crolli ? '🏛' : w.regno ? '🧾' : '🏛', w.regno ? 'Manutenzione' : 'Capitale',
+                w.righe[0] + (altre ? ' (+' + altre + (altre === 1 ? ' altra voce)' : ' altre voci)') : ''), w.bad, {
+                    tipo: 'manutenzione',
+                    occhiello: w.regno ? 'Magazzino e manutenzione del regno' : undefined,
+                    titolo: w.crolli ? 'Le opere della Capitale rovinano'
+                        : w.regno ? 'Manutenzione del regno' : 'Manutenzione della Capitale',
+                    testo: w.righe.join('\n\n'),
+                    nota: w.regno
+                        ? 'Le truppe pagano ogni ' + GR().TROOP_UPKEEP_EVERY + ' turni, le strutture (da magazzino livello 2) ogni ' +
+                          GR().UPKEEP_EVERY + ' turni; l\'eccedenza oltre il tetto del magazzino si vende a fine turno.'
+                        : 'Le migliorie civiche reclamano un contributo ogni 5 turni (§6.1).'
+                });
+        });
+
+        (player.spedizioniAvvisi || []).forEach(a => add('spedizioniAvvisi', a, '🌊', 'Mare', wreckText(a), true,
+            { tipo: 'naufragio', titolo: a.tipo === 'totale' ? 'Naufragio' : 'Il pedaggio del mare' }));
+
+        // Lettere private del Papa, solo del ciclo in corso: le vecchie restano in Chat.
+        const seen = papaSeen(player);
+        chatMessages.forEach(m => {
+            if (m.papa !== true || m.to !== player.name || !m.turno || m.turno < from) return;
+            const testo = m.testo || m.msg || '';
+            push({
+                key: 'papa|' + papaKey(m), turno: m.turno, ico: '✝', cat: 'Il Papa', text: testo,
+                letto: seen.has(papaKey(m)) || acks.has('papa|' + papaKey(m)),
+                foglio: { tipo: 'editto', occhiello: 'Una lettera da Roma', regno: 'Il Papa', colore: '#7a3a9a',
+                    titolo: 'Il Santo Padre ti scrive', testo },
+                spunta: () => markPapaSeen(player, m)
+            });
+        });
+
+        // Proposte di patto: restano finché non si risponde.
+        (player.pattiProposte || []).forEach(o => {
+            if (!o || pactAnswered.has(o.id)) return;
+            const da = R.players().find(p => p.id === o.da);
+            push({
+                key: 'proposta|' + o.id, turno: turn, ico: '🕊', cat: 'Attende risposta', letto: false,
+                text: (da ? da.name : 'Un regno') + (o.sciogli ? ' chiede di sciogliere ' : ' propone: ') +
+                    pactLabel(o.tipo).toLowerCase() + '.',
+                apri: () => openPactProposal(player.id, o.id)
+            });
+        });
+
+        const c = councilNotice(player);
+        if (c) push({
+            key: c.key, turno: turn, ico: '👑', cat: 'Consiglio della Corona', letto: acks.has(c.key),
+            text: 'Il Consiglio si riunisce: ' + c.quando, apri: () => openCouncil(player, c)
+        });
+
+        out.sort((x, y) => (x.letto - y.letto) || (y.turno - x.turno) || (y.seq - x.seq));
         return out;
     }
 
@@ -10084,23 +9880,34 @@ document.addEventListener('DOMContentLoaded', () => {
         const box = $('board-updates');
         if (box) box.classList.toggle('closed', updatesClosed());
     }
-    (function wireUpdatesToggle() {
-        const head = $('bu-head');
-        if (!head) return;
+    let updShown = [];      // le voci disegnate, nell'ordine delle righe
+    let updSig = null;      // impronta dell'ultimo disegno
+    (function wireUpdates() {
+        const head = $('bu-head'), list = $('bu-list');
+        if (!head || !list) return;
+        const onKey = fn => e => {
+            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fn(e); }
+        };
         const toggle = () => {
             try { localStorage.setItem(UPD_KEY, updatesClosed() ? '0' : '1'); } catch (e) { /* privato */ }
             syncUpdatesOpen();
         };
         head.addEventListener('click', toggle);
-        head.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); }
-        });
+        head.addEventListener('keydown', onKey(toggle));
+        const open = e => {
+            const row = e.target.closest('.bu-item');
+            const it = row && updShown[+row.dataset.i];
+            const p = currentPlayer();
+            if (it && p) openUpdate(p, it);
+        };
+        list.addEventListener('click', open);
+        list.addEventListener('keydown', onKey(open));
         syncUpdatesOpen();
     })();
 
     function renderUpdates(player) {
-        const box = $('board-updates');
-        if (!box) return;
+        const box = $('board-updates'), list = $('bu-list');
+        if (!box || !list) return;
         const turn = R.turn ? R.turn() : 0;
         // Partita non avviata (turno 0): niente giornale.
         if (!turn) { box.style.display = 'none'; return; }
@@ -10108,25 +9915,33 @@ document.addEventListener('DOMContentLoaded', () => {
         syncUpdatesOpen();
         setText('bu-cycle', 'ciclo ' + (Math.floor((turn - 1) / 10) + 1));
 
-        const list = $('bu-list');
-        if (!list) return;
         const items = collectUpdates(player);
+        updShown = items;
         const nonLette = items.filter(it => !it.letto).length;
+        // Righe uguali = non si ridisegna: con i bot in moto un render fra la
+        // pressione e il rilascio del dito cambiava la riga e il tocco si perdeva.
+        const sig = player.id + JSON.stringify(items.map(it => [it.key, it.letto, it.text]));
+        if (sig === updSig) return;
+        updSig = sig;
+
         const cnt = $('bu-count');
         if (cnt) {
             cnt.textContent = String(nonLette);
             cnt.style.display = nonLette ? '' : 'none';
         }
+        box.classList.toggle('has-unread', nonLette > 0);
         if (!items.length) {
             list.innerHTML = '<div class="bu-empty">Ancora nessun aggiornamento in questo ciclo.</div>';
             return;
         }
         // HTML con parti statiche; i testi (nomi di regno inclusi) vanno via
         // textContent, come in renderChat: non si concatena testo dei dati.
-        // Le voci non lette (il pop-up d'inizio turno non è mai comparso) sono
-        // cliccabili: aprono la loro pergamena.
-        list.innerHTML = items.map(it =>
-            '<div class="bu-item' + (it.bad ? ' bad' : '') + (it.letto ? '' : ' unread') + '">' +
+        const sec = t => '<div class="bu-sec">' + t + '</div>';
+        list.innerHTML = items.map((it, i) =>
+            (i === 0 && nonLette ? sec('Da leggere') : '') +
+            (i === nonLette ? sec('Già letti') : '') +
+            '<div class="bu-item' + (it.bad ? ' bad' : '') + (it.letto ? '' : ' unread') +
+                '" data-i="' + i + '" role="button" tabindex="0" title="Apri il messaggio">' +
                 '<span class="bu-item-ico">' + it.ico + '</span>' +
                 '<div class="bu-item-body">' +
                     '<span class="bu-item-cat"></span>' +
@@ -10134,42 +9949,44 @@ document.addEventListener('DOMContentLoaded', () => {
                 '</div>' +
             '</div>'
         ).join('');
-        const cats = list.querySelectorAll('.bu-item-cat');
-        const txts = list.querySelectorAll('.bu-item-text');
-        const rows = list.querySelectorAll('.bu-item');
-        items.forEach((it, i) => {
-            if (cats[i]) cats[i].textContent = it.cat;
-            if (txts[i]) txts[i].textContent = it.text;
-            const row = rows[i];
-            if (row && !it.letto && it.src) {
-                row.title = 'Apri il messaggio';
-                row.addEventListener('click', () => openUpdatePergamena(player, it));
-            }
+        list.querySelectorAll('.bu-item').forEach((row, i) => {
+            row.querySelector('.bu-item-cat').textContent = items[i].cat;
+            row.querySelector('.bu-item-text').textContent = items[i].text;
         });
     }
 
-    // Riapre come pergamena (#ui-foundation, la stessa dei pop-up) una voce del
-    // feed non ancora letta. Segna `letto` solo il legittimo proprietario — come
-    // i pop-up automatici — così la voce esce dal non-letto anche dopo reload.
-    function openUpdatePergamena(player, it) {
-        if (!it || !R.showFoundation) return;
-        const anno = (typeof Chronicle !== 'undefined' && Chronicle.yearOfTurn)
-            ? Chronicle.yearOfTurn(it.turno || R.turn())
-            : (it.turno || R.turn());
-        R.showFoundation({
-            tipo: it.tipo || 'evento',
-            anno,
+    // Apre una voce: la pergamena si spunta SOLO con «Così sia» (onOk).
+    function openUpdate(player, it) {
+        if (it.apri) { it.apri(); return; }
+        if (!R.showFoundation) return;
+        const spunta = !it.letto && ownsBoard(player);
+        R.showFoundation(Object.assign({
             regno: player.name,
-            colore: player.color,
-            titolo: it.titolo || it.cat,
-            testo: it.ptesto || it.text,
-            nota: ''
-        });
-        if (it.src && ownsBoard(player)) {
-            it.src.letto = true;
-            R.save();
-            renderUpdates(player);
+            colore: player.color
+        }, it.foglio, {
+            anno: yearAt(it.turno),
+            onOk: spunta ? () => { it.spunta(); renderUpdates(currentPlayer() || player); } : undefined
+        }));
+    }
+
+    // UNICA ECCEZIONE (regola dell'utente, 2026-12-25): la dichiarazione di guerra
+    // subita si apre da sola nel proprio turno, perché c'è una scadenza per
+    // rispondere. Chiusa senza «Così sia» resta da leggere e torna al turno dopo.
+    const warShown = new Set();
+    function showWarDeclared(player) {
+        if (!isPlaying(player) || !ownsBoard(player)) return;
+        const it = updShown.find(x => !x.letto && x.src && x.src.tipo === 'guerraSubita' &&
+            !warShown.has(player.id + '|' + R.turn() + '|' + x.key));
+        if (!it) return;
+        // Una finestra per volta, e mai sopra una battaglia: si riprova da soli.
+        if (tourEl || ['ui-foundation', 'ui-confirm', 'ui-conquest'].some(id => document.getElementById(id)) ||
+            (R.battleFxBusy && R.battleFxBusy())) {
+            clearTimeout(showWarDeclared._t);
+            showWarDeclared._t = setTimeout(() => { const p = currentPlayer(); if (p) showWarDeclared(p); }, 700);
+            return;
         }
+        warShown.add(player.id + '|' + R.turn() + '|' + it.key);
+        openUpdate(player, it);
     }
 
     function render() {
@@ -10227,6 +10044,8 @@ document.addEventListener('DOMContentLoaded', () => {
         renderRelations(player);
         renderChat(player);
         syncDockBadges(player);
+        flushAcks(player);
+        recordCronaca(player);
         renderUpdates(player);
         renderConquest(player);
         renderCapitalChoice(player);
@@ -10261,23 +10080,7 @@ document.addEventListener('DOMContentLoaded', () => {
             hasFitted = R.fitToProvinces(paths.map(p => p.id));
         }
 
-        // In coda al render: la pergamena non deve rubare il focus ai comandi
-        // mentre la plancia si sta ancora ridisegnando (stessa ragione per cui
-        // le fondazioni si srotolano dopo render() in run()).
-        // Una conquista subita ha la precedenza su tutto e non va coperta.
-        // Un evento storico aperto (o in attesa) va chiuso prima delle altre.
-        if (!showPendingConquisteSubite(player) && !showPendingEventi(player)) {
-            showPendingEditti(player);
-            showPendingPapaMessages(player);
-            showPendingWrecks(player);
-            showPendingCommerci(player);
-            showPendingPactNotices(player);
-            showPendingPactProposals(player);
-            showPendingCouncil(player);
-            showPendingWelfare(player);
-            showPendingLeva(player);
-            showPendingCronache(player);
-        }
+        showWarDeclared(player);
         showConquestPrompt(player);
         autoDeployBound(player);
         maybeStartTour(player);
@@ -10347,112 +10150,6 @@ document.addEventListener('DOMContentLoaded', () => {
             (ev.kind === 'struttura' && ev.esito === 'dormiente');
     }
 
-    function showPendingWelfare(player) {
-        const attesa = (player.welfareAvvisi || []).filter(a => !a.letto);
-        if (!attesa.length || !R.showFoundation) return;
-        if (!isPlaying(player)) return;
-        if (!ownsBoard(player)) return;
-        if ((player.editti || []).some(e => !e.letto)) return;
-        if ((player.spedizioniAvvisi || []).some(a => !a.letto)) return;
-        if ((player.commerciAvvisi || []).some(a => !a.letto)) return;
-        if ((player.pattiAvvisi || []).some(a => !a.letto)) return;
-
-        attesa.forEach(a => { a.letto = true; });
-        R.save();
-
-        const verbo = { dormiente: 'è andata dormiente', riattivata: 'è tornata attiva', crollata: 'è CROLLATA' };
-        const resLabel = k => (GR().RES_LABEL && GR().RES_LABEL[k]) || k;
-        const righe = [];
-        let crolli = 0;
-        let regno = false;
-        const provLabel = id => {
-            const p = R.engine && R.engine.path && R.engine.path(id);
-            return p ? R.provinceLabel(p) : id;
-        };
-        attesa.forEach(a => (a.eventi || []).forEach(ev => {
-            // Magazzino e manutenzione del regno: hanno `kind`, le migliorie no.
-            if (ev && ev.kind) {
-                const line = upkeepEventLine(ev, provLabel);
-                if (line) { righe.push(line); regno = true; }
-                return;
-            }
-            // Miglioria civica: senza `key` ed `esito` è un avviso che questa
-            // versione non sa leggere — meglio tacere che stampare «undefined».
-            if (!ev || !ev.key || !verbo[ev.esito]) return;
-            if (ev.esito === 'crollata') crolli++;
-            const nome = GR().welfareLabel(ev.key);
-            let frase = nome + ' ' + verbo[ev.esito];
-            if (ev.esito === 'dormiente') frase += ': mancava 1 ' + resLabel(ev.res) +
-                '. Procurala entro la prossima manutenzione o crollerà.';
-            else if (ev.esito === 'crollata') frase += ': senza 1 ' + resLabel(ev.res) +
-                ' per due manutenzioni. Per riaverla va ricostruita a prezzo pieno.';
-            else frase += ' (1 ' + resLabel(ev.res) + ' versata).';
-            righe.push(frase);
-        }));
-        if (!righe.length) return;
-        const anno = (typeof Chronicle !== 'undefined' && Chronicle.yearOfTurn)
-            ? Chronicle.yearOfTurn(attesa[0].turno || R.turn()) : (attesa[0].turno || R.turn());
-        R.showFoundation({
-            tipo: 'manutenzione',
-            anno,
-            regno: player.name,
-            colore: player.color,
-            // Con esiti del regno l'occhiello delle migliorie (§6.1) non basta più.
-            occhiello: regno ? 'Magazzino e manutenzione del regno' : undefined,
-            titolo: crolli ? 'Le opere della Capitale rovinano'
-                : regno ? 'Manutenzione del regno' : 'Manutenzione della Capitale',
-            testo: righe.join('\n\n'),
-            nota: regno
-                ? 'Le truppe pagano ogni ' + GR().TROOP_UPKEEP_EVERY + ' turni, le strutture (da magazzino livello 2) ogni ' +
-                  GR().UPKEEP_EVERY + ' turni; l\'eccedenza oltre il tetto del magazzino si vende a fine turno.'
-                : 'Le migliorie civiche reclamano un contributo ogni 5 turni (§6.1).'
-        });
-    }
-
-    // ---------- la LEVA degli obiettivi (§10, regola dell'utente) ----------
-    // Chiuso un ciclo, ogni obiettivo compiuto ha versato altrettanti soldati
-    // nelle reclute libere (GameActions.closeCycle). Il giocatore lo scopre qui,
-    // all'apertura del suo primo turno del ciclo nuovo: gli uomini non compaiono
-    // di nascosto. Ultima della fila — un evento storico, un editto o un
-    // naufragio hanno la precedenza: una pergamena per volta (#ui-foundation).
-    function showPendingLeva(player) {
-        const attesa = (player.obiettiviAvvisi || []).filter(a => !a.letto);
-        if (!attesa.length || !R.showFoundation) return;
-        if (!isPlaying(player)) return;
-        if (!ownsBoard(player)) return;
-        if ((player.eventiAvvisi || []).some(a => !a.letto)) return;
-        if ((player.editti || []).some(e => !e.letto)) return;
-        if ((player.spedizioniAvvisi || []).some(a => !a.letto)) return;
-        if ((player.commerciAvvisi || []).some(a => !a.letto)) return;
-        if ((player.pattiAvvisi || []).some(a => !a.letto)) return;
-        if ((player.welfareAvvisi || []).some(a => !a.letto)) return;
-
-        attesa.forEach(a => { a.letto = true; });
-        R.save();
-
-        const tot = attesa.reduce((n, a) => n + (a.leva || 0), 0);
-        if (!tot) return;
-        const righe = [];
-        attesa.forEach(a => {
-            (a.fatti || []).forEach(f => righe.push(f.titolo + ' — ' + f.punti +
-                ' uomin' + (f.punti === 1 ? 'o' : 'i')));
-        });
-        const primo = attesa[0];
-        const anno = (typeof Chronicle !== 'undefined' && Chronicle.yearOfTurn)
-            ? Chronicle.yearOfTurn(primo.turno || R.turn()) : (primo.turno || R.turn());
-        R.showFoundation({
-            tipo: 'leva',
-            anno,
-            regno: player.name,
-            colore: player.color,
-            titolo: 'La leva risponde alla corona',
-            testo: 'Le imprese del ciclo che si è chiuso hanno acceso il regno: ' +
-                tot + ' uomin' + (tot === 1 ? 'o si presenta' : 'i si presentano') +
-                ' alle armi.\n\n' + righe.join('\n'),
-            nota: 'Li trovi fra le reclute libere: schierali dove vuoi, in questo turno o nei prossimi.'
-        });
-    }
-
     // ---------- cronache storiche (js/chronicles.js) ----------
     // Le VIGNETTE del regno: quando la situazione tocca una soglia evocativa (la
     // marina inglese col primo Veliero, il feudo di Francia, i cavalieri teutonici
@@ -10461,22 +10158,13 @@ document.addEventListener('DOMContentLoaded', () => {
     // (puro): qui costruiamo la situazione con Risiko.objectiveContext — lo stesso
     // metro degli obiettivi — e teniamo i libri mastri sul record del giocatore.
     //
-    // È l'ULTIMA della catena di pergamene e cede a tutte le altre (una pergamena
-    // per volta, #ui-foundation): un evento storico, un editto, la leva contano di
-    // più di un colore di cronaca. La rarità (COOLDOWN in chronicles.js) fa il
-    // resto: fra una cronaca e l'altra passano decenni.
-    function showPendingCronache(player) {
-        if (!R.showFoundation || !window.Chronicles || !window.Chronicles.pick) return;
+    // La rarità (COOLDOWN in chronicles.js) fa il resto: fra una cronaca e l'altra
+    // passano decenni. La cronaca scelta diventa un avviso in `eventiAvvisi`: si
+    // legge in 📣 Aggiornamenti come gli eventi storici, e non si perde.
+    function recordCronaca(player) {
+        if (!window.Chronicles || !window.Chronicles.pick) return;
         if (!isPlaying(player)) return;
         if (!ownsBoard(player)) return;
-        // Cede a ogni altra pergamena in coda: la cronaca è la meno urgente.
-        if ((player.eventiAvvisi || []).some(a => !a.letto)) return;
-        if ((player.editti || []).some(e => !e.letto)) return;
-        if ((player.spedizioniAvvisi || []).some(a => !a.letto)) return;
-        if ((player.commerciAvvisi || []).some(a => !a.letto)) return;
-        if ((player.pattiAvvisi || []).some(a => !a.letto)) return;
-        if ((player.welfareAvvisi || []).some(a => !a.letto)) return;
-        if ((player.obiettiviAvvisi || []).some(a => !a.letto)) return;
 
         const turno = R.turn();
         // Una cronaca per turno al massimo, e mai dentro la finestra di silenzio.
@@ -10499,19 +10187,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
         player.cronacheFatte = (player.cronacheFatte || []).concat(pick.id);
         player.cronacaUltima = turno;
+        if (!Array.isArray(player.eventiAvvisi)) player.eventiAvvisi = [];
+        player.eventiAvvisi.push({ letto: false, turno, tipo: 'cronaca',
+            titolo: pick.titolo, testo: pick.testo, nota: pick.nota || '' });
         R.save();
-
-        const anno = (typeof Chronicle !== 'undefined' && Chronicle.yearOfTurn)
-            ? Chronicle.yearOfTurn(turno) : turno;
-        R.showFoundation({
-            tipo: 'cronaca',
-            anno,
-            regno: player.name,
-            colore: player.color,
-            titolo: pick.titolo,
-            testo: pick.testo,
-            nota: pick.nota
-        });
     }
 
     // ---------- selezione dalla mappa ----------

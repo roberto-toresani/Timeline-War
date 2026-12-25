@@ -65,4 +65,4 @@ Si demolisce una Città (non la Capitale) e si ricevono **300 monete + 2 Argille
 - Il bot: quando pagare donativi, quale città presidiare; `Popularity.plan` passa da "Capitale" a "città più bassa".
 - Prestazioni: cache per città (non `querySelectorAll` nel ciclo di render).
 - Decreto Feudo su una Città: può cedere la città più scontenta e alzare la media (da decidere se bloccare).
-- Mutatori nuovi in `GA_MUTATORS` e `ownsBoard` sui pop-up.
+- Mutatori nuovi in `GA_MUTATORS` e `ownsBoard` sugli avvisi.

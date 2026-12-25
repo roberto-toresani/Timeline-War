@@ -79,6 +79,13 @@ const GUIDA = [
 <p>Diplomazia, chat, banca e proposte di scambio si usano in <b>qualunque fase</b> del tuo turno.</p>`,
   vedi: ['produzione', 'reclute', 'spostamenti'] },
 
+{ id: 'aggiornamenti', cat: 'Il turno', titolo: 'Aggiornamenti: le notizie del regno',
+  tag: 'aggiornamenti notifiche notizie avvisi news messaggi pergamena leggere spuntare così sia',
+  testo: `<p>Tutte le notizie arrivano nel pannello <b>📣 Aggiornamenti</b>, a sinistra sulla mappa: province perse, patti, guerre, eventi, commerci, manutenzione, lettere del Papa. Non si aprono da sole: il numero rosso dice quante ne hai <b>da leggere</b>. Fa eccezione la <b>dichiarazione di guerra</b> contro di te, che si apre a inizio turno.</p>
+<p>Clicca una notizia per aprirla e premi <b>Così sia</b> per spuntarla. Se la chiudi con la ✕ resta da leggere.</p>
+<p>Le proposte di patto restano nell'elenco finché non rispondi. Le notizie non lette si conservano per il ciclo in corso e quello prima.</p>`,
+  vedi: ['eventi'] },
+
 { id: 'produzione', cat: 'Il turno', titolo: 'Inizio turno: cosa arriva da solo',
   tag: 'raccolta entrate rendita automatica inizio turno',
   testo: `<p>Solo se hai una <b>Capitale</b>, a inizio turno:</p>
@@ -704,7 +711,7 @@ const GUIDA = [
 { id: 'eventi', cat: 'Eventi', titolo: 'Eventi storici',
   tag: 'crociata crociate nuovi regni invasioni cronache pergamena',
   testo: `<p>La storia va avanti da sola: crociate, invasioni, nuovi regni che nascono sulla mappa, scismi, la peste.</p>
-<p>Quando un evento ti tocca, a inizio turno compare una <b>pergamena</b> che spiega cosa succede.</p>`,
+<p>Quando un evento ti tocca, la notizia arriva fra gli <b>📣 Aggiornamenti</b>.</p>`,
   vedi: ['peste', 'scismi'] },
 
 /* ---------------- PRESTIGIO E OBIETTIVI ---------------- */

@@ -3377,6 +3377,8 @@ document.addEventListener('DOMContentLoaded', () => {
             OVERLAY_IDS.forEach(id => {
                 const el = document.getElementById(id);
                 if (!el) return;
+                // Vista semplice: della rail resta solo la pillola 📣, non copre niente.
+                if (id === 'board-rail' && document.body.classList.contains('mobile-lite')) return;
                 const cs = getComputedStyle(el);
                 if (cs.display === 'none' || cs.visibility === 'hidden') return;
                 const b = el.getBoundingClientRect();
@@ -6962,8 +6964,7 @@ const OFF_MAP = '#board-rail, #map-leaderboard, #map-order-hud, #map-deploy-hud,
             // Uno scisma è una cronaca GLOBALE e va mostrato a TUTTI, all'apertura
             // del proprio turno — non solo sul browser che ha chiuso il giro (dove
             // applySchisms gira). Perciò si ACCODA a player.eventiAvvisi di ogni
-            // regno, come gli eventi storici (showPendingEventi in player-board, in
-            // testa alla catena di pergamene), invece di chiamare showFoundation qui
+            // regno, come gli eventi storici (📣 Aggiornamenti in player-board), invece di chiamare showFoundation qui
             // — che lo mostrerebbe a un solo client e una volta sola. Il canale
             // viaggia nel salvataggio e nello snapshot, quindi ogni client lo riceve.
             done.forEach(sc => {
@@ -7032,11 +7033,15 @@ const OFF_MAP = '#board-rail, #map-leaderboard, #map-order-hud, #map-deploy-hud,
         // (✕, "Così sia", Invio/Esc o clic fuori) — non quando appare.
         if (info.classe) scroll.classList.add(info.classe);
         let chiusa = false;
-        const close = () => {
+        // `onOk` gira solo con «Così sia» (o Invio): è la spunta di 📣 Aggiornamenti.
+        const close = (ok) => {
             if (chiusa) return;
             chiusa = true;
             document.removeEventListener('keydown', onKey);
             wrap.remove();
+            if (ok === true && typeof info.onOk === 'function') {
+                try { info.onOk(); } catch (e) { console.error('showFoundation onOk:', e); }
+            }
             if (typeof info.onClose === 'function') {
                 try { info.onClose(); } catch (e) { console.error('showFoundation onClose:', e); }
             }
@@ -7048,10 +7053,11 @@ const OFF_MAP = '#board-rail, #map-leaderboard, #map-order-hud, #map-deploy-hud,
             }
         };
         function onKey(e) {
-            if (e.key === 'Escape' || e.key === 'Enter') { e.preventDefault(); close(); }
+            if (e.key === 'Escape' || e.key === 'Enter') { e.preventDefault(); close(e.key === 'Enter'); }
         }
-        wrap.querySelector('.uf-ok').addEventListener('click', close);
-        wrap.querySelector('.uf-x').addEventListener('click', close);
+        wrap.querySelector('.uf-ok').addEventListener('click', () => close(true));
+        wrap.querySelector('.uf-x').addEventListener('click', () => close());
+        if (info.onOk) wrap.querySelector('.uf-x').title = 'Chiudi (resta da leggere)';
         wrap.addEventListener('click', (e) => { if (e.target === wrap) close(); });
         document.addEventListener('keydown', onKey);
         document.body.appendChild(wrap);

@@ -79,7 +79,7 @@ Non nasce con la Capitale. Nome già esistente → RIUSATO (non clonato).
 ## Cronache (`js/chronicles.js`)
 Vignette di colore (non eventi datati). `Chronicles.pick(sit)` su soglie di situazione.
 Anti-spam: una sola per regno, cooldown 5 turni, due dello stesso gruppo non insieme.
-`showPendingCronache` in player-board: ultima della catena pergamene.
+`recordCronaca` in player-board: la vignetta scelta diventa un avviso in `eventiAvvisi` (📣 Aggiornamenti).
 
 ## Spie (`js/spies.js`)
 300 monete, 3 turni di durata, max 3 per regno, bersaglio entro 5 confini.

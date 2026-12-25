@@ -85,6 +85,19 @@
 - Parte solo a partita avviata (`turnoDi` non null) e senza pergamene/conferme aperte.
 - Nuova voce importante in plancia → aggiungi passo in `buildTourSteps`.
 
+## 📣 Aggiornamenti (dal 2026-12-25)
+- **Unica eccezione**: la guerra dichiarata al regno (`guerraSubita`) si apre da sola nel proprio turno (`showWarDeclared`); chiusa senza «Così sia» torna al turno dopo.
+- **Nessun'altra notizia si apre da sola**: conquiste subite, eventi, editti, patti, guerre, rotte, commerci, leva,
+  manutenzione, mare, cronache, lettere del Papa, proposte di patto e Consiglio sono voci del pannello
+  (`collectUpdates` in player-board.js). Clic → pergamena → **«Così sia»** (`onOk` di `showFoundation`) la spunta;
+  ✕, Esc e clic fuori la lasciano da leggere. Proposte: spariscono rispondendo.
+- Restano immediate solo le pergamene che rispondono a un gesto del giocatore (fondazioni, eco di una battaglia, approdi).
+- **Dove sta il letto**: `letto` sul record. Online si scrive solo nel proprio turno, quindi la spunta va anche in
+  localStorage `risiko_letti_<id>` (impronta `noticeKey`) e `flushAcks` la porta sul record al proprio turno.
+- Le non lette restano per il ciclo in corso e quello prima, poi le pota `pruneReadNotices` (game-actions.js).
+- Avviso nuovo → aggiungilo a `collectUpdates` (e a `NOTICE_LISTS` se ha una lista sua), mai un pop-up automatico.
+- In vista semplice da telefono la rail resta con la sola pillola 📣.
+
 ## Vista da telefono / mobile
 - Versione semplificata: a schermo stretto (≤820px) il pannello è a tutto schermo e a colonna.
 - Il bottone Papa ✝ in basso a sinistra (a destra c'è la colonna del turno).

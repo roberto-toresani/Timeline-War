@@ -10,7 +10,7 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600&display=swap">
     <link rel="stylesheet" href="css/tokens.css?v=90">
     <link rel="stylesheet" href="css/style.css?v=105">
-    <link rel="stylesheet" href="css/board.css?v=178">
+    <link rel="stylesheet" href="css/board.css?v=179">
 </head>
 
 <!-- data-mode="player" dice ad app.js di comportarsi da plancia: niente reset del
@@ -156,13 +156,10 @@
                 </div>
 
                 <!-- ---------- 📣 AGGIORNAMENTI ----------
-                     (richiesta dell'utente) Il vecchio sistema di pop-up faceva
-                     perdere le notizie: comparivano una volta e sparivano. Qui
-                     invece resta un GIORNALE del ciclo — diplomazia, editti, terre
-                     cadute, tradimenti, mercato, leva — sempre a vista. Si svuota
-                     da sé a ogni nuovo ciclo (ogni 10 turni): mostra solo le
-                     notizie del ciclo in corso. I pop-up e i pallini su chat,
-                     mercato e diplomazia restano: questo è in più, non al posto.
+                     (regola dell'utente) Le notifiche del regno stanno TUTTE qui e
+                     non si aprono più da sole: si clicca la voce, si legge la
+                     pergamena e la si spunta con «Così sia». Finché non lo si fa
+                     resta «da leggere», col numero sulla testata.
                      Lo riempie renderUpdates in player-board.js. -->
                 <div id="board-updates" style="display:none;">
                     <!-- La testata apre e chiude il giornale (richiesta dell'utente:
@@ -682,16 +679,16 @@
     <script src="js/objectives-solo.js?v=5"></script>
     <script src="js/mazzi-solo.js?v=2"></script>
     <script src="js/flags.js?v=5"></script>
-    <script src="js/app.js?v=174"></script>
+    <script src="js/app.js?v=175"></script>
     <script src="js/naval-routes.js?v=3"></script>
-    <script src="js/game-actions.js?v=184"></script>
+    <script src="js/game-actions.js?v=185"></script>
     <script src="js/bot.js?v=159"></script>
     <!-- Servono solo alla partita nuova del single player (js/solo.js). -->
     <script src="js/setup.js?v=1"></script>
     <script src="js/start-map.js?v=1"></script>
     <script src="js/ai-chat.js?v=7"></script>
     <script src="js/sheet-map.js?v=1"></script>
-    <script src="js/player-board.js?v=220"></script>
+    <script src="js/player-board.js?v=221"></script>
     <!-- ✝ Il Papa: la finestra dell'admin, solo senza codice d'invito (js/pope-chat.js). -->
     <script src="js/pope-chat.js?v=5"></script>
 </body>

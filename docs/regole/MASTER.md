@@ -61,7 +61,7 @@ Ritiro = richiamo immediato, costo modalità B (esclusivo con 3 spostamenti moda
 - **`MultiplayerSync` è `const`**, NON su `window` → `typeof MultiplayerSync !== 'undefined'`.
 - **`provincePaths()`** non `querySelectorAll('path.state')` crudo (clone alone costiero).
 - **`markerIndex`** non query in cicli su province (`refreshMapDisplay` ~20 ms budget).
-- **`ownsBoard(player)`** su ogni pop-up che muta stato (admin non consuma pergamene).
+- **`ownsBoard(player)`** su ogni pop-up che muta stato e sulle spunte di 📣 Aggiornamenti (admin non consuma pergamene).
 - **`data/embedded_map.js`** MAI leggere per intero (~325K token).
 - **`function` non `const` arrow** per alias in `app.js` (TDZ in `initMap`).
 - **`DEV_ADMIN_BYPASS = true`** solo per test; `false` prima del rilascio.
