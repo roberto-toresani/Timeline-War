@@ -7,12 +7,12 @@
 
 ## Nord accorciato, ghiacci, mondo continuo (2026-12-25)
 - **Nord accorciato** (`scripts/accorcia-nord.js`): la proiezione gonfiava la Russia a ~3 volte il vero. Stretta mista scelta dall'utente (`KW` larghezza, `KH` altezza). Europa, Cina e Giappone fermi; confini, porti e zone uguali. Lo script parte dalla mappa ORIGINALE (`git show 1355274:src/data/embedded_map.js`) e si ferma se la trova già accorciata; poi si rigenera la geografia.
-- La Ciukotka non scavalca più il bordo destro (l'Alaska sì). Effetto: niente più passaggio via nave Ciukotka–Alaska.
+- La Ciukotka non scavalca più il bordo destro (l'Alaska sì). Il passaggio via nave Ciukotka–Alaska è una rotta diretta in `SEA_LINKS` (`sea-routes.js`).
 - **Ghiacci** (`iceCap` in `map-decor.js`, `#decor-ice`): coprono il taglio della mappa a ~74° nord, sopra le terre e sotto le pedine. `cut(x)` segue `KH` di `accorcia-nord.js`: si cambiano insieme.
 - **Mondo continuo**: `svg.map-view` (viewBox) contiene `svg.map-world` (la mappa vera, `mapSvg()`) e due `<use class="map-copy">` spostati di ±1200, accesi solo quando la vista passa il bordo. `normX()` tiene il centro della vista in 0..1200.
 - I clic sulle copie si girano alla provincia vera (`provinceUnder`, `forward`). Chi confronta pixel dello schermo con un elemento della mappa consideri anche ±`Risiko.worldPx()`.
 - Il fondale non può sbordare di lato (coprirebbe le copie); motivi e onde devono ripetersi su 1200.
-- Le rotte delle navi NON fanno il giro: la griglia di `sea-routes.js` si ferma al bordo (regola da decidere con l'utente).
+- Le rotte delle navi NON fanno il giro: la griglia di `sea-routes.js` si ferma al bordo, tranne Ciukotka–Alaska (`SEA_LINKS`).
 - Costo: ridisegno ~35 ms, ~60-80 ms con le copie accese (Chrome headless).
 
 ## Geografia già calcolata (`data/geografia.js` + `js/geo.js`)

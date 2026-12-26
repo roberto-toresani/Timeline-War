@@ -619,7 +619,11 @@
         Lowlands: ['Western_Norway'],
         Marrakech: ['West_Sahara'],
         West_Sahara: ['Marrakech', 'Senegal'],
-        Senegal: ['West_Sahara']
+        Senegal: ['West_Sahara'],
+        // Stretto di Bering: sta a cavallo del bordo della mappa, che la griglia non
+        // attraversa (regola dell'utente, 2026-12-25: solo questa coppia).
+        Chukotka: ['Alaska'],
+        Alaska: ['Chukotka']
     };
 
     // Stessa cosa, memoizzata. `refreshMapDisplay` gira dopo OGNI azione — anche
