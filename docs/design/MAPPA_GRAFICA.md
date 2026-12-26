@@ -28,7 +28,7 @@
 
 ## map-anchors.js — ancoraggi
 - **`landAnchor(id)`**: dove si posano pedine e icone (punto interno sicuro del poligono).
-- **`seaAnchor(id)`**: approdo navale, a ridosso della costa della SUA provincia e più vicino a lei che alle altre (regola dell'utente, 2026-12-22). Chi è costiero lo decide `hasPort` (più `PORTI`: l'Alto Egitto, per decisione dell'utente 2026-12-24, perché il Mar Rosso è sotto la soglia `SEA_CELLS`), separato dal posto del disegno.
+- **`seaAnchor(id)`**: approdo navale, vicino alla costa della SUA provincia ma chiaramente in mare: scafo in acqua e un filo di mare in mezzo (`LARGO` = 1,5 mezze pedine dal centro alla riva; regola dell'utente, 2026-12-26). Si accosta solo negli stretti e dove il mare manca (Santa Fe, foci). Chi è costiero lo decide `hasPort` (più `PORTI`: l'Alto Egitto, per decisione dell'utente 2026-12-24, perché il Mar Rosso è sotto la soglia `SEA_CELLS`), separato dal posto del disegno.
 - Coste e laghi: distinti dagli ancoraggi mare aperto.
 - **Funzioni come `function`, non `const` arrow** (alias verso MapAnchors in cima alla closure di `app.js`): sono hoisted, non cadono in TDZ. Vedi gotcha principale in CLAUDE.md.
 - `boundaryPoints`, `pointInPath`, `mainBodyBBox`, `isCoastalProvince`, `seaAnchor` sono `function` apposta.

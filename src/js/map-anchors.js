@@ -398,11 +398,12 @@ const MapAnchors = (() => {
         return Math.sqrt(best);
     }
 
-    // Punto in mare ACCOSTATO ALLA RIVA, dove disegnare le navi. Regola dell'utente
-    // (2026-12-22): la nave si legge a colpo d'occhio come della SUA provincia,
-    // quindi sta sempre a ridosso della sua costa e più vicina a lei che a
-    // qualunque altra; piuttosto di allontanarla si tollera che due approdi si
-    // sfiorino (di navi in acqua ce ne sono poche, di approdi 365).
+    // Punto in mare DAVANTI ALLA RIVA, dove disegnare le navi. Regola dell'utente
+    // (2026-12-22, corretta il 2026-12-26): la nave si legge a colpo d'occhio come
+    // della SUA provincia, quindi vicina alla sua costa e più a lei che ad altre,
+    // ma CHIARAMENTE IN MARE: scafo tutto in acqua e un filo di mare in mezzo
+    // (LARGO mezze pedine dal centro alla riva). Solo negli stretti si accosta.
+    // Due approdi possono sfiorarsi (navi in acqua ce ne sono poche, approdi 365).
     // { x, y, r } con r = acqua libera attorno (serve a dimensionare la fila).
     // null = questa provincia non ha sbocco sul mare (i laghi non contano).
     // DA CHE PARTE si ormeggia (regola dell'utente): le province greche che
@@ -418,6 +419,7 @@ const MapAnchors = (() => {
     // `waterIsSea` lo crede un lago. Qui si salta quel controllo.
     const PORTI = new Set(['Upper_Egypt']);
 
+    const LARGO = 1.5;
     function seaAnchor(path) {
         if (path.__seaAnchor !== undefined) return path.__seaAnchor;
         // Dal file gli approdi sono uguali per tutti: calcolati dal vivo dipendevano
@@ -441,24 +443,29 @@ const MapAnchors = (() => {
             const spots = svg.__seaSpots || [];
             let best = null;
             for (const c of cands) {
-                // Da "scafo a filo di riva" a "mezzo scafo d'acqua in mezzo"; gli
-                // ultimi due solo per i mari strettissimi.
-                for (const f of [1.15, 1.45, 1.8, 0.7, 0.4]) {
+                // Dal largo giusto in su e in giù; gli ultimi solo per i mari
+                // strettissimi, dove altrimenti non ci sarebbe approdo.
+                for (const f of [1.5, 1.8, 2.2, 1.15, 0.7, 0.4]) {
                     const x = c.x + c.nx * h * f, y = c.y + c.ny * h * f;
                     if (isLand(svg, x, y, null)) continue;
-                    // Quanto scafo finisce sulla terra (0-8).
-                    let dry = 0;
-                    for (let k = 0; k < 8; k++) {
-                        const t = Math.PI * k / 4;
-                        if (isLand(svg, x + Math.cos(t) * h * 0.9, y + Math.sin(t) * h * 0.9, null)) dry++;
-                    }
-                    const own = edgeDistance(mine, x, y, far);
-                    const alt = edgeDistance(others, x, y, far);
+                    // Il costo cresce voce per voce, dalle più rapide: chi ha già
+                    // perso si scarta prima dei conti lenti (terra sotto lo scafo).
                     let crowd = 0;
                     for (const s of spots) crowd = Math.max(crowd, h + s.occ - Math.hypot(x - s.x, y - s.y));
-                    const cost = Math.max(0, own + h * 1.5 - alt) * 3   // sembra di un'altra provincia
-                        + dry * 1.2 + crowd * 1.5 + own
-                        + Math.hypot(x - la.x, y - la.y) * 0.15;
+                    let cost = crowd * 1.5 + Math.hypot(x - la.x, y - la.y) * 0.15;
+                    if (best && cost >= best.cost) continue;
+                    const own = edgeDistance(mine, x, y, far);
+                    const alt = edgeDistance(others, x, y, far);
+                    cost += Math.max(0, own + h * 0.8 - alt) * 4                // sembra di un'altra provincia
+                        + Math.max(0, h * LARGO - Math.min(own, alt)) * 4       // attaccata alla terra
+                        + Math.max(0, own - h * LARGO) * 2;                     // troppo al largo
+                    if (best && cost >= best.cost) continue;
+                    // Quanto scafo finisce sulla terra (0-8): il giro del riquadro
+                    // della pedina, angoli compresi.
+                    for (let k = 0; k < 8; k++) {
+                        const t = Math.PI * k / 4, q = k % 2 ? h * 1.41 : h;
+                        if (isLand(svg, x + Math.cos(t) * q, y + Math.sin(t) * q, null)) cost += 2.5;
+                    }
                     if (best && cost >= best.cost) continue;
                     if (!PORTI.has(path.id) && !waterIsSea(svg, x, y)) continue;   // è un lago: non è un porto
                     best = { x, y, cost, occ: h };
