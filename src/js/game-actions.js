@@ -3465,18 +3465,19 @@
     // ---------- DONI (regola dell'utente, Natale 2026) ----------
     // Un dono dell'admin a tutti i regni umani della partita ONLINE. Sta nel codice,
     // non nello stato: compare da sé in 📣 Aggiornamenti e chi lo riscatta lascia
-    // l'id in `player.doni`, così vale una volta sola. Dopo `fine` sparisce.
+    // l'id in `player.doni`, così vale una volta sola. Vale solo nel turno globale
+    // `turno` (regola dell'utente, 2026-12-27): dal turno dopo sparisce.
     const DONI = [{
-        id: 'natale-2026', reclute: 2, monete: 200, fine: Date.UTC(2027, 0, 31, 23),
+        id: 'natale-2026', reclute: 2, monete: 200, turno: 44,
         titolo: 'Buon Natale!',
         testo: 'Per una notte tacciono le armi e in tutte le corti si accendono i fuochi. ' +
             'Tanti auguri di buon Natale a te e al tuo regno!\n\nSotto l\'albero trovi 2 soldati e 200 monete.',
-        scadenza: 'Si può riscattare fino al 31 gennaio.'
+        scadenza: 'Vale solo per il turno 44: dopo, il dono svanisce.'
     }];
     function giftsFor(player) {
         const online = typeof MultiplayerSync !== 'undefined' && MultiplayerSync.isConfigured;
         if (!online || !player || player.bot || player.eliminato) return [];
-        return DONI.filter(d => Date.now() < d.fine)
+        return DONI.filter(d => R().turn() === d.turno)
             .map(d => Object.assign({ riscosso: (player.doni || []).includes(d.id) }, d));
     }
     function claimGift(player, id) {
