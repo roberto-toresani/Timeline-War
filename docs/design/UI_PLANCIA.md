@@ -76,6 +76,12 @@
   - **La mappa** è `js/sheet-map.js`: copia le province una volta sola, senza `id` né `class="state"`, e a ogni render
     cambia solo i riempimenti. La nebbia la applica chi chiama (`R.isVisible`).
 
+## Portata via mare in anticipo (`renderSea`, `#bp-sea`)
+- Nella scheda della provincia, in ogni fase e anche fuori turno. Propria costa → tasti Nave/Veliero che accendono le mete
+  (`markTargets(..., 'mare')`, classe `order-sea`): sola lettura, `orderTargets` resta vuoto.
+- Provincia altrui (anche in nebbia) → da quali proprie coste ci si arriva. Stessa `seaReach` degli attacchi, solo geografia.
+- In vista semplice da telefono compare nel cassetto 🔨 Costruzioni.
+
 ## Confini sulla mappa
 - `Risiko.markBorders` su layer `#border-marks` (separato da `#order-marks`).
 - `syncBorderMarks` in player-board: normalmente regni umani confinanti; col foglio 🕊 aperto tutte le frontiere visibili.

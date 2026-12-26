@@ -403,6 +403,25 @@
         return out;
     }
 
+    // PORTI SOTTILI: province costiere la cui riva è così stretta che la griglia
+    // dà la cella alla provincia accanto. Salpavano (dal ripiego degli isolotti)
+    // ma nessuna nave le raggiungeva. La loro costa sono le celle d'acqua accanto
+    // a quelle che il poligono occupa davvero, in partenza come in arrivo.
+    // Elenco chiuso: per l'entroterra lo stesso conto inventerebbe degli sbocchi.
+    const PORTI_SOTTILI = ['Castile', 'East_Angola'];
+    function thinCoastOf(svg, g, provId) {
+        const out = new Set();
+        tinyCellsOf(svg, g, provId).forEach(cell => {
+            const i = cell % GW, j = (cell / GW) | 0;
+            for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+                const ni = i + di, nj = j + dj;
+                if (ni < 0 || nj < 0 || ni >= GW || nj >= GH) continue;
+                if (kindAt(svg, g, ni, nj) === WATER) out.add(nj * GW + ni);
+            }
+        });
+        return Array.from(out);
+    }
+
     // Registra tutte le province che la griglia non ha mai visto come terra.
     function indexTinyIslands(svg, g) {
         if (g.tinyDone) return;
@@ -410,8 +429,9 @@
         const seen = new Set();
         for (let k = 0; k < g.prov.length; k++) if (g.prov[k] !== NO_PROV) seen.add(g.prov[k]);
         g.ids.forEach((id, n) => {
-            if (seen.has(n)) return;
-            tinyCellsOf(svg, g, id).forEach(cell => {
+            const sottile = PORTI_SOTTILI.indexOf(id) >= 0;
+            if (seen.has(n) && !sottile) return;
+            (sottile ? thinCoastOf(svg, g, id) : tinyCellsOf(svg, g, id)).forEach(cell => {
                 let list = g.tiny.get(cell);
                 if (!list) { list = []; g.tiny.set(cell, list); }
                 if (list.indexOf(n) < 0) list.push(n);
@@ -422,6 +442,7 @@
     // ---------------------------------------------------------------- portata
     // Celle d'acqua che bagnano la provincia: da lì parte la navigazione.
     function coastCellsOf(svg, g, provId) {
+        if (PORTI_SOTTILI.indexOf(provId) >= 0) return thinCoastOf(svg, g, provId);
         const n = g.index.get(provId);
         const out = [];
         if (n === undefined) return out;
@@ -588,13 +609,16 @@
         NE: [0.70710678, -0.70710678], NW: [-0.70710678, -0.70710678],
         SE: [0.70710678, 0.70710678], SW: [-0.70710678, 0.70710678]
     };
-    function sail(svg, x, y, dir, range) {
+    // `fromProv` (facoltativo): la nave sta ancora lasciando quella provincia, quindi
+    // salpa da TUTTA la sua costa — il punto (x,y) dov'è disegnata è solo grafica.
+    function sail(svg, x, y, dir, range, fromProv) {
         const startCell = nearestWaterCell(svg, x, y);
+        const costa = fromProv ? coastCellsOf(svg, gridOf(svg), fromProv) : [];
         const s = cellCenter(startCell);
         const v = DIRV[dir];
         if (!v || !(range > 0)) return { x: s.x, y: s.y, moved: 0 };
         let best = startCell, bestScore = 0;
-        floodWater(svg, [startCell], range, -1, (cell, d, i, j) => {
+        floodWater(svg, costa.length ? costa : [startCell], range, -1, (cell, d, i, j) => {
             const cx = (i + 0.5) * CELL, cy = (j + 0.5) * CELL;
             const score = (cx - s.x) * v[0] + (cy - s.y) * v[1];
             if (score > bestScore) { bestScore = score; best = cell; }

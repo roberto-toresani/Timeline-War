@@ -7158,7 +7158,9 @@
         const id = 'sp' + Date.now().toString(36) + Math.floor(Math.random() * 1000).toString(36);
         player.spedizioni.push({
             id, dir, carico, merc: mercImb, cav: imb.cav, cann: imb.cann,
-            x: ancora.x, y: ancora.y, turno: R().turn()
+            // `da`: finché non avanza la prima volta la portata si conta da TUTTA la
+            // costa di questa provincia; (x,y) è solo dove si disegna la nave.
+            x: ancora.x, y: ancora.y, da: fromId, turno: R().turn()
         });
 
         E().redrawProvince(from);
@@ -7170,14 +7172,24 @@
             { prov: fromId });
     }
 
+    // Le province a portata di una spedizione. Appena salpata (`da`) si conta da
+    // tutta la costa di partenza, come per una nave ancorata: il punto in cui è
+    // disegnata è grafica. Poi dalla sua posizione in mare.
+    function expeditionReach(exp) {
+        const r = E().shipRange('vascello');
+        if (!exp.da) return E().reachFromPoint(exp.x, exp.y, r);
+        const out = new Set(E().seaReach(exp.da, r));   // copia: l'originale è in cache
+        out.add(exp.da);                                // si può sempre rientrare
+        return out;
+    }
+
     // Le coste che una spedizione avvista adesso (entro la portata del Veliero dalla
     // sua posizione): dove può approdare. `mia` = costa propria (rinforzo, niente
     // battaglia); le altre sono uno sbarco d'assalto col terreno del difensore (§9).
     function expeditionTargets(player, exp) {
         const out = [];
         if (!exp) return out;
-        const r = E().shipRange('vascello');
-        E().reachFromPoint(exp.x, exp.y, r).forEach(id => {
+        expeditionReach(exp).forEach(id => {
             const p = E().path(id);
             if (!p) return;
             const mia = E().owner(p) === player.name;
@@ -7221,8 +7233,7 @@
         if (!exp) return fail('Spedizione non trovata.');
         const to = E().path(toId);
         if (!to) return fail('Provincia sconosciuta.');
-        const r = E().shipRange('vascello');
-        if (!E().reachFromPoint(exp.x, exp.y, r).has(toId)) {
+        if (!expeditionReach(exp).has(toId)) {
             return fail('La spedizione non ha ancora avvistato quella costa.');
         }
         const carico = exp.carico;
@@ -7336,8 +7347,9 @@
                 }
                 wreckNotice(player, { tipo: 'parziale', morti, turniInMare: exp.turniInMare, dir: exp.dir });
             }
-            const next = E().sail(exp.x, exp.y, exp.dir, r);
+            const next = E().sail(exp.x, exp.y, exp.dir, r, exp.da);
             if (next && (next.x !== exp.x || next.y !== exp.y)) { exp.x = next.x; exp.y = next.y; }
+            if (next) delete exp.da;   // ora è in mare aperto: conta dov'è
             superstiti.push(exp);
         });
         player.spedizioni = superstiti;

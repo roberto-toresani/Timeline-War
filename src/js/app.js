@@ -5825,7 +5825,9 @@ const OFF_MAP = '#board-rail, #map-leaderboard, #map-order-hud, #map-deploy-hud,
             typeof SeaRoutes !== 'undefined' && SeaRoutes.isReady(svg)) {
             const r = SeaRoutes.rangeOf('vascello');
             me.spedizioni.forEach(exp => {
-                SeaRoutes.reachFromPointCached(svg, exp.x, exp.y, r).forEach(id => haze.add(id));
+                // Appena salpata: vede da tutta la costa di partenza, non dall'approdo.
+                (exp.da ? SeaRoutes.reachCached(svg, exp.da, r)
+                    : SeaRoutes.reachFromPointCached(svg, exp.x, exp.y, r)).forEach(id => haze.add(id));
             });
         }
 
@@ -7471,7 +7473,7 @@ const OFF_MAP = '#board-rail, #map-leaderboard, #map-order-hud, #map-deploy-hud,
 
     function clearTargets() {
         markedTargets.forEach(p =>
-            p.classList.remove('order-clickable', 'order-spy', 'order-far', 'order-far-mov'));
+            p.classList.remove('order-clickable', 'order-spy', 'order-far', 'order-far-mov', 'order-sea'));
         markedTargets = [];
         const layer = document.querySelector('#order-marks');
         if (layer) layer.textContent = '';
@@ -7497,6 +7499,19 @@ const OFF_MAP = '#board-rail, #map-leaderboard, #map-order-hud, #map-deploy-hud,
         }
 
         const layer = orderLayer(svg);
+
+        // ANTEPRIMA DELLA PORTATA via mare: si guarda, non si ordina niente.
+        if (kind === 'mare') {
+            const da = fromId && document.getElementById(fromId);
+            if (da) paintEdge(layer, da, '#ffe9a8', 0.9);
+            (ids || []).forEach(id => {
+                const p = document.getElementById(id);
+                if (!p || p === da) return;
+                p.classList.add('order-sea');
+                markedTargets.push(p);
+            });
+            return;
+        }
 
         // PARTENZE dello spostamento (primo clic): province DA CUI si può muovere,
         // spesso molte. Filo verde sottile, niente retino — non sono mete.
@@ -8426,10 +8441,11 @@ const OFF_MAP = '#board-rail, #map-leaderboard, #map-order-hud, #map-deploy-hud,
                 return a ? { x: a.x, y: a.y } : null;
             },
             // Avanza una spedizione di una portata verso `dir` seguendo l'acqua.
-            sail(x, y, dir, radius) {
+            // `fromProv`: appena salpata, parte da tutta la costa di quella provincia.
+            sail(x, y, dir, radius, fromProv) {
                 const svg = mapSvg();
                 if (!svg || typeof SeaRoutes === 'undefined' || !SeaRoutes.isReady(svg)) return null;
-                return SeaRoutes.sail(svg, x, y, dir, radius);
+                return SeaRoutes.sail(svg, x, y, dir, radius, fromProv);
             },
             // Le coste che una spedizione ferma in (x,y) avvista/raggiunge.
             reachFromPoint(x, y, radius) {

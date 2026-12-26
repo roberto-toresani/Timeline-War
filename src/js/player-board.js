@@ -2912,6 +2912,71 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
+    // ---------- PORTATA VIA MARE, IN ANTICIPO (richiesta dell'utente) ----------
+    // Prima di costruire una nave si vuole sapere dove arriverebbe. Su una propria
+    // costa: due tasti che accendono sulla mappa le mete di Nave e Veliero. Su ogni
+    // altra provincia, anche in nebbia: da quali proprie coste ci si arriva. È solo
+    // geografia (la stessa seaReach degli attacchi): non svela né chi c'è né quanti.
+    const SEA_HULLS = [['barca', '⛵', 'Nave'], ['vascello', '🚢', 'Veliero']];
+    let seaPreview = null;       // { id, tipo } finché la portata è accesa
+
+    function seaPreviewOf(player) {
+        if (!seaPreview || seaPreview.id !== selectedProvId) return null;
+        const p = R.engine.path(seaPreview.id);
+        return p && R.engine.owner(p) === player.name && R.engine.seaReady() ? seaPreview : null;
+    }
+
+    function renderSea(player) {
+        const box = $('bp-sea');
+        if (!box) return;
+        const path = selectedProvId ? R.engine.path(selectedProvId) : null;
+        const E = R.engine;
+        const portuale = p => E.canPlacePiece(p, 'barca').ok;
+        const mia = !!path && E.owner(path) === player.name;
+        seaPreview = seaPreviewOf(player);
+        box.innerHTML = '';
+        box.style.display = path && E.seaReady() && (!mia || portuale(path)) ? '' : 'none';
+        if (box.style.display) return;
+
+        if (mia) {
+            box.insertAdjacentHTML('beforeend', '<span class="bsea-lab">Portata da qui</span>');
+            SEA_HULLS.forEach(([tipo, ico, nome]) => {
+                const n = E.seaReach(path.id, E.shipRange(tipo)).size;
+                const on = !!seaPreview && seaPreview.tipo === tipo;
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'bsea-btn' + (on ? ' on' : '');
+                b.setAttribute('aria-pressed', String(on));
+                b.textContent = ico + ' ' + nome + ' · ' + n;
+                b.title = (on ? 'Spegni' : 'Accendi sulla mappa') + ' le province che ' +
+                    (tipo === 'barca' ? 'una Nave' : 'un Veliero') + ' raggiunge da qui, anche se non l\'hai ancora';
+                b.disabled = !n;
+                b.addEventListener('click', () => {
+                    seaPreview = on ? null : { id: path.id, tipo };
+                    closeOrder();
+                    render();
+                });
+                box.appendChild(b);
+            });
+            return;
+        }
+
+        const porti = R.ownedPaths(player.name).filter(portuale);
+        const righe = SEA_HULLS.map(([tipo, ico, nome]) => {
+            const r = E.shipRange(tipo);
+            const da = porti.filter(p => E.seaReach(p.id, r).has(path.id))
+                .map(p => ({ nome: R.provinceLabel(p), pronta: E.countPiece(p, tipo) > 0 }))
+                .sort((a, b) => b.pronta - a.pronta);
+            if (!da.length) return '';
+            const voce = d => (d.pronta ? '⚓ ' : '') + esc(d.nome);
+            return '<div title="' + (da.map(voce).join(', ')) + '">' + ico + ' <b>' + nome + '</b> da ' +
+                da.slice(0, 3).map(voce).join(', ') + (da.length > 3 ? ' e altre ' + (da.length - 3) : '') + '</div>';
+        }).join('');
+        box.innerHTML = '<span class="bsea-lab">Via mare</span><div class="bsea-da">' + (righe ||
+            (!portuale(path) ? 'Non si affaccia sul mare.'
+                : porti.length ? 'Fuori portata dalle tue coste.' : 'Non hai province sul mare.')) + '</div>';
+    }
+
     function renderSelected(player, connectedSet) {
         const nameEl = $('bp-province-name');
         const actions = $('bp-actions');
@@ -6724,6 +6789,15 @@ document.addEventListener('DOMContentLoaded', () => {
         const inFase = isPlaying(player) && !player.conquista && viewPhase(player) === f;
         const attivo = mio && inFase;
 
+        // Portata via mare accesa dalla scheda: si guarda e basta, i bersagli
+        // della fase tornano appena la si spegne o si sceglie un'altra provincia.
+        const mare = seaPreviewOf(player);
+        if (mare) {
+            R.clearAttackArrows();
+            R.markTargets(mare.id, Array.from(R.engine.seaReach(mare.id, R.engine.shipRange(mare.tipo))), 'mare');
+            return;
+        }
+
         // SPIE (§9.3): l'unico ordine che non parte da una provincia propria —
         // si sceglie solo la meta. Accendono la mappa mentre si sta scegliendo,
         // e sono tante apposta: quel che si illumina è esattamente l'anello di
@@ -10173,6 +10247,7 @@ document.addEventListener('DOMContentLoaded', () => {
         renderPhases(player);
         renderDeployPanel(player);
         renderSelected(player, connectedSet);
+        renderSea(player);
         // Spie (§9.3): i bersagli si calcolano UNA volta per render — li leggono
         // sia il pannello sia la mappa (syncMapOrders), e il conto costa una
         // visita del grafo dei confini.

@@ -10,7 +10,7 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600&display=swap">
     <link rel="stylesheet" href="css/tokens.css?v=90">
     <link rel="stylesheet" href="css/style.css?v=107">
-    <link rel="stylesheet" href="css/board.css?v=180">
+    <link rel="stylesheet" href="css/board.css?v=181">
 </head>
 
 <!-- data-mode="player" dice ad app.js di comportarsi da plancia: niente reset del
@@ -306,6 +306,8 @@
                             <span class="bsel-tag" id="bsel-terrain">—</span>
                             <span class="bsel-tag bsel-ships off" id="bsel-ships"></span>
                         </div>
+                        <!-- Dove arriverebbero Nave e Veliero: renderSea in player-board.js. -->
+                        <div id="bp-sea" class="bsel-sea" style="display:none;"></div>
                         <div id="bp-actions"><!-- iniettato da player-board.js --></div>
                     </div>
 
@@ -636,7 +638,7 @@
     <script src="data/id_mapping.js?v=92"></script>
     <script src="data/embedded_map.js?v=92"></script>
     <!-- Geografia già calcolata (scripts/genera-geografia.js) e chi la legge. -->
-    <script src="data/geografia.js?v=6"></script>
+    <script src="data/geografia.js?v=7"></script>
     <script src="js/geo.js?v=1"></script>
     <script src="data/resource_icons.js?v=90"></script>
     <script src="data/piece_icons.js?v=126"></script>
@@ -667,7 +669,7 @@
     <script src="js/popularity.js?v=90"></script>
     <script src="js/cities.js?v=5"></script>
     <script src="js/map-anchors.js?v=95"></script>
-    <script src="js/sea-routes.js?v=95"></script>
+    <script src="js/sea-routes.js?v=96"></script>
     <!-- Spie (§9.3): puro, e serve ad app.js per la nebbia. Prima di app.js. -->
     <script src="js/spies.js?v=91"></script>
     <!-- Diplomazia (alleanze): puro, serve a game-actions/app/bot. Prima di app.js. -->
@@ -679,16 +681,16 @@
     <script src="js/objectives-solo.js?v=5"></script>
     <script src="js/mazzi-solo.js?v=2"></script>
     <script src="js/flags.js?v=5"></script>
-    <script src="js/app.js?v=179"></script>
+    <script src="js/app.js?v=180"></script>
     <script src="js/naval-routes.js?v=3"></script>
-    <script src="js/game-actions.js?v=187"></script>
+    <script src="js/game-actions.js?v=188"></script>
     <script src="js/bot.js?v=159"></script>
     <!-- Servono solo alla partita nuova del single player (js/solo.js). -->
     <script src="js/setup.js?v=1"></script>
     <script src="js/start-map.js?v=1"></script>
     <script src="js/ai-chat.js?v=7"></script>
     <script src="js/sheet-map.js?v=1"></script>
-    <script src="js/player-board.js?v=225"></script>
+    <script src="js/player-board.js?v=226"></script>
     <!-- ✝ Il Papa: la finestra dell'admin, solo senza codice d'invito (js/pope-chat.js). -->
     <script src="js/pope-chat.js?v=5"></script>
 </body>

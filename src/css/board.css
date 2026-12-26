@@ -1697,6 +1697,8 @@ svg path.state.order-spy:hover { stroke-width: 2.4 !important; stroke-dasharray:
 /* Le mete di un Veliero (§9.2), quando sono decine: contorno pieno e leggero. */
 svg path.state.order-far { stroke: #ff7a45 !important; stroke-width: 1 !important; stroke-dasharray: none; }
 svg path.state.order-far-mov { stroke: #ffd479 !important; stroke-width: 1 !important; stroke-dasharray: none; }
+/* Anteprima della portata via mare: azzurro, si guarda e non si ordina. */
+svg path.state.order-sea { stroke: #6fc3ff !important; stroke-width: .6 !important; stroke-dasharray: none; }
 svg path.state.order-far:hover, svg path.state.order-far-mov:hover { stroke-width: 2.2 !important; }
 
 /* Dove sta una NOSTRA spia adesso: un contorno fermo, non un bersaglio. La
@@ -1969,6 +1971,20 @@ svg path.state.spied {
 .bsel-tag { color: var(--parchment-dim); white-space: nowrap; }
 .bsel-tag.off { display: none; }
 .bsel-tag.bsel-ships { color: #9fd0ff; }
+
+/* Portata via mare in anticipo (renderSea): tasti sulle proprie coste, elenco
+   dei porti di partenza su ogni altra provincia. */
+.bsel-sea { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; margin: 6px 0; font-size: .8rem; color: var(--parchment-dim); }
+.bsea-lab { color: var(--parchment-muted); }
+.bsea-da { flex: 1 1 60%; }
+.bsea-btn {
+    font: inherit; color: #9fd0ff; background: transparent; cursor: pointer;
+    border: 1px solid rgba(159, 208, 255, .4); border-radius: 999px; padding: 4px 10px;
+}
+.bsea-btn:hover:not(:disabled) { background: rgba(159, 208, 255, .12); }
+.bsea-btn.on { background: #9fd0ff; color: #14202b; border-color: #9fd0ff; }
+.bsea-btn:disabled { opacity: .45; cursor: default; }
+@media (max-width: 820px) { .bsea-btn { padding: 8px 12px; } }
 
 /* Le navi della provincia selezionata: in mare aperto non si capisce di chi
    siano, così lo scafo pulsa finché la provincia resta selezionata. */
