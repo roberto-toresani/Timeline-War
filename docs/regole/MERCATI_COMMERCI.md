@@ -96,7 +96,7 @@ Se un regno terzo possiede una provincia del corridoio, nella sua **sezione Merc
 ## Rotte commerciali navali — mercato di rotta [REGOLA, utente 2026-12-23; dal 2026-12-24 anche online]
 
 Una rotta navale è un **mercato condiviso**: tracciato fisso che attraversa certi mari e tocca
-certi porti storici. Chi ha un **approdo attivo** (vedi Accesso) vende e compra con
+certi porti storici. Chi ha un **emporio commerciale** (vedi Accesso) vende e compra con
 tutti i regni collegati alla stessa rotta. Distinta dalle rotte inter-regno (bilaterali, via terra).
 
 ### Lotto (vendere)
@@ -132,7 +132,7 @@ Per ogni risorsa, per rotta:
 - Es. Grano 200, Legno 100 → 1 Grano = 2 Legno. Grano 150, Legno 100 → 1 Grano = 1 Legno + 50 monete.
 
 ### Limiti
-- Max **3 voci aperte per approdo** (lotti + ordini insieme).
+- Max **3 voci aperte per emporio** (lotti + ordini insieme).
 - Lotti e ordini **scadono dopo 3 turni**: merce invenduta e monete non spese tornano a chi le aveva messe.
 
 ### Tracciati (utente 2026-12-23)
@@ -148,14 +148,15 @@ Snodi fra parentesi quadre: sono gli stretti dei dazi e dividono la rotta in tra
   - [Oman/Laristan] · Basra
 - **Seta Orientale**: Bombay · [North Sumatra/Malaya] · Mekong · Guangdong · Fujian · Kansai
 
-### Accesso (utente 2026-12-23)
+### Accesso: gli empori commerciali (utente 2026-12-26)
 - Le quattro rotte sono **aperte da subito**, senza epoche.
 - **Si vedono solo le rotte su cui si possiede almeno una provincia** (utente 2026-12-24, `navalSeen` in `player-board.js`); chi non ne ha non vede né nomi né tracciati.
-- Si opera solo da un **approdo** o da una **sponda di snodo** elencati sopra. Le altre province costiere non bastano.
-- Lì servono **una struttura attiva: Mercato, Città o Capitale** (la **Fortezza no**) e **una nave in porto**, Nave o Veliero, non dormiente (utente 2026-12-24).
-- Nel regno serve comunque **un Mercato attivo**, anche in un'altra provincia.
+- Si opera solo da un **emporio commerciale**: una delle province elencate sopra (approdi e sponde di snodo) con
+  - un **Mercato attivo**: la nave **non** serve; oppure
+  - la **Capitale** e **una nave in porto** (Nave o Veliero, non dormiente). Non serve un Mercato altrove.
+- **Città e Fortezza non fanno emporio**, e il Mercato non può stare dove c'è un insediamento.
 - **Upper Egypt** è un porto per decisione dell'utente (2026-12-24): `PORTI` in `map-anchors.js`, sul Mar Rosso.
-- Se la nave salpa non si commercia finché non torna, ma le voci già aperte restano. Se cade la struttura si chiudono e la custodia torna.
+- Se la nave della Capitale salpa non si commercia finché non torna, ma le voci già aperte restano. Se cadono Mercato o Capitale si chiudono e la custodia torna (`navalSweep`); lo stesso per le voci messe da una Città con la regola di prima.
 
 ### Visione di rotta (utente 2026-12-23)
 - Il premio per i viaggi lunghi: le province coinvolte nello scambio **escono dalla nebbia** come con una spia. Si vedono proprietario (colore) e risorse, **mai truppe e pedine** (`haze` in `computeVisibleProvinces`).
@@ -170,7 +171,7 @@ Snodi fra parentesi quadre: sono gli stretti dei dazi e dividono la rotta in tra
 ### Dazi negli stretti (utente 2026-12-23)
 - Ogni rotta è divisa in **tratti** separati dagli **stretti**; ogni Mercato appartiene al tratto del suo mare.
 - Scambio nello stesso tratto: nessun dazio. Fra tratti diversi: un dazio per **ogni stretto attraversato**.
-- **Riscuote** solo chi possiede **entrambe le sponde** dello snodo, con **Città, Fortezza o Capitale** su almeno una. Sponde di regni diversi (o una neutrale): **nessun dazio**, si passa liberi.
+- **Riscuote** solo chi possiede **entrambe le sponde** dello snodo, con una **Città** o la **Capitale** su almeno una (la Fortezza non vale più, utente 2026-12-26). Sponde di regni diversi (o una neutrale): **nessun dazio**, si passa liberi.
 - **Ordini d'acquisto**: i dazi escono dalle monete in custodia e il tetto dell'ordine li **comprende**; se merce + dazi lo superano, da quel Mercato l'ordine non si può evadere.
 - **Paga chi compra**, pedaggio fisso **a scambio** (non a unità); il totale si vede prima di confermare.
 - Livello scelto da chi controlla lo stretto, modificabile nel proprio turno: **Libero 0** (di partenza: il dazio è una facoltà, non un obbligo), **Moderato 50**, **Pesante 100** monete.
@@ -185,7 +186,7 @@ Snodi fra parentesi quadre: sono gli stretti dei dazi e dividono la rotta in tra
 - Stato sul record del regno: `rottaVoci`, `rottaAcquisti`, `rottaVisione`, `rottaScambi`, `rottaDazi`.
 - Per storico, standing e obiettivi conta **1 scambio a turno per coppia** (`commerciCiclo`), se no basta spezzare un lotto.
 - L'embargo non si può mettere a un alleato o a chi ha il commercio preferenziale.
-- **Bot** (`navalMoves`, `navalMarketSite` in `bot.js`): dal 5° turno aprono un Mercato su un approdo se non vi hanno altre strutture, e ci mettono una Nave; evadono ordini, comprano entro il loro prezzo massimo, vendono le eccedenze, mettono dazio Moderato. Non chiudono mai uno snodo.
+- **Bot** (`navalMoves`, `navalMarketSite` in `bot.js`): dal 5° turno aprono un Mercato su una provincia di rotta senza insediamenti; se lì hanno la Capitale ci mettono una Nave; evadono ordini, comprano entro il loro prezzo massimo, vendono le eccedenze, mettono dazio Moderato. Non chiudono mai uno snodo.
 
 ### Ancora da decidere
 1. Pirateria: Vascelli che bloccano un tratto (più avanti).

@@ -67,7 +67,8 @@
     quanto entra o esce (`stockForecast`: raccolto, popolarità e politica come voci distinte, carovane, mantenimento in scadenza; niente somma finale) e la barra
     (pieno = c'è, tratteggio = arriva, rosso = se ne va). Stessi numeri nel riquadro Magazzino del cruscotto; mappa = risorse (spente se non collegate),
     città e specializzazione, strade, carovane con le merci, rotte navali con lotti ▲ e ordini ▼; sotto, le città
-    (clic = scheda città). Linguette: Scambi · Carovane · Mare (solo `navalOn`) · Registro.
+    (clic = scheda città). Province di rotta contornate: empori verde mare, snodi porpora (`--emporio`, `--snodo`; stessi colori in `drawNavalRoute`),
+    requisiti e stato delle tue province in `navalGuide`. Linguette: Scambi · Carovane · Mare (solo `navalOn`) · Registro.
     Comandi accesi in tutto il proprio turno, in qualunque fase.
   - **Diplomazia**: mappa colorata secondo il rapporto (`standing`; tavolozza unica `REL_COL` per mappa, stemmi ed elenco:
     chi guarda bianco, verdi amici, rossi nemici, neutrali grigi, il resto grigio scuro), filo pieno = alleanza, punteggiato = altro patto.

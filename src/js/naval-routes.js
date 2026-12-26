@@ -14,10 +14,13 @@
     const DURATA = 3;            // turni di vita di lotti e ordini
     const MEMORIA = 3;           // turni di acquisti che contano come domanda
     const VISIONE = 3;           // turni di visione dopo uno scambio (come la spia)
-    const MAX_VOCI = 3;          // lotti + ordini aperti per Mercato
-    // Chi opera su una rotta ha una di queste strutture nell'approdo e una nave in
-    // porto.
-    const STRUTTURE = ['mercato', 'citta', 'capitale'];
+    const MAX_VOCI = 3;          // lotti + ordini aperti per emporio
+    // EMPORIO COMMERCIALE (utente 2026-12-26): una provincia della rotta con un
+    // Mercato, senza bisogno di navi; oppure con la Capitale e una nave in porto
+    // (Mercato e insediamenti non convivono). PRESIDIO: chi può reggere i dazi
+    // di uno snodo, su almeno una delle due sponde.
+    const STRUTTURE = ['mercato', 'capitale'];
+    const PRESIDIO = ['citta', 'capitale'];
     const MAX_UNITA = 20;        // tetto di unità per voce
     const MAX_ACCETTA = 2;       // risorse accettate in cambio di un lotto
     const CONTATTO = 3;          // scambi (uno a turno) per entrare in contatto
@@ -173,7 +176,7 @@
     }
 
     const api = {
-        PREZZI, DURATA, MEMORIA, VISIONE, MAX_VOCI, STRUTTURE, MAX_UNITA, MAX_ACCETTA, CONTATTO, DAZI, SNODI, ROTTE,
+        PREZZI, DURATA, MEMORIA, VISIONE, MAX_VOCI, STRUTTURE, PRESIDIO, MAX_UNITA, MAX_ACCETTA, CONTATTO, DAZI, SNODI, ROTTE,
         provincesOf, straitsOf, routesAt, path, market, payment, toll, expired, vision
     };
     root.NavalRoutes = api;

@@ -4559,9 +4559,35 @@ body.mobile-lite #board-solo-menu { display: none !important; }
 .sm-mark .pill { fill: #2b2118; stroke: #6b5b45; stroke-width: 1.6; }
 .sm-mark text.in { fill: #b9e08f; }
 .sm-mark text.out { fill: #ffa08f; }
-.sm-mark.porto path, .sm-mark.porto circle { fill: #f3ead3; stroke: #2b2118; stroke-width: 1.5; }
-.sm-mark.porto.mio circle { fill: rgba(243, 234, 211, .4); stroke: #6b5b45; stroke-width: 2; stroke-dasharray: 4 3; }
-.sm-mark.porto.mio.attivo circle { stroke: #b8860b; stroke-width: 3; stroke-dasharray: none; }
+/* Empori verde mare, snodi porpora: su mappa, legenda e scheda delle rotte. */
+.sheet-market { --emporio: #0b7a6b; --snodo: #a3195b; }
+.sm-line.zona { pointer-events: none; }
+.sm-line.zona .tratto { stroke-width: 2.6; fill-opacity: .3; }
+.sm-line.zona.emporio .tratto { stroke: var(--emporio); fill: var(--emporio); }
+.sm-line.zona.snodo .tratto { stroke: var(--snodo); fill: var(--snodo); }
+.sm-mark.porto path, .sm-mark.porto circle { stroke: #fbf5e4; stroke-width: 2; }
+.sm-mark.porto.emporio circle { fill: var(--emporio); }
+.sm-mark.porto.snodo path { fill: var(--snodo); }
+.sm-mark.porto.mio path, .sm-mark.porto.mio circle { fill: rgba(251, 245, 228, .55); stroke-width: 2.5; stroke-dasharray: 4 3; }
+.sm-mark.porto.mio.emporio circle { stroke: var(--emporio); }
+.sm-mark.porto.mio.snodo path { stroke: var(--snodo); }
+.sm-mark.porto.mio.attivo path, .sm-mark.porto.mio.attivo circle { fill: #ffe9a8; stroke-width: 4; stroke-dasharray: none; }
+.sm-mark.porto .nome { font-size: 12px; fill: #2b2118; stroke: #fbf5e4; stroke-width: 3; paint-order: stroke; }
+.nv-guide { display: grid; gap: 8px; margin: 10px 0; }
+.nv-box { border: 1px solid var(--rule); border-left: 4px solid var(--tinta); border-radius: 6px; padding: 8px 10px; }
+.nv-box.emporio { --tinta: #2fa593; }
+.nv-box.snodo { --tinta: #d0558d; }
+.nv-head { display: flex; align-items: center; gap: 7px; color: var(--gold); font-size: 1rem; }
+.nv-head i { width: 11px; height: 11px; background: var(--tinta); border-radius: 50%; }
+.nv-box.snodo .nv-head i { border-radius: 0; transform: rotate(45deg) scale(.85); }
+.nv-rule { font-size: .85rem; color: var(--parchment-dim); margin: 5px 0 6px; line-height: 1.4; }
+.nv-row { display: flex; flex-wrap: wrap; gap: 0 8px; padding: 4px 0; font-size: .85rem; border-top: 1px solid var(--rule); }
+.nv-row b { color: var(--parchment-dim); font-weight: 600; }
+.nv-row.ok span { color: var(--ok-soft); }
+.nv-row.ok span::before { content: '✓ '; }
+.nv-row.no span { color: var(--gold-bright); }
+.nv-others { font-size: .78rem; color: var(--parchment-muted); padding-top: 5px; border-top: 1px solid var(--rule); line-height: 1.45; }
+.nv-more summary { cursor: pointer; color: var(--gold); font-size: .88rem; padding: 6px 0; }
 .sm-mark.regno circle { fill: #f3ead3; stroke-width: 3; }
 .sm-mark.regno.on circle { fill: #ffe9a8; stroke-width: 5; }
 .sm-mark.regno.io circle { fill: #ffe9a8; }
@@ -4570,6 +4596,8 @@ body.mobile-lite #board-solo-menu { display: none !important; }
 .sm-key span { display: inline-flex; align-items: center; gap: 5px; }
 .sm-key i { width: 15px; height: 10px; border-radius: 2px; border: 1px solid rgba(0, 0, 0, .5); }
 .sm-key .k-off { background: #d9d2c2; }
+.sm-key .k-emporio { background: var(--emporio); border-radius: 50%; width: 11px; height: 11px; }
+.sm-key .k-snodo { background: var(--snodo); width: 9px; height: 9px; border-radius: 0; transform: rotate(45deg); }
 .sm-key .k-strada, .sm-key .k-navale, .sm-key .k-carovana { height: 0; border: 0; border-radius: 0; width: 20px; }
 .sm-key .k-strada { border-top: 2px dotted #c9a878; }
 .sm-key .k-navale { border-top: 2px dashed #9fc0d0; }

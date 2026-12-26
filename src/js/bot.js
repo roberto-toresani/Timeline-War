@@ -1804,7 +1804,7 @@
             if ((scorte.legno || 0) < serveLegno) need.legno = Math.max(need.legno, 0.9);
         }
 
-        // ...e così la nave che apre la ROTTA NAVALE a chi ha già struttura e Mercato.
+        // ...e così la nave che fa della Capitale un emporio di ROTTA NAVALE.
         if (((scorte.legno || 0) < ((GR().COSTS[BOAT] || {}).legno || 3)) && navalShipSite(player)) {
             need.legno = Math.max(need.legno, 0.7);
         }
@@ -2008,8 +2008,8 @@
     function navalMarketSite(player, s, og) {
         if (!GA().navalOn || !GA().navalOn() || !R().getCapitalPathFor(player)) return null;
         if (R().turn() - (player.nato || 1) < NAVAL_FROM_AGE) return null;
-        // Una struttura su una rotta c'è già (anche la Capitale): basta la nave.
-        if (GA().navalPorts(player).some(x => x.manca !== 'struttura')) return null;
+        // Un emporio c'è già, o basta svegliarlo o dargli la nave (Capitale).
+        if (GA().navalPorts(player).some(x => ['', 'dormiente', 'nave'].indexOf(x.manca) >= 0)) return null;
         const costo = GR().COSTS.mercato;
         if ((player.monete || 0) < (costo.monete || 0) + Math.min(400, coinReserve(player, s, og))) return null;
         const sito = survey(player).filter(p => {
@@ -2020,9 +2020,9 @@
         return sito ? sito.id : null;
     }
 
-    // La NAVE del mercante: se l'unica cosa che manca a un approdo è lo scafo.
+    // La NAVE del mercante: serve solo alla Capitale che sta su una rotta.
     function navalShipSite(player) {
-        if (!GA().navalOn || !GA().navalOn() || !GA().hasMarket(player) || GA().navalMarkets(player).length) return null;
+        if (!GA().navalOn || !GA().navalOn() || GA().navalMarkets(player).length) return null;
         const porti = new Set(GA().navalPorts(player).filter(x => x.manca === 'nave').map(x => x.id));
         const serve = (GR().COSTS[BOAT] || {}).soldati || 1;
         const sito = survey(player).filter(p => porti.has(p.id) && p.mobili >= serve)
@@ -4008,7 +4008,7 @@
             yield GA().build(player, sito.id, type);
             costruite++;
         }
-        // Il MERCATO DI ROTTA: chi possiede un approdo o una sponda e non ha
+        // L'EMPORIO: chi possiede una provincia di una rotta e non ha
         // ancora un Mercato lì ne apre uno, anche se è il secondo.
         if (costruite < 3) {
             const porto = navalMarketSite(player, s, og);

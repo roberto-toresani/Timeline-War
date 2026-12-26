@@ -5011,15 +5011,14 @@
         if (!Array.isArray(player[campo])) player[campo] = [];
         return player[campo];
     }
-    // Che cosa manca a un approdo del regno per commerciare: '' se niente.
-    // Servono un Mercato attivo ovunque nel regno, una struttura attiva qui
-    // (Mercato, Città o Capitale; la Fortezza no) e una nave in porto.
+    // Che cosa manca a una provincia della rotta per essere un EMPORIO: '' se
+    // niente. Un Mercato attivo basta da sé, senza navi; la Capitale vuole una
+    // nave in porto (utente 2026-12-26). 'occupata' = c'è una Città o una
+    // Fortezza, e il Mercato lì non può stare.
     function navalPort(player, path) {
-        const qui = NR().STRUTTURE.filter(t => E().countPiece(path, t) > 0);
-        if (!qui.length) return 'struttura';
-        if (!qui.some(t => !isDormant(player, path.id, t))) return 'dormiente';
-        if (!hullsOf(path).length) return 'nave';
-        return '';
+        if (E().countPiece(path, 'mercato') > 0) return isDormant(player, path.id, 'mercato') ? 'dormiente' : '';
+        if (E().countPiece(path, 'capitale') > 0) return hullsOf(path).length ? '' : 'nave';
+        return ['citta', 'fortezza'].some(t => E().countPiece(path, t) > 0) ? 'occupata' : 'struttura';
     }
     // Le province del regno toccate da una rotta: [{ id, manca }].
     function navalPorts(player) {
@@ -5027,11 +5026,10 @@
         return E().ownedPaths(player.name).filter(p => NR().routesAt(p.id).length)
             .map(p => ({ id: p.id, manca: navalPort(player, p) }));
     }
-    // Gli approdi da cui il regno può commerciare (tutti, o su una rotta).
+    // Gli empori attivi del regno (tutti, o su una rotta).
     function navalMarkets(player, rotta) {
-        const ok = navalPorts(player).filter(x => !x.manca).map(x => x.id)
+        return navalPorts(player).filter(x => !x.manca).map(x => x.id)
             .filter(id => !rotta || NR().routesAt(id).indexOf(rotta) >= 0);
-        return ok.length && marketPaths(player).length ? ok : [];
     }
     // Tutte le voci aperte, con il regno che le ha messe.
     function navalBoard(rotta) {
@@ -5046,15 +5044,15 @@
         R().players().forEach(p => (p.rottaAcquisti || []).forEach(q => acquisti.push(q)));
         return NR().market(rotta, res, navalBoard(rotta).map(x => x.v), acquisti, R().turn());
     }
-    // Chi controlla uno snodo: un solo regno su ENTRAMBE le sponde, con Città,
-    // Fortezza o Capitale su almeno una. Altrimenti null: si passa liberi.
+    // Chi controlla uno snodo: un solo regno su ENTRAMBE le sponde, con una Città
+    // o la Capitale su almeno una. Altrimenti null: si passa liberi.
     function straitOwner(snodo) {
         const s = NR().SNODI[snodo];
         const sponde = s ? s.sponde.map(id => E().path(id)) : [];
         if (sponde.length !== 2 || sponde.some(p => !p)) return null;
         const nome = E().owner(sponde[0]);
         if (!nome || nome !== E().owner(sponde[1])) return null;
-        if (!sponde.some(p => ['citta', 'fortezza', 'capitale'].some(t => E().countPiece(p, t) > 0))) return null;
+        if (!sponde.some(p => NR().PRESIDIO.some(t => E().countPiece(p, t) > 0))) return null;
         return R().players().find(p => p.name === nome) || null;
     }
     function straitToll(player, snodo) {
@@ -5106,7 +5104,7 @@
         if (x.owner.id === player.id) return fail('È una voce tua: puoi solo ritirarla.');
         if (n < 1 || n > v.n) return fail('Scegli da 1 a ' + v.n + ' unità.');
         const viaggio = navalBest(player, x);
-        if (!viaggio) return fail('Non hai un approdo attivo sulla ' + NR().ROTTE[v.rotta].nome + '.');
+        if (!viaggio) return fail('Non hai un emporio attivo sulla ' + NR().ROTTE[v.rotta].nome + '.');
         const base = { x, n, viaggio };
         if (viaggio.chiuso) {
             return Object.assign(base, fail(viaggio.chiuso.capo.name + ' tiene chiuso lo snodo ' + NR().SNODI[viaggio.chiuso.snodo].nome + ': la merce non passa.'));
@@ -5239,11 +5237,11 @@
     function navalCheck(player, o) {
         if (!navalOn()) return fail('Le rotte navali non sono attive in questa partita.');
         const n = Math.floor((o && o.n) || 0);
-        if (!o || navalMarkets(player, o.rotta).indexOf(o.prov) < 0) return fail('Da qui non puoi commerciare: servono Mercato, Città o Capitale e una nave in porto.');
+        if (!o || navalMarkets(player, o.rotta).indexOf(o.prov) < 0) return fail('Da qui non puoi commerciare: serve un emporio, cioè un Mercato attivo o la Capitale con una nave in porto.');
         if (GR().RES.indexOf(o.res) < 0) return fail('Scegli una risorsa.');
         if (n < 1 || n > NR().MAX_UNITA) return fail('Da 1 a ' + NR().MAX_UNITA + ' unità.');
         if ((player.rottaVoci || []).filter(v => v.prov === o.prov).length >= NR().MAX_VOCI) {
-            return fail('Questo approdo ha già ' + NR().MAX_VOCI + ' voci aperte: ritirane una.');
+            return fail('Questo emporio ha già ' + NR().MAX_VOCI + ' voci aperte: ritirane una.');
         }
         if (o.tipo === 'ordine') {
             if (Object.keys(NR().PREZZI).every(k => NR().PREZZI[k] !== o.max)) return fail('Il prezzo massimo è 100, 150 o 200.');
@@ -5301,7 +5299,7 @@
 
     function setStraitToll(player, snodo, livello) {
         const turnErr = requireTurn(player); if (turnErr) return turnErr;
-        if (straitsHeld(player).indexOf(snodo) < 0) return fail('Per riscuotere servono entrambe le sponde, con una Città, una Fortezza o la Capitale su almeno una.');
+        if (straitsHeld(player).indexOf(snodo) < 0) return fail('Per riscuotere servono entrambe le sponde, con una Città o la Capitale su almeno una.');
         if (NR().DAZI.indexOf(livello) < 0) return fail('Il dazio è 0, 50 o 100.');
         const t = straitToll(player, snodo);
         player.rottaDazi = Object.assign({}, player.rottaDazi, { [snodo]: { livello, chiusi: t.chiusi.slice() } });

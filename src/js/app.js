@@ -2699,7 +2699,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // ROTTE NAVALI (js/naval-routes.js): il tracciato di una rotta, a richiesta
     // dalla scheda Mercato. Fisso e uguale per tutti: non dipende dalla nebbia e
-    // non rivela chi possiede gli approdi.
+    // non rivela chi possiede empori e snodi.
     let navalShown = null;
     function drawNavalRoute(id) {
         const svg = mapSvg(); if (!svg) return;
@@ -2723,10 +2723,13 @@ document.addEventListener('DOMContentLoaded', () => {
         NavalRoutes.provincesOf(id).forEach(p => {
             const path = document.getElementById(p); if (!path) return;
             const c = MapAnchors.landAnchor(path) || provinceCenter(path); if (!c) return;
-            const s = snodi.has(p);
+            // Empori verde mare, snodi porpora: gli stessi colori del foglio Mercato.
+            const s = snodi.has(p), tinta = s ? '#a3195b' : '#0b7a6b';
+            g.insertBefore(mk('path', { d: path.getAttribute('d'),
+                style: 'fill:' + tinta + ';fill-opacity:.3;stroke:' + tinta + ';stroke-width:.8;stroke-linejoin:round' }), g.firstChild);
             g.appendChild(s
-                ? mk('path', { d: 'M' + c.x + ',' + (c.y - 1.7) + 'l1.7,1.7l-1.7,1.7l-1.7,-1.7z', style: 'fill:#f3ead3;stroke:#0a0702;stroke-width:.4' })
-                : mk('circle', { cx: c.x, cy: c.y, r: 1.4, style: 'fill:' + rotta.colore + ';stroke:#0a0702;stroke-width:.4' }));
+                ? mk('path', { d: 'M' + c.x + ',' + (c.y - 1.7) + 'l1.7,1.7l-1.7,1.7l-1.7,-1.7z', style: 'fill:' + tinta + ';stroke:#f3ead3;stroke-width:.4' })
+                : mk('circle', { cx: c.x, cy: c.y, r: 1.4, style: 'fill:' + tinta + ';stroke:#f3ead3;stroke-width:.4' }));
             g.appendChild(mk('text', { x: c.x, y: c.y - 2.4, 'text-anchor': 'middle',
                 style: 'font-size:2.8px;fill:#f3ead3;stroke:#0a0702;stroke-width:.7;paint-order:stroke;font-weight:600' }, provinceLabel(path)));
         });

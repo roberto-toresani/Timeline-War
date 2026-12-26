@@ -5331,6 +5331,18 @@ document.addEventListener('DOMContentLoaded', () => {
             return { fill: nome ? mixColor((regni[nome] || {}).color || '#888888', '#d8cba8', 0.8) : SM_COL.neutra, title: lab + (nome ? ' · ' + nome : '') };
         });
 
+        // --- le province che contano sulle rotte: empori (verde mare) e snodi (porpora) ---
+        const daVedere = S.mare ? rotte.filter(r => marketUI.vista === 'regno' || r === marketUI.vista) : [];
+        const sponde = new Set(), tappe = new Set();
+        daVedere.forEach(r => {
+            N.provincesOf(r).forEach(p => tappe.add(p));
+            N.straitsOf(r).forEach(s => N.SNODI[s].sponde.forEach(p => sponde.add(p)));
+        });
+        tappe.forEach(id => {
+            const p = R.engine.path(id);
+            if (p) map.line({ d: p.getAttribute('d'), cls: 'zona ' + (sponde.has(id) ? 'snodo' : 'emporio') });
+        });
+
         // --- strade e navi che portano il raccolto a casa ---
         if (S.risorse) {
             R.engine.roads().forEach(r => {
@@ -5368,23 +5380,24 @@ document.addEventListener('DOMContentLoaded', () => {
                 html: goodsPill(merci, con && con.color), title: titolo, onClick: vai });
         });
 
-        // --- approdi: chi vende (▲) e chi cerca (▼) sulla rotta ---
+        // --- empori e snodi: chi vende (▲) e chi cerca (▼) sulla rotta ---
         if (S.mare && rotte.length) {
             const miei = new Map(GA().navalPorts(player).map(x => [x.id, x.manca]));
-            const porti = new Set(), snodi = new Set(), voci = {};
-            rotte.forEach(r => {
-                N.provincesOf(r).forEach(p => porti.add(p));
-                N.straitsOf(r).forEach(s => N.SNODI[s].sponde.forEach(p => snodi.add(p)));
+            const voci = {}, nomeSnodo = id => N.SNODI[Object.keys(N.SNODI).find(s => N.SNODI[s].sponde.indexOf(id) >= 0)].nome;
+            daVedere.forEach(r => {
                 GA().navalBoard(r).forEach(x => (voci[x.v.prov] = voci[x.v.prov] || []).push(x));
             });
-            porti.forEach(id => {
+            tappe.forEach(id => {
                 const c = mapCenter(id);
                 if (!c) return;
-                const mio = miei.has(id), attivo = mio && !miei.get(id);
-                if (!mieId.has(id)) map.mark({ x: c.x, y: c.y, px: 14, max: 5, cls: 'porto', title: routeProvLabel(id) + (snodi.has(id) ? ' · sponda di uno snodo' : ' · approdo'),
-                    html: snodi.has(id) ? '<path d="M0,-7L7,0L0,7L-7,0Z"/>' : '<circle r="5.5"/>' });
-                else map.mark({ x: c.x, y: c.y, px: 40, max: 11, cls: 'porto mio' + (attivo ? ' attivo' : ''),
-                    title: routeProvLabel(id) + (attivo ? ': approdo attivo' : ': approdo non attivo'), html: '<circle r="19"/><text y="33">⚓</text>' });
+                const mio = miei.has(id), attivo = mio && !miei.get(id), snodo = sponde.has(id);
+                const tipo = snodo ? 'snodo di ' + nomeSnodo(id) + ', può essere un emporio' : 'emporio commerciale';
+                const nome = marketUI.vista === 'regno' ? '' : '<text class="nome" y="' + (snodo && N.SNODI[Object.keys(N.SNODI).find(s => N.SNODI[s].sponde[0] === id)] ? (mio ? -27 : -14) : (mio ? 34 : 22)) + '">' + escHTML(routeProvLabel(id)) + '</text>';
+                if (!mio) map.mark({ x: c.x, y: c.y, px: 20, max: 7, cls: 'porto ' + (snodo ? 'snodo' : 'emporio'), title: routeProvLabel(id) + ' · ' + tipo,
+                    html: (snodo ? '<path d="M0,-10L10,0L0,10L-10,0Z"/>' : '<circle r="8"/>') + nome });
+                else map.mark({ x: c.x, y: c.y, px: 40, max: 11, cls: 'porto mio ' + (snodo ? 'snodo' : 'emporio') + (attivo ? ' attivo' : ''),
+                    title: routeProvLabel(id) + ' · ' + tipo + ': ' + EMPORIO_MANCA[miei.get(id)],
+                    html: (snodo ? '<path d="M0,-23L23,0L0,23L-23,0Z"/>' : '<circle r="19"/>') + nome });
                 const l = voci[id];
                 if (l) etichette.push({ x: c.x, y: c.y, px: Math.min(4, l.length) * PILL + 8, max: Math.min(4, l.length) * 14, cls: 'voci',
                     html: '<g transform="translate(0 -31)">' + goodsPill(l.slice(0, 4).map(x => ({ res: x.v.res, txt: (x.v.tipo === 'ordine' ? '▼' : '▲') + x.v.n, cls: x.v.tipo === 'ordine' ? 'out' : 'in' })), l[0].owner.color) + '</g>',
@@ -5419,7 +5432,7 @@ document.addEventListener('DOMContentLoaded', () => {
         fr.key.innerHTML = '<span><i class="k-off"></i>non collegata</span>' +
             (S.risorse ? '<span><i class="k-strada"></i>strada</span>' : '') +
             (S.carovane && carovane.length ? '<span><i class="k-carovana"></i>carovana</span>' : '') +
-            (S.mare && rotte.length ? '<span><i class="k-navale"></i>rotta navale</span><span>⚓ tuo approdo</span><span><b class="in">▲</b> in vendita</span><span><b class="out">▼</b> cercato</span>' : '');
+            (S.mare && rotte.length ? '<span><i class="k-navale"></i>rotta navale</span><span><i class="k-emporio"></i>emporio</span><span><i class="k-snodo"></i>snodo</span><span><b class="in">▲</b> in vendita</span><span><b class="out">▼</b> cercato</span>' : '');
 
         map.fit(marketUI.vista === 'regno' ? mie.map(p => p.id).concat(...carovane.map(r => r.prov)) : N.provincesOf(marketUI.vista),
             player.id + ':' + marketUI.vista);
@@ -5618,15 +5631,44 @@ document.addEventListener('DOMContentLoaded', () => {
         conta();
         return item;
     }
-    // I tuoi approdi a cui manca qualcosa, e che cosa.
-    function navalGaps(player, card) {
-        const perche = { struttura: 'manca un Mercato, una Città o la Capitale', dormiente: 'la struttura è dormiente', nave: 'manca una nave in porto' };
-        GA().navalPorts(player).filter(x => x.manca).forEach(x => {
-            const d = document.createElement('div');
-            d.className = 'bp-trade-cost';
-            d.textContent = '⚓ ' + routeProvLabel(x.id) + ': ' + perche[x.manca] + '.';
-            card.appendChild(d);
-        });
+    // Empori e snodi della rotta `r`: che cosa serve, e a che punto sono le tue
+    // province. Verde = a posto, ambra = manca qualcosa; le altre solo nominate.
+    const EMPORIO_MANCA = {
+        '': 'emporio attivo', struttura: 'costruisci un Mercato', dormiente: 'il Mercato è dormiente: paga il mantenimento',
+        nave: 'c\'è la Capitale: porta una nave in porto', occupata: 'c\'è una Città o una Fortezza: il Mercato non ci sta'
+    };
+    function straitStatus(player, s) {
+        if (GA().straitsHeld(player).indexOf(s) >= 0) return { ok: true, txt: 'è tuo: puoi riscuotere i dazi' };
+        const mancano = window.NavalRoutes.SNODI[s].sponde.filter(id => R.engine.owner(R.engine.path(id)) !== player.name);
+        return { ok: false, txt: mancano.length ? 'ti manca ' + mancano.map(routeProvLabel).join(' e ')
+            : 'hai entrambe le sponde: serve una Città o la Capitale su una delle due' };
+    }
+    function navalGuide(player, r) {
+        const N = window.NavalRoutes;
+        const miei = new Map(GA().navalPorts(player).map(x => [x.id, x.manca]));
+        const box = document.createElement('div');
+        box.className = 'nv-guide';
+        const blocco = (cls, titolo, regola, righe, altre) => {
+            const b = document.createElement('div');
+            b.className = 'nv-box ' + cls;
+            b.innerHTML = '<div class="nv-head"><i></i>' + titolo + '</div><div class="nv-rule">' + regola + '</div>' +
+                righe.map(x => '<div class="nv-row ' + (x.ok ? 'ok' : 'no') + '"><b>' + escHTML(x.nome) + '</b><span>' + escHTML(x.txt) + '</span></div>').join('') +
+                (altre.length ? '<div class="nv-others">' + (righe.length ? 'Gli altri: ' : '') + altre.map(escHTML).join(' · ') + '</div>' : '');
+            box.appendChild(b);
+        };
+        const tutte = N.provincesOf(r), snodi = N.straitsOf(r);
+        const mie = tutte.filter(id => miei.has(id));
+        blocco('emporio', 'Empori commerciali', 'Per comprare e vendere serve un <b>Mercato</b> in una di queste province: la nave non serve. ' +
+            'Se lì hai la <b>Capitale</b>, serve invece una <b>nave in porto</b>.',
+            mie.map(id => ({ nome: routeProvLabel(id), ok: !miei.get(id), txt: EMPORIO_MANCA[miei.get(id)] })),
+            tutte.filter(id => !miei.has(id)).map(routeProvLabel));
+        if (!snodi.length) return box;
+        const toccati = snodi.filter(s => N.SNODI[s].sponde.some(id => miei.has(id)));
+        const nome = s => N.SNODI[s].nome + ' (' + N.SNODI[s].sponde.map(routeProvLabel).join(' e ') + ')';
+        blocco('snodo', 'Snodi strategici', 'Per imporre dazi devi possedere <b>entrambe</b> le province dello snodo, con una <b>Città</b> o la <b>Capitale</b> su almeno una.',
+            toccati.map(s => Object.assign({ nome: nome(s) }, straitStatus(player, s))),
+            snodi.filter(s => toccati.indexOf(s) < 0).map(nome));
+        return box;
     }
     // Le rotte che un regno PUÒ VEDERE (utente 2026-12-24): solo quelle su cui
     // possiede almeno una provincia. Le altre non si mostrano né si nominano.
@@ -5642,7 +5684,7 @@ document.addEventListener('DOMContentLoaded', () => {
         card.className = 'bp-trade-card';
         card.id = 'bp-nave';
         card.innerHTML = '<div class="bp-trade-head">Rotte navali</div>' +
-            '<div class="bp-trade-cost">Compra e vendi con chiunque abbia un approdo attivo sulla stessa rotta. Il prezzo lo fanno domanda e offerta.</div>';
+            '<div class="bp-trade-cost">Compra e vendi con chiunque abbia un emporio sulla stessa rotta. Il prezzo lo fanno domanda e offerta.</div>';
         const mie = Object.keys(N.ROTTE).filter(r => GA().navalMarkets(player, r).length);
         const mappa = document.createElement('div');
         mappa.className = 'bp-trade-acts';
@@ -5655,20 +5697,15 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!mie.length) {
             const h = document.createElement('div');
             h.className = 'bp-empty-hint';
-            h.textContent = 'Servono un Mercato attivo nel regno e, in un approdo o su una sponda di uno snodo, ' +
-                'un Mercato, una Città o la Capitale con una nave in porto. La Fortezza non basta.';
             card.appendChild(h);
             if (!viste.length) {
-                h.textContent = 'Nessuna tua provincia si trova su una rotta navale. ' + h.textContent;
+                h.textContent = 'Nessuna tua provincia si trova su una rotta navale. Conquistane una e costruisci lì un Mercato: diventa un emporio commerciale.';
                 return card;
             }
-            navalGaps(player, card);
+            h.textContent = 'Non hai ancora un emporio attivo: qui sotto vedi che cosa manca.';
             card.appendChild(navalLeg('rotta', navalSelect(viste.map(r => [r, N.ROTTE[r].nome]), navalUI.vedi,
                 r => { navalUI.vedi = r; renderTrade(player); followMarketTab(); renderMarketPulse(player); })));
-            const el = document.createElement('div');
-            el.className = 'bp-trade-cost';
-            el.textContent = N.provincesOf(navalUI.vedi).map(routeProvLabel).join(' · ');
-            card.appendChild(el);
+            card.appendChild(navalGuide(player, navalUI.vedi));
             mappa.appendChild(mostra(navalUI.vedi)); nascondi();
             card.appendChild(mappa);
             return card;
@@ -5691,7 +5728,13 @@ document.addEventListener('DOMContentLoaded', () => {
             listino.appendChild(c);
         });
         card.appendChild(listino);
-        navalGaps(player, card);
+        const guida = document.createElement('details');
+        guida.className = 'nv-more';
+        guida.open = !!navalUI.guida;
+        guida.addEventListener('toggle', () => { navalUI.guida = guida.open; });
+        guida.innerHTML = '<summary>Empori e snodi di questa rotta</summary>';
+        guida.appendChild(navalGuide(player, rotta));
+        card.appendChild(guida);
         mappa.appendChild(mostra(rotta)); nascondi();
         card.appendChild(mappa);
 
@@ -9368,7 +9411,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 : 'Una tua rotta con ' + a.conNome + ' è stata interrotta: la carovana non è arrivata.';
             case 'rottaNavaleDazio': return 'Dazi a ' + snodoNome(a.snodo) + ': ' + a.monete + ' monete incassate.';
             case 'rottaNavaleScaduta': return (a.voce === 'ordine' ? 'Il tuo ordine di ' : 'Il tuo lotto di ') + a.n + ' ' + resName(a.res) +
-                ' sulla ' + a.conNome + (a.perso ? ' è chiuso: hai perso l\'approdo.' : ' è scaduto.') + ' La custodia è tornata a te.';
+                ' sulla ' + a.conNome + (a.perso ? ' è chiuso: lì non hai più un emporio.' : ' è scaduto.') + ' La custodia è tornata a te.';
             case 'rottaNavaleChiuso': return a.conNome + ' ti ha chiuso lo snodo di ' + snodoNome(a.snodo) + ': le tue merci non passano.';
             case 'rottaNavaleRiaperto': return a.conNome + ' ti ha riaperto lo snodo di ' + snodoNome(a.snodo) + '.';
             default: return '';

@@ -336,8 +336,8 @@ const GUIDA = [
   testo: `<p>Costo: <b>600 monete + 3 soldati</b>.</p>
 <ul>
 <li>Apre la <b>banca</b>: 2 unità di una risorsa → 1 di un'altra a scelta.</li>
-<li>Apre le <b>carovane</b> e le <b>rotte commerciali</b> con gli altri regni. Serve anche per le <b>rotte navali</b>.</li>
-<li>Non può stare nella stessa provincia di una Fortezza.</li>
+<li>Apre le <b>carovane</b> e le <b>rotte commerciali</b> con gli altri regni. Su una provincia di una <b>rotta navale</b> diventa un <b>emporio commerciale</b>.</li>
+<li>Non può stare nella stessa provincia di una Capitale, una Città o una Fortezza.</li>
 </ul>`,
   vedi: ['banca', 'rotte'] },
 
@@ -699,18 +699,23 @@ const GUIDA = [
   vedi: ['mercato', 'patti', 'rottenavali'] },
 
 { id: 'rottenavali', cat: 'Commercio', titolo: 'Rotte navali',
-  tag: 'mare lotto ordine prezzo dazio snodo stretto approdo embargo',
+  tag: 'mare lotto ordine prezzo dazio snodo stretto approdo emporio embargo',
   testo: `<p>Quattro rotte fisse sul mare: Tratta Boreale, Rotta del Levante, Via delle Spezie e Seta Orientale. Compri e vendi con chiunque sia sulla stessa rotta, anche se non vi conoscete.</p>
-<p>Ti servono un <b>Mercato attivo</b> nel regno e, in un approdo o su una sponda di uno snodo, un <b>Mercato, una Città o la Capitale</b> con <b>una nave in porto</b>. La Fortezza non vale. Nel Mercato vedi solo le rotte su cui possiedi almeno una provincia.</p>
+<p><b>Empori commerciali.</b> Per comprare e vendere ti serve un emporio in una delle province della rotta (anche una provincia di uno snodo va bene):</p>
+<ul>
+<li>un <b>Mercato attivo</b> in quella provincia: la nave non serve;</li>
+<li>oppure la <b>Capitale</b> in quella provincia, con <b>una nave in porto</b>.</li>
+</ul>
+<p>Città e Fortezza non fanno emporio, e dove ci sono il Mercato non si può costruire. Nel foglio Mercato vedi solo le rotte su cui possiedi almeno una provincia: empori in <b>verde mare</b>, snodi in <b>porpora</b>. Le voci già aperte restano anche se la nave della Capitale salpa; se perdi il Mercato si chiudono e tutto torna a te.</p>
 <ul>
 <li><b>Lotto</b>: metti in vendita una risorsa. Accetti sempre monete e, se vuoi, fino a 2 altre risorse.</li>
 <li><b>Ordine</b>: cerchi una risorsa e dici quanto paghi al massimo (100, 150 o 200 l'una). Le monete restano in custodia, quel che avanza torna a te.</li>
-<li>Al massimo <b>3 voci aperte</b> per approdo. Scadono dopo <b>3 turni</b> e tutto torna a casa.</li>
+<li>Al massimo <b>3 voci aperte</b> per emporio. Scadono dopo <b>3 turni</b> e tutto torna a casa.</li>
 </ul>
 <table><tr><th>Merce sulla rotta</th><th>Prezzo</th></tr>
 <tr><td>Abbondante</td><td>100</td></tr><tr><td>Normale</td><td>150</td></tr><tr><td>Rara</td><td>200</td></tr></table>
-<p><b>Dazi.</b> Chi possiede <b>entrambe le sponde</b> di uno snodo, con una Città, una Fortezza o la Capitale su almeno una, può chiedere 0, 50 o 100 monete a scambio. Paga chi compra e più snodi si sommano. Gli alleati passano gratis; col commercio preferenziale si paga un gradino in meno. Lo snodo si può anche <b>chiudere</b> a un regno: è un atto ostile.</p>
-<p><b>Chi compra</b> vede per <b>3 turni</b> gli approdi e gli snodi lungo il viaggio: colore del regno e risorse, mai le truppe.</p>
+<p><b>Snodi strategici e dazi.</b> Chi possiede <b>entrambe le province</b> di uno snodo, con una <b>Città</b> o la <b>Capitale</b> su almeno una, può chiedere 0, 50 o 100 monete a scambio. Paga chi compra e più snodi si sommano. Gli alleati passano gratis; col commercio preferenziale si paga un gradino in meno. Lo snodo si può anche <b>chiudere</b> a un regno: è un atto ostile.</p>
+<p><b>Chi compra</b> vede per <b>3 turni</b> gli empori e gli snodi lungo il viaggio: colore del regno e risorse, mai le truppe.</p>
 <p>Dopo <b>3 scambi</b> con lo stesso regno, contandone uno a turno, siete <b>in contatto</b> e potete trattare; da lì siete anche <b>attivi commercialmente</b>, e il rapporto migliora.</p>`,
   vedi: ['mercato', 'banca', 'patti'] },
 
