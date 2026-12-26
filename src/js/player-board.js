@@ -8820,11 +8820,15 @@ document.addEventListener('DOMContentLoaded', () => {
             '</b> dall’altra. Cresce di <b>' + perTurno + '</b> monete a turno. Chi perde paga la sua parte, ' +
             'chi vince se la spartisce.';
         box.appendChild(costo);
+        const strappate = document.createElement('div');
+        strappate.className = 'bp-war-cost';
+        strappate.textContent = 'Province strappate al nemico: ' +
+            warTakesText([a ? a.name : '?', b ? b.name : '?'], ga.warTakes(w)) + '.';
+        box.appendChild(strappate);
         if (w.premi) {
             const prem = document.createElement('div');
             prem.className = 'bp-war-cost';
-            prem.textContent = 'Province prese al nemico: ' + (a ? a.name : '?') + ' ' + Wr.takenBy(w, 'A') + ', ' +
-                (b ? b.name : '?') + ' ' + Wr.takenBy(w, 'B') + '. Ognuna paga ' + Wr.WAR_BOUNTY + ' monete. Con ' +
+            prem.textContent = 'Ognuna paga ' + Wr.WAR_BOUNTY + ' monete. Con ' +
                 Wr.FULL_TAKEN + ' province e dal ' + Wr.FULL_TURNS + '° turno di guerra la resa nemica vale +' +
                 Wr.PRESTIGE_WIN + ' prestigio al capo; prima, +' + Wr.PRESTIGE_EASY + '.';
             box.appendChild(prem);
@@ -9331,6 +9335,14 @@ document.addEventListener('DOMContentLoaded', () => {
         const x = window.Wars.prestigeOutcome(w, vince, tipo, turno).find(p => String(p.id) === String(player.id));
         return x ? ' e ' + (x.punti > 0 ? '+' : '−') + Math.abs(x.punti) + ' prestigio' : '';
     }
+    // "Inghilterra 4 (2 ancora tenute), Francia 1": il conto delle prese per lato.
+    function warTakesText(capi, conto) {
+        return ['A', 'B'].map((l, i) => {
+            const c = (conto || {})[l] || { prese: 0, tenute: 0 };
+            return capi[i] + ' ' + c.prese + (c.tenute < c.prese ? ' (' + c.tenute + ' ancora ' +
+                (c.tenute === 1 ? 'tenuta' : 'tenute') + ')' : '');
+        }).join(', ');
+    }
     function warNoticeBase(a) {
         const lato = a.capoNome || (a.lato === 'A' ? 'chi ha dichiarato guerra' : 'chi l’ha subita');
         switch (a.tipo) {
@@ -9366,6 +9378,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 (a.importo ? 'paghi ' + a.importo + ' monete; quel che non hai diventa debito.' : 'tu non paghi nulla.');
                 return 'Sconfitta nella guerra ' + (a.guerraNome || '') + ': devi ' + (a.importo || 0) +
                 ' monete. Quel che non hai ora diventa debito.';
+            case 'guerraPrese': return 'Guerra ' + (a.guerraNome || '') + ': ' + (a.mosse || []).map(m => m.chi +
+                ' strappa ' + m.n + (m.n === 1 ? ' provincia a ' : ' province a ') + m.a).join('; ') +
+                '. Dall’inizio della guerra: ' + warTakesText(a.capi || ['?', '?'], a.conto) + '.';
             case 'guerraSussidio': return a.conNome + ' ti manda ' + (a.importo || 0) + ' monete per la guerra.';
             default: return '';
         }

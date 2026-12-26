@@ -656,6 +656,7 @@ const GUIDA = [
 <ul>
 <li><b>Alleati entrati in guerra</b>: +2 se vincono (+1 se la vittoria non è piena), −1 se il loro capo si arrende. Chi si è solo schierato non guadagna e non perde.</li>
 <li>Chi si <b>ritira</b> non prende il premio, ma perde 1 se il suo schieramento si arrende.</li>
+<li>Il foglio <b>Diplomazia → Guerre</b> mostra quante province ogni schieramento ha strappato all'altro e quante ne tiene ancora. Lo vedono anche i regni esterni avvisati della guerra, che a ogni turno di conquiste ricevono una notizia in <b>📣 Aggiornamenti</b>.</li>
 <li>Contano insieme le province prese da tutto lo schieramento. Il Prestigio non scende mai sotto zero.</li>
 <li>Le guerre dichiarate prima di questa regola finiscono con le regole di allora.</li>
 </ul>`,

@@ -5701,6 +5701,39 @@
             if (p) pushPactNotice(p, Object.assign({ guerra: w.id, guerraNome: warName(w) }, entry));
         });
     }
+    // PROVINCE STRAPPATE (2026-12-26): per lato, quante prese in tutta la guerra e
+    // quante ancora in mano allo schieramento che le ha prese.
+    function warTakes(w) {
+        const prese = W().takesOf(w, R().players());
+        const conto = lato => ({
+            prese: prese[lato].length,
+            tenute: prese[lato].filter(id => {
+                const path = E().path(id), chi = path && R().players().find(p => p.name === E().owner(path));
+                return chi && W().sideOf(w, chi.id) === lato;
+            }).length
+        });
+        return { A: conto('A'), B: conto('B') };
+    }
+    // Una provincia ha cambiato mano in guerra: lo sanno i regni che seguono la
+    // guerra (warAudience) e gli altri membri. UNA voce per guerra e per turno,
+    // che si aggiorna: niente nomi di province, che la nebbia potrebbe coprire.
+    function warTakeNotice(w, winner, loser) {
+        const turno = R().turn(), conto = warTakes(w);
+        const membri = (w.membri || []).map(m => playerOf(m.id)).filter(Boolean);
+        new Set(warAudience(w).concat(membri)).forEach(p => {
+            if (p.bot || sameId(p.id, winner.id) || sameId(p.id, loser.id)) return;
+            let a = pactNotices(p).find(x => x.tipo === 'guerraPrese' && x.guerra === w.id && x.turno === turno);
+            if (!a) {
+                pushPactNotice(p, { tipo: 'guerraPrese', guerra: w.id, guerraNome: warName(w), mosse: [] });
+                a = pactNotices(p)[pactNotices(p).length - 1];
+            }
+            const m = a.mosse.find(x => x.chi === winner.name && x.a === loser.name);
+            if (m) m.n++; else a.mosse.push({ chi: winner.name, a: loser.name, n: 1 });
+            a.capi = [nameOf(w.aggr), nameOf(w.dif)];
+            a.conto = conto;
+            a.letto = false;
+        });
+    }
     // Regni a cui `player` può dichiarare guerra: in contatto, vivi, non già in
     // guerra aperta contro di lui.
     function warTargets(player) {
@@ -5745,7 +5778,9 @@
             ],
             paceDa: null, fine: null,
             risposta: null, attese: 0,    // ultimatum: il difensore deve rispondere
-            premi: true, prese: { A: [], B: [] }   // premi di guerra (2026-12-25)
+            premi: true, prese: { A: [], B: [] },   // premi di guerra (2026-12-25)
+            prima: [player, altro].reduce((l, p) => l.concat((p.aggressioni || [])
+                .filter(g => g.esito === 'presa' && g.turno === turno).map(g => g.chi + '|' + g.prov)), [])
         };
         if (!Array.isArray(player.guerre)) player.guerre = [];
         player.guerre.push(w);
@@ -5840,6 +5875,7 @@
                 });
             }
         });
+        w.prese = W().takesOf(w, R().players());
         // PRESTIGIO DI GUERRA: si segna quel che cambia davvero (mai sotto zero).
         const prestigio = {};
         W().prestigeOutcome(w, vince, trattato ? 'trattato' : riscatto ? 'riscatto' : 'resa', turno).forEach(x => {
@@ -6727,13 +6763,14 @@
             // portano in giro: è così che il rapporto può dirlo al giocatore.
             // IN GUERRA (2026-12-25) la provincia tolta al nemico paga WAR_BOUNTY
             // e conta per la vittoria piena.
-            const guerre = defender && W() ? openWars().filter(w => W().takesInWar(w, winner.id, defender.id)) : [];
+            const guerre = defender && W() ? openWars().filter(w => W().opposedInWar(w, winner.id, defender.id)) : [];
             guerre.forEach(w => {
                 const lato = W().sideOf(w, winner.id);
-                if (!w.prese) w.prese = { A: [], B: [] };
+                w.prese = W().takesOf(w, R().players());
                 if (!w.prese[lato].includes(to.id)) w.prese[lato].push(to.id);
+                warTakeNotice(w, winner, defender);
             });
-            const bottino = guerre.length ? W().WAR_BOUNTY : (GR().CONQUEST_BOUNTY || 0);
+            const bottino = guerre.some(w => W().takesInWar(w, winner.id, defender.id)) ? W().WAR_BOUNTY : (GR().CONQUEST_BOUNTY || 0);
             if (bottino > 0) {
                 winner.monete = (winner.monete || 0) + bottino;
                 res.bottino = bottino;
@@ -8842,7 +8879,7 @@
         seaContact, seaContactTargets, seaContactUsed,
         // GUERRA DICHIARATA (§Guerra): conti puri in js/wars.js.
         declareWar, joinWar, leaveWar, surrenderWar, whitePeace, proposeTreaty, answerTreaty, warSubsidy, tickWars, answerWar, ransomWar,
-        allWars, openWars, warsOf, warTargets, warJoinable, warAudience,
+        allWars, openWars, warsOf, warTargets, warJoinable, warAudience, warTakes,
         // A cosa serve l'alleanza: chiedere rinforzi (indicando DOVE servono) e
         // marciare in aiuto in fase d'attacco invece di colpire.
         askReinforcements, cancelHelp, sendReinforcements, helpInbox, helpOutbox, expireHelpRequests,

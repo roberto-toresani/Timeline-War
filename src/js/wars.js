@@ -246,9 +246,34 @@
     // Chi attacca basta che sia schierato (l'attacco stesso lo fa entrare);
     // chi perde la terra dev'essere un capo o un alleato già entrato.
     function takesInWar(war, winnerId, loserId) {
-        if (!war || war.fine || !war.premi) return false;
+        return !!(war && war.premi && opposedInWar(war, winnerId, loserId));
+    }
+    // Come sopra, ma per il solo CONTEGGIO: vale anche nelle guerre senza premi.
+    function opposedInWar(war, winnerId, loserId) {
+        if (!war || war.fine) return false;
         const a = memberOf(war, winnerId), b = memberOf(war, loserId);
         return !!(a && b && a.lato !== b.lato && active(a) && active(b) && entered(b));
+    }
+    // PROVINCE STRAPPATE, per lato: `war.prese` più le prese scritte nelle
+    // `aggressioni` dei regni (regola dell'utente 2026-12-26). Così contano anche
+    // le guerre nate prima di `prese` e le mosse fatte da una pagina vecchia.
+    // `war.prima` = prese dello stesso turno ma precedenti alla dichiarazione.
+    function takesOf(war, players) {
+        const out = { A: ((war.prese || {}).A || []).slice(), B: ((war.prese || {}).B || []).slice() };
+        const dentro = (m, t) => entered(m) && t >= entryOf(m) && (m.ritiro == null || t <= m.ritiro);
+        (players || []).forEach(vittima => {
+            const v = memberOf(war, vittima.id);
+            if (!v) return;
+            (vittima.aggressioni || []).forEach(g => {
+                if (!g || g.esito !== 'presa' || !(g.turno >= war.dal)) return;
+                if (war.fine && g.turno > war.fine.turno) return;
+                const chi = players.find(p => p.name === g.chi), m = chi && memberOf(war, chi.id);
+                if (!m || m.lato === v.lato || !dentro(m, g.turno) || !dentro(v, g.turno)) return;
+                if (g.turno === war.dal && (war.prima || []).includes(g.chi + '|' + g.prov)) return;
+                if (!out[m.lato].includes(g.prov)) out[m.lato].push(g.prov);
+            });
+        });
+        return out;
     }
     function takenBy(war, lato) { return ((war.prese || {})[lato] || []).length; }
     function fullVictory(war, lato, turn) {
@@ -291,7 +316,7 @@
     root.Wars = {
         LEADER_QUOTA, ALLY_QUOTA, WHITE_PEACE_TURNS, RESA_PRESTIGE, RESA_TURNS, DEBT_MAX, REPLY_TURNS, RANSOM,
         WAR_BOUNTY, FULL_TURNS, FULL_TAKEN, PRESTIGE_WIN, PRESTIGE_EASY, PRESTIGE_TREATY, PRESTIGE_ALLY_WIN,
-        PRESTIGE_LOSS, PRESTIGE_RANSOM_LOSS, PRESTIGE_ALLY_LOSS, takesInWar, takenBy, fullVictory, prestigeOutcome,
+        PRESTIGE_LOSS, PRESTIGE_RANSOM_LOSS, PRESTIGE_ALLY_LOSS, takesInWar, opposedInWar, takesOf, takenBy, fullVictory, prestigeOutcome,
         allianceName, awaitingReply, replyTurnsLeft,
         other, entryOf, entered, treatyMax, treatySettlement, atWarBetween, alliedInWar, turnsOf, rateOf, quotaOf, warTurns, sideOf, memberOf, leaderOf, members, active,
         sideTotal, whitePeaceOpen, settlement, split, stakeOf

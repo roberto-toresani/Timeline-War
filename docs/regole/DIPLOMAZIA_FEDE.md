@@ -85,6 +85,8 @@ A guerra finita:
 Solo per le guerre con `w.premi` (dichiarate da allora); le precedenti finiscono con le regole vecchie. Online e single player.
 - **100 monete** (`Wars.WAR_BOUNTY`) invece di 50 per ogni provincia tolta al nemico di guerra: capo o alleato già entrato (`Wars.takesInWar`). L'attaccante solo schierato vale, perché l'attacco lo fa entrare. Neutrali e terzi: sempre 50.
 - `w.prese = {A: [prov], B: [prov]}`: province **diverse** prese da ciascun lato, segnate in `applyBattleOutcome`.
+- **Conteggio visibile** (2026-12-26): `GameActions.warTakes(w)` → prese e ancora tenute per lato, anche nelle guerre senza `premi`. `Wars.takesOf` unisce `w.prese` alle `aggressioni` con esito `presa` dal turno `w.dal`: recupera le guerre vecchie e le mosse di pagine non aggiornate. `w.prima` esclude le prese dello stesso turno precedenti alla dichiarazione.
+- **Avviso ai regni esterni**: `warTakeNotice` (tipo `guerraPrese`) a `warAudience` e agli altri membri, una voce per guerra e turno che si aggiorna; senza nomi di province.
 - **Prestigio** a fine guerra (`Wars.prestigeOutcome`, applicato in `finishWar`, mai sotto zero):
 
 | Fine | Capo vincente | Alleato vincente | Capo perdente | Alleato perdente |

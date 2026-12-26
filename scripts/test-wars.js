@@ -32,4 +32,13 @@ assert.ok(!W.takesInWar(war([]), 'a', 'e'), 'nemico mai entrato');
 assert.ok(!W.takesInWar(war([]), 'a', 'd'), 'nemico ritirato');
 assert.ok(!W.takesInWar(war([]), 'a', 'c'), 'stesso lato');
 assert.ok(!W.takesInWar(war([], { premi: undefined }), 'a', 'b'), 'guerra vecchia');
+// Conteggio: guerra vecchia, senza `prese`, ricostruita dalle aggressioni
+const g = (chi, prov, turno, esito) => ({ chi, prov, turno, esito: esito || 'presa' });
+const regni = agg => [{ id: 'a', name: 'AA', aggressioni: agg.a || [] }, { id: 'b', name: 'BB', aggressioni: agg.b || [] },
+    { id: 'z', name: 'ZZ', aggressioni: [] }];
+const vecchia = war([], { premi: undefined, prese: undefined });
+assert.deepStrictEqual(W.takesOf(vecchia, regni({ b: [g('AA', 'p1', 10), g('AA', 'p1', 12), g('AA', 'p2', 9),
+    g('AA', 'p3', 12, 'respinto'), g('ZZ', 'p4', 12)], a: [g('BB', 'p1', 11)] })), { A: ['p1'], B: ['p1'] });
+assert.deepStrictEqual(W.takesOf(war(['p9'], { prima: ['AA|p1'] }), regni({ b: [g('AA', 'p1', 10), g('AA', 'p2', 10)] })),
+    { A: ['p9', 'p2'], B: [] }, 'prese prima della dichiarazione');
 console.log('test-wars: ok');
