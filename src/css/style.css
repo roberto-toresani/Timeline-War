@@ -1207,7 +1207,8 @@ svg.map-interacting #map-group path.state { shape-rendering: optimizeSpeed !impo
 }
 
 .player-logo {
-    width: 46px;
+    flex: 0 0 34px;
+    width: 34px;
     height: 46px;
     margin-left: 5px;
     display: flex;
@@ -1247,7 +1248,7 @@ svg.map-interacting #map-group path.state { shape-rendering: optimizeSpeed !impo
     padding-right: 4px;
 }
 .player-action {
-    width: 30px;
+    width: 24px;
     height: 30px;
     padding: 0;
     border: none;
@@ -1264,11 +1265,27 @@ svg.map-interacting #map-group path.state { shape-rendering: optimizeSpeed !impo
 .player-action:hover { background: rgba(255, 255, 255, 0.15); color: #fff; }
 .remove-btn:hover { background: rgba(220, 60, 60, 0.4); color: #fff; }
 
-/* "Preso dal giocatore": un umano ha aperto il link di questo regno (vedi
+/* A destra nella card: sopra chi governa e l'e-mail, sotto lo stato online a
+   tutta larghezza. */
+.player-ctl {
+    flex: 20 0 170px;        /* lo spazio in più va qui: il nome sta nel tooltip */
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding-right: 5px;
+}
+.player-ctl-row { display: flex; gap: 4px; }
+.player-ctl-row > * { flex: 1 1 0; min-width: 0; width: 100%; font-size: .8rem; }
+.player-email { padding: 2px 4px; }
+
+/* "Preso": un umano ha aperto il link di questo regno (vedi
    presenceMap in app.js). Pillola verde sotto la tendina Admin/IA, così
    l'admin vede a colpo d'occhio che quel regno lo giocherà una persona. */
 .player-claim {
-    margin-top: 4px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
     padding: 2px 6px;
     border-radius: 4px;
     font-size: .72rem;

@@ -1091,8 +1091,8 @@ document.addEventListener('DOMContentLoaded', () => {
     // vale come "visto" all'ora dell'apertura.
     function presenceBadge(rec) {
         const at = presenceAtMs(rec);
-        if (presenceIsOnline(rec)) return { cls: 'is-online', text: '🟢 Online ora sulla plancia' };
-        return { cls: 'is-away', text: '👤 Preso · ' + (at ? 'visto ' + presenceAgo(at) : 'mai visto online') };
+        if (presenceIsOnline(rec)) return { cls: 'is-online', text: '🟢 Online ora' };
+        return { cls: 'is-away', text: '👤 Preso · ' + (at ? 'visto ' + presenceAgo(at) : 'mai entrato') };
     }
     // Ridipinge in place i badge della palette (il "visto N min fa" invecchia
     // anche senza snapshot nuovi): niente initPalette, non si perde un campo
@@ -4375,15 +4375,14 @@ const OFF_MAP = '#board-rail, #map-leaderboard, #map-order-hud, #map-deploy-hud,
                     <button type="button" class="player-action rename-btn" title="Rinomina">✎</button>
                     <button type="button" class="player-action remove-btn" title="Rimuovi">×</button>
                 </div>
-                <select class="player-bot" title="Chi gioca il regno: Admin (tu) · Player (link a un altro) · AI (strategia)" style="width:100%;margin-top:4px;font-size:.8rem;">${botOptions}</select>
+                <div class="player-ctl">
+                <div class="player-ctl-row">
+                <select class="player-bot" title="Chi gioca il regno: Admin (tu) · Player (link a un altro) · AI (strategia)">${botOptions}</select>
                 ${ruolo === 'player' ? `
-                <input type="email" class="player-email" title="E-mail del giocatore: gli arriva un avviso quando tocca a lui" placeholder="e-mail del giocatore (facoltativa)" value="${(p.email || '').replace(/"/g, '&quot;')}" style="width:100%;margin-top:4px;font-size:.8rem;padding:2px 4px;" />
-                <select class="player-auto" title="Cosa fa il motore se non gioca entro 6 ore" style="width:100%;margin-top:4px;font-size:.8rem;">
-                    <option value="niente"${p.autoTurno === 'niente' ? ' selected' : ''}>Se non gioca in 6h: niente (salta il turno)</option>
-                    <option value="confini"${p.autoTurno === 'confini' ? ' selected' : ''}>Se non gioca in 6h: schiera ai confini</option>
-                    <option value="capitale"${p.autoTurno === 'capitale' ? ' selected' : ''}>Se non gioca in 6h: schiera in Capitale</option>
-                </select>` : ''}
+                <input type="email" class="player-email" title="E-mail del giocatore: gli arriva un avviso quando tocca a lui" placeholder="e-mail del giocatore (facoltativa)" value="${(p.email || '').replace(/"/g, '&quot;')}" />` : ''}
+                </div>
                 ${claimBadge}
+                </div>
             `;
 
             const botSelect = btn.querySelector('.player-bot');
@@ -4421,8 +4420,9 @@ const OFF_MAP = '#board-rail, #map-leaderboard, #map-order-hud, #map-deploy-hud,
                 showPieceNotice(p.name + msg);
             });
 
-            // Mail e auto-turno esistono solo per un regno affidato a un PLAYER
-            // remoto (regola dell'utente): l'admin gioca da sé, l'IA da sola.
+            // L'e-mail esiste solo per un regno affidato a un PLAYER
+            // remoto (regola dell'utente): l'admin gioca da sé, l'IA da sola. Cosa fare
+            // se scadono le 6 ore (`autoTurno`) lo sceglie il giocatore dalla sua plancia.
             const emailInput = btn.querySelector('.player-email');
             if (emailInput) {
                 emailInput.addEventListener('click', (e) => e.stopPropagation());
@@ -4431,18 +4431,6 @@ const OFF_MAP = '#board-rail, #map-leaderboard, #map-order-hud, #map-deploy-hud,
                     p.email = (e.target.value || '').trim();
                     saveAutoSave();
                     patchPlayerOnline(p, { email: p.email }, 'E-mail di ' + p.name);
-                });
-            }
-
-            const autoSelect = btn.querySelector('.player-auto');
-            if (autoSelect) {
-                autoSelect.addEventListener('click', (e) => e.stopPropagation());
-                autoSelect.addEventListener('change', (e) => {
-                    if (!isAdminMode) return;
-                    const v = e.target.value;
-                    p.autoTurno = (v === 'confini' || v === 'capitale') ? v : 'niente';
-                    saveAutoSave();
-                    patchPlayerOnline(p, { autoTurno: p.autoTurno }, 'Preferenza di ' + p.name);
                 });
             }
 
