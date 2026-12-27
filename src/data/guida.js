@@ -136,6 +136,7 @@ const GUIDA = [
 <ul>
 <li>In battaglia vale <b>2 uomini</b>, sia in difesa della sua provincia sia quando guida un assalto (pulsante <b>🎖 Manda il Generale</b> in fase Attacca).</li>
 <li>È sempre <b>l'ultimo a cadere</b>: muore solo se cadono tutti gli uomini con lui, cioè quando un suo assalto finisce senza superstiti (anche uno sbarco perso) o quando la sua provincia viene presa.</li>
+<li>Si sposta <b>insieme ad almeno 1 soldato</b>, mai da solo: in fase Sposta clicca la meta e spunta <b>🎖 Generale</b> nella scheda dove scegli gli uomini.</li>
 <li>Negli spostamenti porta <b>quanti uomini vuoi</b> e può muoversi <b>2 volte di fila</b> nello stesso turno.</li>
 <li>Non viaggia a catena, non va da un alleato, non entra dove c'è già un Generale.</li>
 <li>In Capitale dà <b>+1 alla Difesa</b> della Popolarità.</li>
@@ -527,7 +528,7 @@ const GUIDA = [
 <ul>
 <li>Porta <b>15 soldati</b>.</li>
 <li>Portata <b>170</b> negli oceani, <b>120</b> nei mari.</li>
-<li>Può partire in <b>spedizione</b> verso uno degli 8 punti cardinali e avanzare turno dopo turno: scegli la rotta sulla bussola e premi <b>Parti</b>.</li>
+<li>Può partire in <b>spedizione</b> verso uno degli 8 punti cardinali e avanzare turno dopo turno: scegli la rotta sulla bussola e premi <b>Parti</b>. Il primo tratto lo fa all'inizio del tuo turno seguente: fino ad allora la vedi ancora vicino alla costa. Poi, a ogni turno, <b>approdi</b> su una costa in vista o la lasci <b>proseguire</b>.</li>
 <li>Per <b>sbarcare</b> clicca sulla mappa una costa accesa: la nave si sceglie da sola. Vale anche per i Velieri già in mare.</li>
 </ul>
 <p>Suez non esiste: per l'Asia si passa dal Capo di Buona Speranza.</p>`,

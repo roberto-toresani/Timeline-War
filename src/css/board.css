@@ -1795,6 +1795,13 @@ svg path.state.spied {
 .moh-squad .moh-range { box-sizing: border-box; }
 .moh-tot { text-align: center; color: var(--parchment-muted); font-size: .8rem; margin-bottom: 2px; }
 
+/* Il Generale nella scheda di spostamento: una spunta sotto i soldati. */
+.moh-gen { display: flex; align-items: center; justify-content: center; gap: 9px; margin: 4px 0 8px; padding-top: 7px; border-top: 1px solid rgba(201, 162, 39, .18); color: var(--gold-bright); cursor: pointer; }
+.moh-gen input { width: 18px; height: 18px; margin: 0; flex: 0 0 auto; accent-color: var(--gold-bright); cursor: inherit; }
+.moh-gen small { display: block; color: var(--parchment-muted); font-size: .74rem; line-height: 1.25; }
+.moh-gen.off { opacity: .6; cursor: default; }
+.bp-gen { margin: 4px 0 8px; }
+
 /* ...e negli elenchi del pannello: due campi numerici, uno per reparto. */
 .bp-squad-row { flex-wrap: wrap; gap: 6px 10px; }
 .bp-squad { display: inline-flex; align-items: center; gap: 5px; color: var(--parchment-muted); font-size: .85rem; white-space: nowrap; }

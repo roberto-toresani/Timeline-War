@@ -151,10 +151,6 @@ document.addEventListener('DOMContentLoaded', () => {
     let moveVessel = null;
     let moveVesselProv = null;
     let moveVesselAuto = true;
-    // Lo spostamento porta con sé il Generale della partenza? (regola
-    // dell'utente: niente tetto di 5 uomini, 2 spostamenti di fila). Si spegne
-    // da solo quando cambia la partenza (moveChoices).
-    let moveGeneral = false;
 
     // Stato dei moduli di commercio (§7): si tiene qui perché render() ricostruisce
     // l'HTML a ogni azione (anche dei bot) e i menù a tendina perderebbero la scelta.
@@ -3700,8 +3696,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // mappa e l'elenco devono accendere le stesse province.
     function moveChoices(player, path) {
         const all = GA().moveTargets(player, path.id);
-        if (moveVesselProv !== path.id) { moveVessel = null; moveVesselAuto = true; moveVesselProv = path.id; moveGeneral = false; }
-        if (moveGeneral && !GA().generalCanMove(player, path.id)) moveGeneral = false;
+        if (moveVesselProv !== path.id) { moveVessel = null; moveVesselAuto = true; moveVesselProv = path.id; }
         const flotta = [];
         R.engine.ships(path).forEach(h => { if (flotta.indexOf(h.tipo) < 0) flotta.push(h.tipo); });
         if (moveVessel && flotta.indexOf(moveVessel) < 0) moveVessel = null;
@@ -3713,18 +3708,23 @@ document.addEventListener('DOMContentLoaded', () => {
                 moveVessel = utili.sort((a, b) => R.engine.shipCapacity(b) - R.engine.shipCapacity(a))[0];
             }
         }
-        // Col Generale: solo mete proprie, senza un altro Generale, e mai a catena.
-        const okGen = t => !moveGeneral ||
-            (!t.alleato && !t.viaCatena && !(R.countPiece(R.engine.path(t.id), 'generale') > 0));
         if (moveVessel) {
             const cap = R.engine.shipCapacity(moveVessel);
             return all.filter(t => t.scafi.indexOf(moveVessel) >= 0)
-                .map(t => Object.assign({}, t, { viaMare: true, viaCatena: false, scafo: moveVessel, carico: cap }))
-                .filter(okGen);
+                .map(t => Object.assign({}, t, { viaMare: true, viaCatena: false, scafo: moveVessel, carico: cap }));
         }
         return all.filter(t => t.viaTerra || t.viaCatena)
-            .map(t => Object.assign({}, t, { viaMare: false, scafo: null, carico: null }))
-            .filter(okGen);
+            .map(t => Object.assign({}, t, { viaMare: false, scafo: null, carico: null }));
+    }
+
+    // Il Generale può partire da `path` verso la meta `t`? '' = sì, altrimenti
+    // il motivo, da scrivere nella scheda (le regole vere sono in finalMove).
+    function generalBlock(player, path, t) {
+        if (!GA().generalCanMove(player, path.id)) return 'ha già fatto i suoi ' + (GA().GENERAL_MOVES || 2) + ' spostamenti';
+        if (t.alleato) return 'non va da un alleato';
+        if (t.viaCatena) return 'non viaggia a catena';
+        if (R.countPiece(R.engine.path(t.id), 'generale') > 0) return 'lì c\'è già un Generale';
+        return '';
     }
 
     // COMANDO DEL CORPO DI SPEDIZIONE (§Diplomazia): cliccando sulla mappa la
@@ -4117,6 +4117,12 @@ document.addEventListener('DOMContentLoaded', () => {
                 '<div class="bp-exped-head">Veliero · <b>' + exp.carico + '</b> a bordo' + vNote +
                 ' · rotta <b>' + (GA().EXPED_DIR_LABEL[exp.dir] || exp.dir) + '</b>' + mNote + '</div>');
 
+            // Appena salpata la nave è ancora disegnata accanto alla costa: senza
+            // questa riga sembra ferma in porto.
+            card.insertAdjacentHTML('beforeend', '<div class="bp-hint">' + (exp.turniInMare
+                ? 'Se non approdi, prosegue da sola all\'inizio del tuo prossimo turno.'
+                : '⛵ <b>Salpata</b>: farà il primo tratto all\'inizio del tuo prossimo turno.') + '</div>');
+
             const targets = GA().expeditionTargets(player, exp);
             if (!targets.length) {
                 card.insertAdjacentHTML('beforeend',
@@ -4276,7 +4282,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // leggere le stesse parole comunque ci arrivi. Le due cose che non può dedurre
     // stanno qui: che i soldati mandati a un ALLEATO diventano suoi, e che in un
     // porto alleato la nave non ci resta.
-    function askMove(player, path, t, n, prima, cav, cann) {
+    function askMove(player, path, t, n, prima, cav, cann, gen) {
         const navale = t.viaMare;
         // Quante navi salpano: quelle che servono a portare n uomini (stesso
         // conto del motore, hullsForLanding), mai una vuota.
@@ -4294,8 +4300,8 @@ document.addEventListener('DOMContentLoaded', () => {
               (t.owner || 'chi governa lì') + ': un rinforzo si dona, non si presta.'
             : '';
         // Il Generale parte solo verso una tua provincia, mai a catena.
-        const conGen = moveGeneral && !t.alleato && !t.viaCatena && GA().generalCanMove(player, path.id);
-        const testoGen = conGen ? ' Parte anche il Generale: nessun tetto di uomini.' : '';
+        const conGen = !!gen && !generalBlock(player, path, t);
+        const testoGen = conGen ? ' Parte anche il Generale.' : '';
         // QUANTI SPOSTAMENTI RESTANO (regola dell'utente): coerente col tipo.
         // Tipo B (a catena, fra province non confinanti) chiude il movimento del
         // turno; Tipo A ne lascia gli altri.
@@ -4777,7 +4783,8 @@ document.addEventListener('DOMContentLoaded', () => {
         box.insertAdjacentHTML('beforeend',
             '<div class="bp-hint map-hint">Parti da <b>' + R.provinceLabel(path) + '</b>: se ne muovono <b>' +
             mobili + '</b> su ' + available + '. Le province dove possono arrivare sono ' +
-            '<b>accese sulla mappa</b>: cliccane una e decidi lì quanti partono.' + _hintExtra + '</div>');
+            '<b>accese sulla mappa</b>: cliccane una e decidi lì quanti partono' +
+            (R.countPiece(path, 'generale') > 0 ? ', e se parte anche il <b>🎖 Generale</b>' : '') + '.' + _hintExtra + '</div>');
 
         // ---- CON CHE COSA SI PARTE (regola dell'utente, come per l'attacco) ----
         // Via terra i confinanti; con una nave quel che quella nave raggiunge,
@@ -4812,39 +4819,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 const coste = tutte.filter(t => t.scafi.indexOf(f.tipo) >= 0).length;
                 pick(f.tipo,
                     (f.tipo === 'vascello' ? '🚢 Veliero' : '⛵ Nave') + (f.n > 1 ? ' ×' + f.n : ''),
-                    'porta ' + (cap * f.n) + ' uomini' + (Math.floor((R.turn() - 1) / 10) < 2 || moveGeneral ? ''
+                    'porta ' + (cap * f.n) + ' uomini' + (Math.floor((R.turn() - 1) / 10) < 2 ? ''
                         : player.tipoSpostamento === 'A' ? ', ora max 5'
                         : ' (oltre 5 è l\'unico spostamento)') + ' · ' + coste + (coste === 1 ? ' costa' : ' coste') + ' · resta all\'arrivo');
             });
             box.appendChild(row);
-        }
-
-        // ---- IL GENERALE (regola dell'utente) ----
-        // Se nella partenza c'è un Generale che può ancora muoversi, si sceglie
-        // qui se parte anche lui: con lui niente tetto di 5 uomini, e potrà
-        // rifare un secondo spostamento di fila dalla provincia d'arrivo.
-        if (R.countPiece(path, 'generale') > 0) {
-            const fatti = GA().generalMovesDone(player, path.id);
-            const maxG = GA().GENERAL_MOVES || 2;
-            const puo = GA().generalCanMove(player, path.id);
-            const grow = document.createElement('div');
-            grow.className = 'bp-vessels';
-            const gb = document.createElement('button');
-            gb.type = 'button';
-            gb.className = 'bp-vessel' + (moveGeneral ? ' on' : '');
-            gb.disabled = !puo;
-            gb.innerHTML = '<span class="bv-name">🎖 ' + (moveGeneral ? 'Col Generale' : 'Porta il Generale') + '</span>' +
-                '<span class="bv-sub">' + (puo
-                    ? 'quanti uomini vuoi, senza tetto · ' + (maxG - fatti) + ' di ' + maxG + ' spostamenti di fila'
-                    : 'ha già fatto i suoi ' + maxG + ' spostamenti') + '</span>';
-            gb.addEventListener('click', () => {
-                if (!puo) return;
-                moveGeneral = !moveGeneral;
-                closeOrder();
-                render();
-            });
-            grow.appendChild(gb);
-            box.appendChild(grow);
         }
 
         // Cambiare partenza dev'essere un gesto, non un rompicapo: sulla mappa
@@ -4853,7 +4832,6 @@ document.addEventListener('DOMContentLoaded', () => {
         box.appendChild(actionButton('↩ Cambia partenza', 'scegli un\'altra provincia', null, () => {
             moveArmed = false;
             moveVessel = null;
-            moveGeneral = false;
             closeOrder();
             render();
         }));
@@ -4883,6 +4861,16 @@ document.addEventListener('DOMContentLoaded', () => {
         if (pick.input) pick.input.title = 'Soldati da spostare (ne resta almeno 1)';
         row.insertAdjacentHTML('beforeend', '<span class="bp-act-cost">di ' + mobili + '</span>');
         body.appendChild(row);
+        // Il Generale, se è qui: una spunta accanto agli uomini.
+        let genBox = null;
+        if (R.countPiece(path, 'generale') > 0) {
+            const w = document.createElement('label');
+            w.className = 'bp-squad bp-gen';
+            w.innerHTML = '<input type="checkbox"><span>🎖 Porta anche il Generale</span>';
+            genBox = w.querySelector('input');
+            genBox.disabled = !GA().generalCanMove(player, path.id);
+            body.appendChild(w);
+        }
 
         targets.forEach(t => {
             // Via nave il carico è un secondo tetto oltre al presidio (§9.2).
@@ -4895,8 +4883,11 @@ document.addEventListener('DOMContentLoaded', () => {
             // distanza, si offre solo il corpo di spedizione qui sotto.
             if (!t.soloCorpo) {
                 body.appendChild(actionButton(ico + t.label, nota, null, () => {
-                    const s = pick.fit(tetto);
-                    askMove(player, path, t, s.n, null, s.cav, s.cann);
+                    const gen = !!(genBox && genBox.checked);
+                    const no = gen ? generalBlock(player, path, t) : '';
+                    if (no) { showNotice('Il Generale non può andare a ' + t.label + ': ' + no + '.', false); return; }
+                    const s = pick.fit(orderMax('sposta', path, t, gen));
+                    askMove(player, path, t, s.n, null, s.cav, s.cann, gen);
                 }));
             }
             // CORPO DI SPEDIZIONE (§Diplomazia): se la meta è una provincia alleata
@@ -6412,7 +6403,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Quanti uomini possono partire per questo ordine. Il presidio minimo (§5)
     // vale sempre; con una nave c'è il secondo tetto del carico (§9.2).
-    function orderMax(kind, path, target) {
+    function orderMax(kind, path, target, gen) {
         const partenti = spareOf(path);
         if (kind === 'attacca' && target.viaMare && attackVessel) {
             // Carico combinato di tutti gli scafi di quel tipo (§9.2): due navi il doppio.
@@ -6424,7 +6415,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const carico = target.viaMare && target.scafo
                 ? R.engine.shipCapacity(target.scafo) * Math.max(1, vesselCount(path, target.scafo)) : Infinity;
             // I 5 uomini del Tipo A, dove valgono (GameActions.moveCap).
-            return Math.min(partenti, carico, GA().moveCap(currentPlayer(), target, moveGeneral));
+            return Math.min(partenti, carico, GA().moveCap(currentPlayer(), target, !!gen));
         }
         return partenti;
     }
@@ -6518,7 +6509,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const path = R.engine.path(order.fromId);
         order.target = orderTargets.get(order.target.id);      // dati freschi
-        order.max = orderMax(order.kind, path, order.target);
+        // Il Generale (regola dell'utente 2026-12-27: si sceglie QUI, coi soldati):
+        // con lui cade il tetto di 5 uomini, quindi il massimo si rifà.
+        const haGen = order.kind === 'sposta' && !order.target.soloCorpo && R.countPiece(path, 'generale') > 0;
+        order.genNo = haGen ? generalBlock(player, path, order.target) : '';
+        order.genQui = haGen;
+        if (!haGen || order.genNo) order.gen = false;
+        order.max = orderMax(order.kind, path, order.target, order.gen);
         order.C = R.engine.cav(path);
         order.F = R.countPiece(path, 'soldato') - order.C - R.engine.cann(path);
         order.K = cannonsMovable(player, order.kind, path, order.target);
@@ -6534,7 +6531,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const t = order.target;
         const chiave = [order.kind, order.fromId, t.id, order.max, order.F, order.C, order.K,
-            attackVessel, moveVessel, attackGeneral].join('|');
+            attackVessel, moveVessel, attackGeneral, order.genQui, order.genNo, order.gen].join('|');
         if (chiave !== orderKey) { buildOrderHud(player, path); orderKey = chiave; }
         syncOrderHud();
 
@@ -6576,6 +6573,13 @@ document.addEventListener('DOMContentLoaded', () => {
                 '<span class="moh-name"></span></div>' +
             '<div class="moh-sub"></div>' +
             squadRowsHtml() +
+            (order.genQui
+                ? '<label class="moh-gen' + (order.genNo ? ' off' : '') + '"><input type="checkbox"' +
+                  (order.gen ? ' checked' : '') + (order.genNo ? ' disabled' : '') + '>' +
+                  '<span>🎖 Generale<small>' + (order.genNo ||
+                      (GA().moveCap(player, t, false) < Infinity ? 'con lui oltre 5 uomini' : 'parte coi soldati')) +
+                  '</small></span></label>'
+                : '') +
             (attacco ? '<div class="moh-odds"></div>' : '') +
             '<div class="moh-acts">' +
                 // Con tre bottoni l'annulla resta la sola icona: "Lascia stare"
@@ -6616,6 +6620,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 });
             });
         });
+        const gen = orderHud.querySelector('.moh-gen input');
+        if (gen) gen.addEventListener('change', () => { order.gen = gen.checked; renderOrderHud(player); });
         orderHud.querySelector('.moh-no').addEventListener('click', () => { closeOrder(); render(); });
         orderHud.querySelector('.moh-go').addEventListener('click', () => confirmOrder(player, path));
     }
@@ -6814,7 +6820,7 @@ document.addEventListener('DOMContentLoaded', () => {
             // come il bottone in lista — altrimenti finalMove la rifiuta perché
             // non confinante.
             if (t.soloCorpo) { askSendCorps(player, path, t, n, cav, cann); return; }
-            askMove(player, path, t, n, closeOrder, cav, cann);
+            askMove(player, path, t, n, closeOrder, cav, cann, order.gen);
             return;
         }
         askAttack(player, path, t, n, cav, cann);
