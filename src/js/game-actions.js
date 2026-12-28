@@ -1115,6 +1115,9 @@
         // truppe e (da magazzino liv. 2) strutture; ogni turno i debiti aperti
         // si saldano da sé o costano un disertore.
         maintainKingdom(player);
+        // SANITÀ DELLE CITTÀ (dal ciclo V): malati o nuovi arrivi. Dopo la
+        // manutenzione, così una miglioria appena andata dormiente non conta più.
+        cityHealth(player);
 
         // Le spedizioni in mare (§9.2, rotte lunghe) avanzano di una portata verso
         // la loro rotta: si sono mosse nell'intervallo, il giocatore le ritrova più
@@ -1427,7 +1430,7 @@
     }
     // Voci del registro che nascono da sole all'apertura (i rinforzi obbligatori li
     // posa la plancia appena si apre): non sono mosse.
-    const VOCI_D_UFFICIO = new Set(['inizio', 'leva', 'diserzione', 'consiglio', 'opzioni', 'schiera-vincolate']);
+    const VOCI_D_UFFICIO = new Set(['inizio', 'leva', 'diserzione', 'malattia', 'consiglio', 'opzioni', 'schiera-vincolate']);
     function canCede(player) {
         if (!player || player.id !== R().turnoDi()) return fail('Puoi cedere il passo solo quando tocca a te.');
         if (player.bot || player.controllo !== 'player' || (R().solo && R().solo()))
@@ -2579,6 +2582,53 @@
         return eventi.length ? { prov: eventi[0].prov, eventi } : null;
     }
 
+    // Quante migliorie di Sanità ATTIVE ha una città.
+    function healthOf(path) {
+        return GR().welfareCount(E().welfare(path).filter(e => !e.dormant).map(e => e.key), 'sanita');
+    }
+
+    // SANITÀ DELLE CITTÀ (regola dell'utente 2026-12-28, GameRules.healthTier):
+    // a inizio turno, per ogni polo del regno. «Attorno» = province proprie che
+    // confinano via terra. Si ammalano solo i fanti e mai sotto il presidio minimo
+    // (desertFanteFrom); i nuovi arrivi vanno dove c'è ancora posto.
+    function healthFrom() { return GR().healthFrom(!!(R().solo && R().solo())); }
+    function healthOn() { return cityModelOn() && R().turn() >= healthFrom(); }
+    function cityHealth(player) {
+        if (!healthOn()) return null;
+        const eventi = [];
+        welfareHubs(player).forEach(hub => {
+            const sanita = healthOf(hub);
+            const t = GR().healthTier(sanita);
+            const attorno = Array.from(new Set(E().landNeighbors(hub.id) || []))
+                .map(id => E().path(id))
+                .filter(p => p && E().owner(p) === player.name);
+            const via = [];
+            for (let i = 0; i < t.attorno; i++) {
+                const da = attorno.slice()
+                    .sort((a, b) => E().countPiece(b, 'soldato') - E().countPiece(a, 'soldato'))
+                    .find(p => desertFanteFrom(player, p, 'malattia'));
+                if (!da) break;
+                via.push(da.id);
+            }
+            for (let i = 0; i < t.citta; i++) if (desertFanteFrom(player, hub, 'malattia')) via.push(hub.id);
+            if (via.length) eventi.push({ kind: 'sanita', prov: hub.id, sanita, malati: via });
+            if (t.arrivi > 0) {
+                const posti = attorno.filter(p => roomFor(p) > 0);
+                if (posti.length) {
+                    const p = posti[Math.floor(Math.random() * posti.length)];
+                    const n = Math.min(t.arrivi, roomFor(p));
+                    E().addPiece(p, 'soldato', n);
+                    E().setArmyColor(p, player.color);
+                    E().redrawProvince(p);
+                    eventi.push({ kind: 'sanita', prov: hub.id, sanita, arrivi: n, dove: p.id });
+                }
+            }
+        });
+        // Solo buone notizie: restano nel giornale senza chiedere una spunta.
+        pushUpkeepNotice(player, R().turn(), eventi, !eventi.some(e => e.malati));
+        return eventi.length ? { eventi } : null;
+    }
+
     // I poli che portano migliorie: la Capitale e, dal ciclo V, ogni Città.
     function welfareHubs(player) {
         const cap = R().getCapitalPathFor(player);
@@ -2815,14 +2865,15 @@
     // Un FANTE se ne va da `path`: mercenari per primi, mai sotto il presidio
     // minimo, mai un cavaliere (quelli rispondono al Bestiame). false se lì
     // non c'è nessuno che possa partire.
-    function desertFanteFrom(player, path) {
+    // `az` = la voce del registro: 'diserzione', o 'malattia' per la Sanità.
+    function desertFanteFrom(player, path, az) {
         const sold = E().countPiece(path, 'soldato'), cav = E().cav(path), cann = E().cann(path);
         if (GR().spendableTroops(sold) <= 0 || sold - cav - cann <= 0) return false;
         const merc = E().merc(path);
         E().addPiece(path, 'soldato', -1);
         if (merc > 0) E().setMerc(path, merc - 1);
         E().redrawProvince(path);
-        turnLog(player, { az: 'diserzione', p: path.id, u: 'fante', f: null });
+        turnLog(player, { az: az || 'diserzione', p: path.id, u: 'fante', f: null });
         return true;
     }
 
@@ -3659,6 +3710,7 @@
                 generale: E().countPiece(path, 'generale') > 0,
                 governo: false,              // la miglioria di governo non esiste ancora
                 donativi: st ? st.donativi : [], turn,
+                sanita: healthOn() ? GR().healthTier(healthOf(path)).fedelta : 0,
                 politica: player.politica || 0,
                 conquistataTurno: st ? st.conquistata : null
             });
@@ -8860,7 +8912,7 @@
         sendSpy, spyTargets, spiesOf,
         hasMarket, marketPath, tradeWithBank, setTax, issueDecree, councilIssued,
         // CITTÀ (docs/regole/CITTA.md): lettura + mutatori del modello città.
-        cityReport, cityZones, cityModelOn, setCityTax, demolishCity, specializeCity, donateCity,
+        cityHealth, healthOn, healthFrom, healthOf, welfareHubs, cityReport, cityZones, cityModelOn, setCityTax, demolishCity, specializeCity, donateCity,
         canTradeWith, alreadyInContact, queueChatRequest, takeChatRequests,
         proposeTrade, acceptTrade, refuseTrade, cancelTrade,
         tradeInbox, tradeOutbox, expireTrades, tradeHistory,

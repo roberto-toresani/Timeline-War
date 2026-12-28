@@ -6491,6 +6491,24 @@ const OFF_MAP = '#board-rail, #map-leaderboard, #map-order-hud, #map-deploy-hud,
     // come pulsanti. `buildOk` = si può agire davvero (plancia, proprio turno,
     // fase costruisci); altrimenti i pulsanti restano lì ma spenti, così il
     // giocatore vede cosa gli manca senza poter cliccare fuori tempo.
+    // Cosa fa OGGI la Sanità di questa città (GameRules.healthTier, dal ciclo V).
+    function healthNoteHtml(n, path) {
+        if (typeof Cities === 'undefined' || currentTurn < Cities.FROM_TURN) return '';
+        const t = GameRules.healthTier(n);
+        const da = GameActions.healthOn() ? 'Ogni turno' : 'Dal turno ' + GameActions.healthFrom() + ', ogni turno';
+        const isCap = countPiece(path, 'capitale') > 0;
+        if (t.attorno || t.citta) {
+            return '<div class="pop-welfare-maint warn">⚠ ' + da + ' si ammalano ' + t.attorno + ' uomini nelle province attorno' +
+                (t.citta ? ' e ' + t.citta + ' in città' : '') + '. Con Sanità ' + GameRules.HEALTH_SAFE + ' non si ammala più nessuno.</div>';
+        }
+        if (t.arrivi) {
+            return '<div class="pop-welfare-maint">✓ ' + da + ' +' + t.arrivi + ' uomo in una provincia attorno' +
+                (isCap ? '' : ' · Fedeltà +' + t.fedelta) + '</div>';
+        }
+        return '<div class="pop-welfare-maint">Nessuno si ammala. Con Sanità 5: +1 uomo a turno in una provincia attorno' +
+            (isCap ? '' : ' e +1 Fedeltà') + '.</div>';
+    }
+
     function welfareBlocksHtml(player, capital, buildOk) {
         const entries = welfareOf(capital);
         const byKey = {};
@@ -6531,7 +6549,8 @@ const OFF_MAP = '#board-rail, #map-leaderboard, #map-order-hud, #map-deploy-hud,
             return `<div class="pop-welfare" data-cat="${cat}">` +
                 `<div class="pop-welfare-head"><span class="pwf-name">${def.icon} ${def.label}</span>` +
                 `<span class="pwf-score">${n}/5</span></div>` +
-                `<div class="pop-welfare-btns">${btns}</div></div>`;
+                `<div class="pop-welfare-btns">${btns}</div>` +
+                (cat === 'sanita' ? healthNoteHtml(n, capital) : '') + `</div>`;
         }).join('');
 
         // Riga di stato della manutenzione (§6.1): quando cade il prossimo prelievo

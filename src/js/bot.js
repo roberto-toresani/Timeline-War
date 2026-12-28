@@ -1519,9 +1519,47 @@
         return turno >= peste.turn - PLAGUE_PREP_TURNS && turno <= (peste.fino || peste.turn) &&
             (st.m.sanita || 0) < PLAGUE_SAFE_SANITA;
     }
+    // SANITÀ DAL CICLO V (GameRules.healthTier): sotto HEALTH_SAFE ogni città
+    // perde uomini a ogni turno. Sulla Capitale è urgente come la peste.
+    function healthThreat(player, st) {
+        if (plagueThreat(player, st)) return true;
+        return !!(st && st.cap && GA().cityModelOn && GA().cityModelOn() &&
+            (st.m.sanita || 0) < GR().HEALTH_SAFE);
+    }
+    // Le migliorie di Sanità per le ALTRE città, con le sole eccedenze: prima la
+    // città più vicina alla soglia, che è quella che smette prima di sanguinare.
+    // Una dormiente si riattiva (costa 1). Ritorna [{ key, prov }].
+    function cityHealthPlan(player, st) {
+        if (!st || !st.cap || !GA().cityModelOn || !GA().cityModelOn()) return [];
+        const idx = GR().WELFARE_INDEX;
+        const scorte = Object.assign({}, player.scorte || {});
+        const riservaPietra = nextRoad(player, st) ? WELFARE_ROAD_STONE : WELFARE_RESERVE;
+        const out = [];
+        GA().welfareHubs(player).filter(p => p.id !== st.cap.id)
+            .map(p => ({ p, n: GA().healthOf(p) }))
+            .filter(x => x.n < GR().HEALTH_SAFE)
+            .sort((a, b) => b.n - a.n)
+            .forEach(x => {
+                const stato = {};
+                E().welfare(x.p).forEach(e => { stato[e.key] = e; });
+                Object.keys(idx).filter(k => idx[k].cat === 'sanita' && !(stato[k] && !stato[k].dormant))
+                    .map(k => ({ k, res: idx[k].res, costo: stato[k] ? 1 : GR().WELFARE_COST }))
+                    .sort((a, b) => a.costo - b.costo || (scorte[b.res] || 0) - (scorte[a.res] || 0))
+                    .forEach(c => {
+                        if (x.n >= GR().HEALTH_SAFE || out.length >= WELFARE_PER_TURN) return;
+                        const tieni = c.res === 'pietra' ? riservaPietra : WELFARE_RESERVE;
+                        if ((scorte[c.res] || 0) < c.costo + tieni) return;
+                        scorte[c.res] -= c.costo;
+                        x.n++;
+                        out.push({ key: c.k, prov: x.p.id });
+                    });
+            });
+        return out;
+    }
+
     // Le risorse delle migliorie di Sanità non ancora costruite sulla Capitale.
     function plagueResources(player, st) {
-        if (!plagueThreat(player, st)) return [];
+        if (!healthThreat(player, st)) return [];
         const built = new Set(E().welfare(st.cap).map(e => e.key));
         const idx = GR().WELFARE_INDEX;
         const out = new Set();
@@ -1544,7 +1582,8 @@
         // 5 (plagueTier). Nei decenni che la precedono, e finché dura, la Sanità
         // passa davanti a tutto. Le date vengono da events.js, non da un numero
         // copiato qui.
-        const temiPeste = plagueThreat(player, st);
+        // Dal ciclo V vale lo stesso finché la Capitale perde uomini (healthThreat).
+        const temiPeste = healthThreat(player, st);
 
         while (out.length < WELFARE_PER_TURN) {
             let best = null;
@@ -4024,6 +4063,7 @@
                 yield GA().buildWelfare(player, key);
                 st = popState(player, s, og);   // ogni miglioria cambia il Benessere
             }
+            for (const w of cityHealthPlan(player, st)) yield GA().buildWelfare(player, w.key, w.prov);
         }
 
         // MAGAZZINO: se dopo le costruzioni una scorta sta ancora per traboccare

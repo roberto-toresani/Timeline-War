@@ -9,7 +9,7 @@ Oggi la Popolarità è un numero per regno, misurato quasi tutto sulla Capitale 
 ## 1. Popolarità per città
 - **Sicurezza, Benessere e Tassa** si calcolano per ogni città (Capitale compresa), con la formula §8 di oggi: `(Difesa + Benessere + Tassa)/3 + grazia`, clamp 1-5, `roundRule`.
   - Difesa: nemici confinanti con *quella* città, soldati oltre i 5 *lì*, generale *lì*.
-  - Benessere: Sanità e Felicità (§6.1) costruite *su quella città*; **Migliorie civiche per città** (Sanità/Felicità, 3 unità di una risorsa, manutenzione 1 unità ogni 5 turni): si costruiscono su ogni polo — Capitale o Città — dalla scheda del polo; contano solo per il Benessere di quel polo (sconti/malcontento della Felicità restano della sola Capitale). Il bot le costruisce ancora solo sulla Capitale. Varietà e cibo **locali**: contano le province collegate entro 3 passi dalla città (`cityZones`); **la Capitale è esclusa dal limite** (regola dell'utente 2026-12-24) e conta tutta la rete collegata del regno; una Concessione di Grano/Bestiame vale una provincia di cibo in più per la durata del donativo.
+  - Benessere: Sanità e Felicità (§6.1) costruite *su quella città*; **Migliorie civiche per città** (Sanità/Felicità, 3 unità di una risorsa, manutenzione 1 unità ogni 5 turni): si costruiscono su ogni polo — Capitale o Città — dalla scheda del polo; contano solo per il Benessere di quel polo (sconti/malcontento della Felicità restano della sola Capitale). Il bot costruisce la Felicità solo sulla Capitale, la Sanità anche nelle altre città. Varietà e cibo **locali**: contano le province collegate entro 3 passi dalla città (`cityZones`); **la Capitale è esclusa dal limite** (regola dell'utente 2026-12-24) e conta tutta la rete collegata del regno; una Concessione di Grano/Bestiame vale una provincia di cibo in più per la durata del donativo.
   - Tassa: Leggera/Normale/Dura **per città**, parte da **Normale**.
 - **Popolarità del regno** = media delle città con la **Capitale ×2**, arrotondata con `roundRule`. Decide reclute e risorse come oggi.
 - **Grazia di insediamento** per ogni città nuova: stessa dei regni nuovi (`graceBonus`, `nato` = turno di fondazione): +2 turni 1-3, +1 turni 4-5, poi 0.
@@ -26,7 +26,7 @@ Quanto una città si sente parte del regno. Distinta dalla Popolarità (benesser
   | 5-7 | 2 |
   | 8+ | 1 |
 - **La distanza è solo la base, non l'unico fattore**: una città lontana (base 1) può restare fedele coi modificatori (es. Generale + miglioria di governo = 3, sopra la soglia di rivolta). Strade e navi non cambiano la base: perdere una nave non fa crollare la Fedeltà.
-- **Modificatori**: Popolarità della città (4-5 → +1, 1-2 → −1); migliorie di governo (da definire: Palazzo/Tribunale); Generale presente; donativi; Politica (Nobiltà forte: +1 alle città lontane, −1 alle vicine; Popolo forte il contrario).
+- **Modificatori**: Popolarità della città (4-5 → +1, 1-2 → −1); migliorie di governo (da definire: Palazzo/Tribunale); Generale presente; donativi; Sanità 5 nella città → +1; Politica (Nobiltà forte: +1 alle città lontane, −1 alle vicine; Popolo forte il contrario).
 - **Donativi**: pagati una volta, danno **+1 Fedeltà per 5 turni**. *Sussidio* (monete, costo crescente con la distanza: 100 a 2 passi, 300 a 8) o *Concessione* (**sempre 2 unità di una risorsa**, anche verso un'isola). La Concessione, per i 5 turni, **vale come una provincia di quella risorsa nel Benessere della città** (porta il tipo nella varietà; se è Grano/Bestiame conta anche come cibo). Non si impilano oltre **+2**.
 - **UI Fedeltà**: nella scheda della città il riquadro FEDELTÀ sta in alto, con stato (Salda / Stabile / A rischio / In rivolta fra N turni), ripartizione del punteggio e l'elenco "Come migliorarla" con le sole leve ancora aperte (Popolarità della città, Generale, donativi; la distanza è un dato, non una leva).
 - **Effetti**: Fedeltà 1 → tasse dimezzate e specializzazione persa.
@@ -38,6 +38,18 @@ Quanto una città si sente parte del regno. Distinta dalla Popolarità (benesser
 - **Raccolto**: la Città è un hub, quindi la colonia raccoglie in autonomia la sua zona anche senza collegamento con la Capitale.
 - **Specializzazione**: non serve il collegamento alla Capitale. La città sceglie fra le risorse che **collega da sé** entro 3 passi: strade proprie, navi che già arrivano e navi che *arriverebbero* (province proprie in portata di una Nave). Una città su un'isola conta le risorse dell'isola più quelle raggiungibili per mare.
 - **Donativi**: i Sussidi in monete funzionano anche su città scollegate (tesoro unico); anche le Concessioni si possono fare verso un'isola o una città scollegata (le risorse arrivano comunque). Il Sussidio costa di più con la distanza.
+
+**Sanità dopo la peste [REGOLA, utente 2026-12-28]** — dal ciclo V (turno 41; partita online dal turno 48, col preavviso in 📣: `GameRules.healthFrom`), a inizio turno, per **ogni città** (Capitale compresa) secondo la **sua** Sanità attiva (`GameRules.healthTier`, `GameActions.cityHealth`):
+
+| Sanità | Effetto ogni turno |
+|---|---|
+| 0-1 | si ammalano 3 uomini in tutto nelle province attorno + 1 in città |
+| 2 | si ammalano 2 uomini in tutto nelle province attorno + 1 in città |
+| 3 | si ammalano 2 uomini in tutto nelle province attorno |
+| 4 | niente |
+| 5 | +1 uomo in una provincia attorno a caso, +1 Fedeltà alla città |
+
+«Attorno» = province proprie confinanti via terra. Chi si ammala è perso: si toglie un fante alla volta dalla più popolosa; mai sotto il presidio minimo, mai cavalieri o cannoni. Nessuna grazia per città nuove o conquistate. L'esito va in `welfareAvvisi` (`kind: 'sanita'`). I bot portano a 4 prima la Capitale, poi le altre città con le eccedenze (`cityHealthPlan`).
 
 ## 3. Rivolta (regola A: dipende solo dalla Fedeltà)
 - Città **non Capitale** con **Fedeltà 1 o 2 per 3 turni di fila** → rivolta.

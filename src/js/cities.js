@@ -109,7 +109,7 @@
         return Math.min(DONATIVO_CAP, n) * DONATIVO_BONUS;
     }
     // o: { capitale, steps, popolarita, generale, governo, donativi, turn,
-    //      politica (-2..+2), conquistataTurno }
+    //      sanita (bonus 0/1), politica (-2..+2), conquistataTurno }
     // Ritorna { totale, base, mod, assestamento }.
     function loyalty(o) {
         const x = o || {};
@@ -126,6 +126,7 @@
             generale: x.generale ? 1 : 0,
             governo: x.governo ? 1 : 0,
             donativi: donativoBonus(x.donativi, turn),
+            sanita: x.sanita || 0,       // Sanità 5 nella città: +1 (GameRules.healthTier)
             politica: 0
         };
         // Politica ai gradi estremi: Nobiltà forte (-2) lega i vassalli lontani e
@@ -134,7 +135,7 @@
         const vicina = isFinite(x.steps) && x.steps <= 2;
         if (x.politica === -2) mod.politica = lontana ? 1 : (vicina ? -1 : 0);
         else if (x.politica === 2) mod.politica = lontana ? -1 : (vicina ? 1 : 0);
-        const totale = clamp(base + mod.popolarita + mod.generale + mod.governo + mod.donativi + mod.politica,
+        const totale = clamp(base + mod.popolarita + mod.generale + mod.governo + mod.donativi + mod.sanita + mod.politica,
             LOYALTY_MIN, LOYALTY_MAX);
         return { totale, base, mod, assestamento: false };
     }

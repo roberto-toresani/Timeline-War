@@ -435,6 +435,18 @@ colpiti nelle province dove i fanti sono **almeno il triplo** dei cavalieri (si 
 prima del contagio); altrove — fanti meno del triplo, pari o cavalieri in maggioranza — ogni morto
 ha il **30%** di probabilità di essere un cavaliere. Il **Generale** non è mai colpito.
 
+**Sanità dopo la peste [REGOLA, utente 2026-12-28]** — dal ciclo V (turno 41; partita online dal turno 48, col preavviso in 📣: `GameRules.healthFrom`), a inizio turno, per **ogni città** (Capitale compresa) secondo la **sua** Sanità attiva (`GameRules.healthTier`, `GameActions.cityHealth`):
+
+| Sanità | Effetto ogni turno |
+|---|---|
+| 0-1 | si ammalano 3 uomini in tutto nelle province attorno + 1 in città |
+| 2 | si ammalano 2 uomini in tutto nelle province attorno + 1 in città |
+| 3 | si ammalano 2 uomini in tutto nelle province attorno |
+| 4 | niente |
+| 5 | +1 uomo in una provincia attorno a caso, +1 Fedeltà alla città |
+
+«Attorno» = province proprie confinanti via terra. Chi si ammala è perso: si toglie un fante alla volta dalla più popolosa; mai sotto il presidio minimo, mai cavalieri o cannoni. Nessuna grazia per città nuove o conquistate. L'esito va in `welfareAvvisi` (`kind: 'sanita'`). I bot portano a 4 prima la Capitale, poi le altre città con le eccedenze (`cityHealthPlan`).
+
 **Perché costruire Felicità: la Festa (e il suo rovescio, il Malcontento).** Permanente, non
 un evento a calendario: `GameRules.joyTier` legge le stesse 0-5 migliorie di Felicità e piega
 i costi di costruzione del turno, **dentro il prezzo** (`GameRules.costFor`), non come rimborso

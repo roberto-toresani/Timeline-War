@@ -954,6 +954,30 @@
         return PLAGUE_TIERS[s];
     }
 
+    // SANITÀ DOPO LA PESTE (regola dell'utente 2026-12-28, dal ciclo V): ogni
+    // turno, per OGNI città (Capitale compresa), la SUA Sanità attiva decide:
+    //   attorno   fanti che si ammalano (persi) in tutto fra le province proprie confinanti
+    //             (uno alla volta, sempre dalla più popolosa)
+    //   citta     fanti che si ammalano nella città stessa
+    //   arrivi    uomini che si stabiliscono in una provincia confinante a caso
+    //   fedelta   bonus alla Fedeltà della città (la Capitale è già a 5)
+    const HEALTH_TIERS = [
+        { attorno: 3, citta: 1, arrivi: 0, fedelta: 0 },  // 0
+        { attorno: 3, citta: 1, arrivi: 0, fedelta: 0 },  // 1
+        { attorno: 2, citta: 1, arrivi: 0, fedelta: 0 },  // 2
+        { attorno: 2, citta: 0, arrivi: 0, fedelta: 0 },  // 3
+        { attorno: 0, citta: 0, arrivi: 0, fedelta: 0 },  // 4
+        { attorno: 0, citta: 0, arrivi: 1, fedelta: 1 }   // 5
+    ];
+    const HEALTH_SAFE = 4;   // da qui in su non si ammala nessuno
+    // PREAVVISO: single player dal ciclo V (turno 41); la partita online, che al
+    // rilascio era al turno 45, dal turno 48 — tre turni per costruire.
+    const HEALTH_FROM_SOLO = 41, HEALTH_FROM_ONLINE = 48;
+    function healthFrom(solo) { return solo ? HEALTH_FROM_SOLO : HEALTH_FROM_ONLINE; }
+    function healthTier(sanita) {
+        return HEALTH_TIERS[Math.max(0, Math.min(5, Math.floor(sanita || 0)))];
+    }
+
     // CHI MUORE DI PESTE (regola dell'utente 2026-11-27): la peste non sceglie,
     // colpisce soldati A CASO — i mercenari non cadono per primi come in
     // battaglia, sono fanti come gli altri. I CAVALIERI fanno eccezione: dove i
@@ -1184,6 +1208,7 @@
         GRAIN_PAUSE_FROM, GRAIN_PAUSE_TO, grainPaused, isGrainUpkeepTurn, nextGrainUpkeepTurn,
         GRAIN_DESERT_CAPITAL_MAX, GRAIN_DESERT_MIN_MEN,
         troopUpkeep, upkeepBill,
+        HEALTH_SAFE, healthTier, healthFrom,
         emptyScorte, formatCost, canAfford, missingText, spendableTroops,
         connected, turnProduction, popEffectOf, defenceBonus, FORT_BONUS, GENERAL_VALUE, generalDefence, plagueTier, plagueVictims,
         joyTier, discountedCost, costFor

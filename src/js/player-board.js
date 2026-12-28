@@ -3177,7 +3177,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         return false;
     }
-    const CITY_MOD_LABEL = { popolarita: 'Popolarità', generale: 'Generale', governo: 'Governo', donativi: 'Donativi', politica: 'Politica' };
+    const CITY_MOD_LABEL = { popolarita: 'Popolarità', generale: 'Generale', governo: 'Governo', donativi: 'Donativi', sanita: 'Sanità', politica: 'Politica' };
     function dots(n) { n = Math.max(0, Math.min(5, n || 0)); return '●'.repeat(n) + '○'.repeat(5 - n); }
 
     // Il riquadro FEDELTÀ della scheda città: valore grande, stato, ripartizione del
@@ -3209,6 +3209,7 @@ document.addEventListener('DOMContentLoaded', () => {
         else if (c.popolarita === 3) tips.push('📈 Con <b>Popolarità 4</b> la città guadagna +1 Fedeltà.');
         if (!(f.mod && f.mod.generale)) tips.push('⚔ <b>Un Generale in città</b> dà +1.');
         if (c.donativi.length < Cities.DONATIVO_CAP) tips.push('🎁 <b>Un donativo</b> (Sussidio o Concessione, qui sotto) dà +1 per ' + Cities.DONATIVO_TURNS + ' turni, fino a +' + Cities.DONATIVO_CAP + '.');
+        if (!(f.mod && f.mod.sanita)) tips.push('⚕ <b>Sanità 5 nella città</b> dà +1.');
         if (tips.length) h += '<div class="cc-tips-h">Come migliorarla</div><ul class="cc-tips">' + tips.map(t => '<li>' + t + '</li>').join('') + '</ul>';
         box.innerHTML = h;
         return box;
@@ -10065,6 +10066,16 @@ document.addEventListener('DOMContentLoaded', () => {
             const w = welfareLines(a);
             if (!w.righe.length) return;
             const altre = w.righe.length - 1;
+            if ((a.eventi || []).every(ev => ev && ev.kind === 'sanita')) {
+                add('welfareAvvisi', a, '⚕', 'Sanità',
+                    w.righe[0] + (altre ? ' (+' + altre + (altre === 1 ? ' altra voce)' : ' altre voci)') : ''), w.bad, {
+                        tipo: 'manutenzione', occhiello: 'Sanità delle città',
+                        titolo: w.bad ? 'Malattie nelle città' : 'Città in salute',
+                        testo: w.righe.join('\n\n'),
+                        nota: 'Con Sanità ' + GR().HEALTH_SAFE + ' in una città non si ammala più nessuno; con 5 arriva un uomo a turno. Le migliorie si costruiscono dalla scheda della città.'
+                    });
+                return;
+            }
             add('welfareAvvisi', a, w.crolli ? '🏛' : w.regno ? '🧾' : '🏛', w.regno ? 'Manutenzione' : 'Capitale',
                 w.righe[0] + (altre ? ' (+' + altre + (altre === 1 ? ' altra voce)' : ' altre voci)') : ''), w.bad, {
                     tipo: 'manutenzione',
@@ -10104,6 +10115,28 @@ document.addEventListener('DOMContentLoaded', () => {
             letto: d.riscosso,
             apri: () => openGift(d.id)
         }));
+
+        // PREAVVISO della Sanità (solo online, prima che la regola scatti).
+        if (GA().cityModelOn() && !GA().healthOn()) {
+            const key = 'preavviso|sanita', da = GA().healthFrom();
+            push({
+                key, turno: turn, ico: '⚕', cat: 'Regola nuova', bad: true, letto: acks.has(key),
+                text: 'Dal turno ' + da + ' la Sanità di ogni città decide chi si ammala.',
+                foglio: {
+                    tipo: 'manutenzione', occhiello: 'Regola nuova', titolo: 'La salute delle città',
+                    testo: 'Dal turno ' + da + ', a ogni turno, conta la Sanità di OGNI tua città, Capitale compresa:\n\n' +
+                        [0, 2, 3, 4, 5].map(n => {
+                            const t = GR().healthTier(n);
+                            return 'Sanità ' + (n === 0 ? '0-1' : n) + ': ' + (t.arrivi
+                                ? '+' + t.arrivi + ' uomo in una provincia attorno e +' + t.fedelta + ' Fedeltà alla città'
+                                : t.attorno ? t.attorno + ' uomini si ammalano nelle province attorno' + (t.citta ? ' e ' + t.citta + ' in città' : '')
+                                : 'nessun effetto');
+                        }).join('\n') + '\n\nChi si ammala è perso.',
+                    nota: 'Le migliorie di Sanità si costruiscono dalla scheda della città, in fase Costruisci: 3 unità di una risorsa ciascuna.'
+                },
+                spunta: () => addAck(player, key)
+            });
+        }
 
         // Proposte di patto: restano finché non si risponde.
         (player.pattiProposte || []).forEach(o => {
@@ -10423,11 +10456,19 @@ document.addEventListener('DOMContentLoaded', () => {
                     (ev.res === 'bestiame' ? ' Il Bestiame che raccogli non salda da solo: decidi tu, in fase Costruisci,' +
                         ' se pagare («Nutri i cavalieri», anche solo in parte) o lasciarli andare.' : '');
             }
+            case 'sanita': {
+                if (ev.arrivi) return 'Sanità ' + ev.sanita + ' a ' + where(ev.prov) + ': +' + ev.arrivi + ' uomo a ' + where(ev.dove) + '.';
+                const conta = {};
+                (ev.malati || []).forEach(id => { conta[id] = (conta[id] || 0) + 1; });
+                const n = (ev.malati || []).length;
+                return 'Sanità ' + ev.sanita + ' a ' + where(ev.prov) + ': ' + (n === 1 ? 'un uomo si è ammalato' : n + ' uomini si sono ammalati') +
+                    ' — ' + Object.keys(conta).map(id => conta[id] + ' a ' + where(id)).join(', ') + '.';
+            }
             default: return null;
         }
     }
     function upkeepEventBad(ev) {
-        return ev.kind === 'strade' || ev.kind === 'truppe' || ev.kind === 'magazzino' ||
+        return (ev.kind === 'sanita' && !!ev.malati) || ev.kind === 'strade' || ev.kind === 'truppe' || ev.kind === 'magazzino' ||
             (ev.kind === 'struttura' && ev.esito === 'dormiente');
     }
 

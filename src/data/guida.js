@@ -361,7 +361,7 @@ const GUIDA = [
 
 { id: 'migliorie', cat: 'Costruzioni', titolo: 'Migliorie civiche: Sanità e Felicità',
   tag: 'acquedotto lebbrosario ospedale erboristeria macelleria teatro arene taverna sagra fiera benessere',
-  testo: `<p>Si costruiscono <b>sulla Capitale</b>, una volta sola ciascuna. Costano <b>3 unità</b> della risorsa indicata.</p>
+  testo: `<p>Si costruiscono <b>sulla Capitale</b> (dal turno 41 anche nelle altre città), una volta sola ciascuna. Costano <b>3 unità</b> della risorsa indicata.</p>
 <table><tr><th>Risorsa</th><th>Sanità</th><th>Felicità</th></tr>
 <tr><td>Pietra</td><td>Acquedotto</td><td>Teatro</td></tr>
 <tr><td>Legno</td><td>Lebbrosario</td><td>Palchi e arene</td></tr>
@@ -370,7 +370,15 @@ const GUIDA = [
 <tr><td>Bestiame</td><td>Macelleria</td><td>Fiera del bestiame</td></tr></table>
 <ul>
 <li>Ognuna dà <b>+1</b> al suo indice (massimo 5), che alza il Benessere.</li>
-<li>La <b>Sanità</b> protegge dalla peste; la <b>Felicità</b> abbassa i prezzi.</li>
+<li>La <b>Sanità</b> protegge dalla peste e dalle malattie; la <b>Felicità</b> abbassa i prezzi.</li>
+<li><b>Dal turno 41</b> (dal <b>48</b> nella partita online) la Sanità di <b>ogni città</b>, Capitale compresa, conta a ogni inizio turno:
+<table><tr><th>Sanità</th><th>Effetto ogni turno</th></tr>
+<tr><td>0–1</td><td>si ammalano 3 uomini nelle province attorno e 1 in città</td></tr>
+<tr><td>2</td><td>si ammalano 2 uomini nelle province attorno e 1 in città</td></tr>
+<tr><td>3</td><td>si ammalano 2 uomini nelle province attorno</td></tr>
+<tr><td>4</td><td>niente</td></tr>
+<tr><td>5</td><td>+1 uomo in una provincia attorno a caso e +1 Fedeltà alla città</td></tr></table>
+«Attorno» = le tue province confinanti via terra. Chi si ammala è perso. Si parte dalle più popolose; si ammalano solo i fanti e non si scende mai sotto il presidio minimo.</li>
 <li>Ogni <b>5 turni</b> ognuna chiede 1 unità della sua risorsa. Se manca diventa <b>dormiente</b>; se manca ancora <b>crolla</b>.</li>
 <li>Spostare la Capitale le annulla.</li>
 </ul>`,
@@ -461,7 +469,7 @@ const GUIDA = [
 <li><b>Scheda della città</b>: cliccando l'icona (o la sua riga nella Corona) si apre la sua Popolarità con il dettaglio di Sicurezza, Benessere e Tassa. La Corona mostra solo il livello del regno e una riga per città.</li>
 <li><b>Migliorie civiche</b>: Sanità e Felicità si costruiscono anche nelle città, dalla loro scheda (Benessere). Ogni città ha le sue e le mantiene (1 risorsa ogni 5 turni).</li>
 <li><b>Tassa</b>: si sceglie per ogni città, parte da Normale.</li>
-<li><b>Fedeltà</b> (1–5): parte dalla <b>distanza dalla Capitale</b> in passi (un confine = 1 passo, anche su terre altrui; un tratto di mare = 4): entro 2 passi 4, entro 4 passi 3, entro 7 passi 2, oltre 1. Strade e navi non contano, poi cambia con Popolarità della città, Generale presente, donativi e politica. Per <b>alzarla</b>: alza la sua Popolarità (a 1-2 toglie 1, a 4-5 dà +1), mettici un Generale, fai un donativo. La scheda della città elenca le leve ancora aperte. A Fedeltà 1 le tasse si dimezzano e si perde la specializzazione.</li>
+<li><b>Fedeltà</b> (1–5): parte dalla <b>distanza dalla Capitale</b> in passi (un confine = 1 passo, anche su terre altrui; un tratto di mare = 4): entro 2 passi 4, entro 4 passi 3, entro 7 passi 2, oltre 1. Strade e navi non contano, poi cambia con Popolarità della città, Generale presente, donativi e politica. Per <b>alzarla</b>: alza la sua Popolarità (a 1-2 toglie 1, a 4-5 dà +1), mettici un Generale, fai un donativo, porta la sua Sanità a 5 (+1). La scheda della città elenca le leve ancora aperte. A Fedeltà 1 le tasse si dimezzano e si perde la specializzazione.</li>
 <li><b>Rivolta</b>: Fedeltà 1 o 2 per <b>3 turni di fila</b> e la città diventa neutrale, con uomini e migliorie dentro. La Capitale non si ribella.</li>
 <li><b>Donativi</b>: Sussidio (monete, costa di più con la distanza) o Concessione (sempre 2 unità di una risorsa, anche verso un'isola) danno <b>+1 Fedeltà per 5 turni</b>, al massimo +2.</li>
 <li><b>Specializzazione</b>: una città può dare <b>+1</b> a turno di una risorsa della sua zona (province proprie collegate alla città entro 3 passi: più le navi che arrivano o arriverebbero in portata; non serve il collegamento alla Capitale, anche su un'isola). Un cambio a ciclo.</li>
