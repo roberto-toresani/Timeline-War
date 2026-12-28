@@ -373,9 +373,9 @@ const GUIDA = [
 <li>La <b>Sanità</b> protegge dalla peste e dalle malattie; la <b>Felicità</b> abbassa i prezzi.</li>
 <li><b>Dal turno 41</b> (dal <b>48</b> nella partita online) la Sanità di <b>ogni città</b>, Capitale compresa, conta a ogni inizio turno:
 <table><tr><th>Sanità</th><th>Effetto ogni turno</th></tr>
-<tr><td>0–1</td><td>si ammalano 3 uomini nelle province attorno e 1 in città</td></tr>
-<tr><td>2</td><td>si ammalano 2 uomini nelle province attorno e 1 in città</td></tr>
-<tr><td>3</td><td>si ammalano 2 uomini nelle province attorno</td></tr>
+<tr><td>0–1</td><td>si ammalano 2 uomini nelle province attorno e 1 in città</td></tr>
+<tr><td>2</td><td>si ammalano 2 uomini nelle province attorno</td></tr>
+<tr><td>3</td><td>si ammala 1 uomo nelle province attorno</td></tr>
 <tr><td>4</td><td>niente</td></tr>
 <tr><td>5</td><td>+1 uomo in una provincia attorno a caso e +1 Fedeltà alla città</td></tr></table>
 «Attorno» = le tue province confinanti via terra. Chi si ammala è perso. Si parte dalle più popolose; si ammalano solo i fanti e non si scende mai sotto il presidio minimo.</li>

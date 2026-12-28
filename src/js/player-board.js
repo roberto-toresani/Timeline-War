@@ -10129,7 +10129,7 @@ document.addEventListener('DOMContentLoaded', () => {
                             const t = GR().healthTier(n);
                             return 'Sanità ' + (n === 0 ? '0-1' : n) + ': ' + (t.arrivi
                                 ? '+' + t.arrivi + ' uomo in una provincia attorno e +' + t.fedelta + ' Fedeltà alla città'
-                                : t.attorno ? t.attorno + ' uomini si ammalano nelle province attorno' + (t.citta ? ' e ' + t.citta + ' in città' : '')
+                                : t.attorno ? (t.attorno === 1 ? '1 uomo si ammala' : t.attorno + ' uomini si ammalano') + ' nelle province attorno' + (t.citta ? ' e ' + t.citta + ' in città' : '')
                                 : 'nessun effetto');
                         }).join('\n') + '\n\nChi si ammala è perso.',
                     nota: 'Le migliorie di Sanità si costruiscono dalla scheda della città, in fase Costruisci: 3 unità di una risorsa ciascuna.'

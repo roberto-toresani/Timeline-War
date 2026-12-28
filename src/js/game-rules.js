@@ -962,10 +962,10 @@
     //   arrivi    uomini che si stabiliscono in una provincia confinante a caso
     //   fedelta   bonus alla Fedeltà della città (la Capitale è già a 5)
     const HEALTH_TIERS = [
-        { attorno: 3, citta: 1, arrivi: 0, fedelta: 0 },  // 0
-        { attorno: 3, citta: 1, arrivi: 0, fedelta: 0 },  // 1
-        { attorno: 2, citta: 1, arrivi: 0, fedelta: 0 },  // 2
-        { attorno: 2, citta: 0, arrivi: 0, fedelta: 0 },  // 3
+        { attorno: 2, citta: 1, arrivi: 0, fedelta: 0 },  // 0
+        { attorno: 2, citta: 1, arrivi: 0, fedelta: 0 },  // 1
+        { attorno: 2, citta: 0, arrivi: 0, fedelta: 0 },  // 2
+        { attorno: 1, citta: 0, arrivi: 0, fedelta: 0 },  // 3
         { attorno: 0, citta: 0, arrivi: 0, fedelta: 0 },  // 4
         { attorno: 0, citta: 0, arrivi: 1, fedelta: 1 }   // 5
     ];

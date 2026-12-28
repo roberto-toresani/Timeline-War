@@ -6498,7 +6498,7 @@ const OFF_MAP = '#board-rail, #map-leaderboard, #map-order-hud, #map-deploy-hud,
         const da = GameActions.healthOn() ? 'Ogni turno' : 'Dal turno ' + GameActions.healthFrom() + ', ogni turno';
         const isCap = countPiece(path, 'capitale') > 0;
         if (t.attorno || t.citta) {
-            return '<div class="pop-welfare-maint warn">⚠ ' + da + ' si ammalano ' + t.attorno + ' uomini nelle province attorno' +
+            return '<div class="pop-welfare-maint warn">⚠ ' + da + (t.attorno === 1 ? ' si ammala 1 uomo' : ' si ammalano ' + t.attorno + ' uomini') + ' nelle province attorno' +
                 (t.citta ? ' e ' + t.citta + ' in città' : '') + '. Con Sanità ' + GameRules.HEALTH_SAFE + ' non si ammala più nessuno.</div>';
         }
         if (t.arrivi) {

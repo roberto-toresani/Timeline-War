@@ -439,9 +439,9 @@ ha il **30%** di probabilità di essere un cavaliere. Il **Generale** non è mai
 
 | Sanità | Effetto ogni turno |
 |---|---|
-| 0-1 | si ammalano 3 uomini in tutto nelle province attorno + 1 in città |
-| 2 | si ammalano 2 uomini in tutto nelle province attorno + 1 in città |
-| 3 | si ammalano 2 uomini in tutto nelle province attorno |
+| 0-1 | si ammalano 2 uomini in tutto nelle province attorno + 1 in città |
+| 2 | si ammalano 2 uomini in tutto nelle province attorno |
+| 3 | si ammala 1 uomo nelle province attorno |
 | 4 | niente |
 | 5 | +1 uomo in una provincia attorno a caso, +1 Fedeltà alla città |
 
