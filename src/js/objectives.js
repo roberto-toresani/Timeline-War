@@ -361,6 +361,14 @@
                 if (!b.length) return Infinity;
                 return b.reduce((m, id) => Math.min(m, c.soldiersOn(id)), Infinity);
             },
+            // Per la plancia (utente 2026-12-29): «1 / 4» sembrava un conteggio di
+            // province. Il dettaglio dice quante province di confine sono già a
+            // soglia e QUALI vanno rinforzate (anche per «Vedi sulla mappa»).
+            dettaglio: (c, a, n) => {
+                const b = c.borderIds(!!(a && a.nonAlleati));
+                const deboli = b.filter(id => c.soldiersOn(id) < n);
+                return { tot: b.length, ok: b.length - deboli.length, deboli: deboli, etichetta: 'province di confine presidiate' };
+            },
             hint: (a, n) => ({ borderGarrison: n })
         },
         oro: { misura: c => c.monete, hint: (a, n) => ({ gold: n }) },
@@ -3127,11 +3135,15 @@
             const ok = mis >= it.soglia;
             puntiMax += it.punti;
             if (ok) punti += it.punti;
+            let det = null;
+            try { if (t && t.dettaglio) det = t.dettaglio(ctx, it.arg || {}, it.soglia); } catch (e) { det = null; }
+            let hint = t && t.hint ? t.hint(it.arg || {}, it.soglia) : null;
+            if (det && det.deboli && hint && !Array.isArray(hint)) hint = Object.assign({}, hint, { provinces: det.deboli.slice() });
             return {
                 id: it.id, tier: it.tier, punti: it.punti, tipo: it.tipo,
                 titolo: it.titolo, descrizione: it.descrizione, check: it.check,
                 soglia: it.soglia, base: it.base, misura: mis, completato: ok,
-                hint: t && t.hint ? t.hint(it.arg || {}, it.soglia) : null
+                hint: hint, dettaglio: det
             };
         });
         return {

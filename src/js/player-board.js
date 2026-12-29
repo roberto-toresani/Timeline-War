@@ -1906,6 +1906,20 @@ document.addEventListener('DOMContentLoaded', () => {
     // obiettivo sì/no — costruisci un Mercato, possiedi una Fortezza — lo dice già
     // la spunta ✓/○, e "0 / 1" non aggiungerebbe nulla.
     function objProgress(o) {
+        // Obiettivi con un DETTAGLIO (presidio dei confini): la barra conta le
+        // province già a posto sul totale, e sotto si nominano quelle da rinforzare.
+        const d = o.dettaglio;
+        if (d && typeof d.tot === 'number' && d.tot > 0) {
+            const pct = Math.max(0, Math.min(100, (d.ok / d.tot) * 100));
+            const manca = d.tot - d.ok;
+            const cls = o.completato ? ' full' : (manca <= 1 ? ' near' : '');
+            const coda = o.completato ? 'fatto' : ('mancano ' + manca);
+            const nomi = (d.deboli || []).map(id => provNameOf(id)).join(', ');
+            return '<div class="bo-prog' + cls + '">' +
+                '<div class="bo-prog-bar"><span style="width:' + pct.toFixed(0) + '%"></span></div>' +
+                '<span class="bo-prog-num">' + d.ok + ' / ' + d.tot + ' ' + (d.etichetta || '') + '<em>' + coda + '</em></span>' +
+            '</div>' + (nomi && !o.completato ? '<div class="bo-desc">Da rinforzare: ' + nomi + '.</div>' : '');
+        }
         const cur = o.misura, tgt = o.soglia;
         if (typeof cur !== 'number' || !isFinite(cur) || cur < 0) return '';
         if (typeof tgt !== 'number' || !isFinite(tgt) || tgt <= 1) return '';
