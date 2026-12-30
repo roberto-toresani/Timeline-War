@@ -73,7 +73,7 @@ Con 21 regni umani un giro durava 33-60 ore e i turni oltre le 2 ore ne occupava
 ## Save slots
 - **Tre livelli di persistenza** (non confonderli):
   1. **Mappa iniziale** (`start-map.js`): proprietari/pedine/strade/anagrafica — non è una partita.
-  2. **Backup per turno** (`backupTurn`/`restoreTurn`, collezione Firestore): rimediare a un danno.
+  2. **Backup per turno** (`backupTurn`/`restoreTurn`, collezione Firestore): rimediare a un danno. Dal 2026-12-28 **non si potano più** (servono al film della partita); il menu elenca gli ultimi 25. A partita nuova `archiveMatch` rinomina backup e registri in `partita-<data>-N`: prima restavano lì e bloccavano quelli nuovi (persi così i turni 1-27 della partita di ottobre). Copia locale: `salvataggi/film-partita-online/`.
   3. **Archivio slot** (`save-slots.js`, localStorage `risiko_save_slots`): partite intere con nome.
 - `buildSnapshot()` = unica fotografia; `applySnapshot()` = unica porta di caricamento.
 - `Risiko.loadSnapshot(data)` gated `isAdminMode`; forza un push al cloud (`forcePushOnce`).

@@ -570,6 +570,16 @@ const GUIDA = [
 <p>Vederli con una spia non basta.</p>`,
   vedi: ['patti', 'nave'] },
 
+{ id: 'parlare-ia', cat: 'Diplomazia', titolo: 'Parlare con i regni dell’IA',
+  tag: 'chat ia bot risposte tono registro promesse araldo',
+  testo: `<p>I regni guidati dall’IA <b>rispondono in chat</b>, in privato e in piazza, con il carattere del loro regno.</p>
+<ul>
+<li>Ti rispondono <b>nel tuo stesso tono</b>: se scrivi aulico ti rispondono aulico, se scrivi diretto ti rispondono diretto. Imparano come scrivi dai tuoi messaggi, partita dopo partita.</li>
+<li>Le <b>parole</b> sono loro, la <b>sostanza</b> no: accettare, rifiutare, minacciare o prendere tempo lo decide il motore sullo stato vero della partita. Non si convince un regno a parole.</li>
+<li>Quando promettono qualcosa («<i>al nostro turno vi manderemo l’araldo</i>») l’impegno è <b>vero</b>: l’azione è già in coda per il loro turno.</li>
+</ul>`,
+  vedi: ['contatto', 'patti'] },
+
 { id: 'patti', cat: 'Diplomazia', titolo: 'Patti',
   tag: 'alleanza non belligeranza tregua vassallaggio commercio preferenziale rinforzi vista',
   testo: `<ul>
@@ -749,6 +759,12 @@ const GUIDA = [
   testo: `<p>La storia va avanti da sola: crociate, invasioni, nuovi regni che nascono sulla mappa, scismi, la peste.</p>
 <p>Quando un evento ti tocca, la notizia arriva fra gli <b>📣 Aggiornamenti</b>.</p>`,
   vedi: ['peste', 'scismi'] },
+
+{ id: "popoli-america", cat: "Eventi", titolo: "Popoli d’America",
+  tag: "indigeni america aztechi maya inca muisca tupi mapuche",
+  testo: `<p>Sei popoli di Centro e Sud America sono <b>regni veri</b>, giocati dall’IA: <b>Aztechi, Maya, Muisca, Inca, Tupi-Guaraní e Mapuche</b>. Nascono dal 1470 (nelle partite in rete già in corso, subito).</p>
+<p>Nascono piccoli, con <b>3 province</b> a testa (mai più di 4) e 6 uomini per provincia: il resto delle Americhe è terra di nessuno, e devono conquistarsela come tutti. Valgono le regole di tutti. Sono rivali fra loro, hanno ciascuno un proprio carattere e ti scrivono in chat (primo incontro, sbarchi, attacchi, trame contro i loro rivali), armano una Nave appena possono per mandare ambasciatori agli europei arrivati nei loro mari (dal Messico fino a Cuba, mai oltre l’oceano) e a fine ciclo ricevono <b>5 reclute</b> libere. Non entrano nella classifica del prestigio.</p>`,
+  vedi: ["eventi"] },
 
 /* ---------------- PRESTIGIO E OBIETTIVI ---------------- */
 { id: 'prestigio', cat: 'Prestigio e obiettivi', titolo: 'Prestigio',

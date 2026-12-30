@@ -9,7 +9,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600&display=swap">
     <link rel="stylesheet" href="css/tokens.css?v=83">
-    <link rel="stylesheet" href="css/style.css?v=108">
+    <link rel="stylesheet" href="css/style.css?v=110">
     <!-- HOMEPAGE RISERVATA ALL'ADMIN (regola dell'utente 2026-12-23): online l'editor
          mostra la mappa senza nebbia e le schede di tutti i regni. Nasce chiuso e si
          apre solo con l'admin o in locale (script dopo sync.js). `visibility` e non
@@ -325,7 +325,7 @@
     <script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore-compat.js"></script>
     <script src="js/firebase-config.js"></script>
-    <script src="js/sync.js?v=20"></script>
+    <script src="js/sync.js?v=21"></script>
     <script>
         // La porta della homepage: aperta in locale e all'admin, chiusa a tutti gli altri.
         (function () {
@@ -355,7 +355,7 @@
     <script src="js/religions.js?v=83"></script>
     <!-- Eventi storici (crociate, mongoli, peste, Cent'Anni): calendario puro,
          letto da game-actions. Prima di app.js, come religions.js. -->
-    <script src="js/events.js?v=100"></script>
+    <script src="js/events.js?v=102"></script>
     <!-- Cronache storiche: vignette di colore che scattano sulla SITUAZIONE del
          regno (la marina inglese, il feudo francese, i teutonici). Puro, letto
          da player-board. Nessun effetto sulla mappa. -->
@@ -380,17 +380,21 @@
     <script src="js/spies.js?v=91"></script>
     <!-- Diplomazia (alleanze): puro, serve a game-actions/app/bot. Prima di app.js. -->
     <script src="js/diplomacy.js?v=101"></script>
-    <script src="js/wars.js?v=11"></script>
-    <script src="js/doctrines.js?v=106"></script>
+    <script src="js/wars.js?v=12"></script>
+    <script src="js/doctrines.js?v=109"></script>
     <!-- Obiettivi di prestigio (§10): catalogo puro, letto da app.js. Prima di app.js. -->
-    <script src="js/objectives.js?v=116"></script>
+    <script src="js/objectives.js?v=117"></script>
     <script src="js/objectives-solo.js?v=5"></script>
     <script src="js/mazzi-solo.js?v=2"></script>
-    <script src="js/flags.js?v=5"></script>
-    <script src="js/app.js?v=184"></script>
+    <script src="js/flags.js?v=6"></script>
+    <script src="js/app.js?v=186"></script>
     <script src="js/naval-routes.js?v=4"></script>
-    <script src="js/game-actions.js?v=192"></script>
-    <script src="js/bot.js?v=161"></script>
+    <script src="js/game-actions.js?v=198"></script>
+    <script src="js/bot.js?v=167"></script>
+    <!-- Chat IA (js/ai-chat.js): le voci dei popoli indigeni partono dal turno del
+         bot, quindi servono anche qui, dove l'editor/motore muove l'IA. -->
+    <script src="js/voce.js?v=1"></script>
+    <script src="js/ai-chat.js?v=10"></script>
     <script src="js/setup.js?v=85"></script>
     <script src="js/start-map.js?v=83"></script>
     <!-- Archivio locale di partite intere (salva/carica/nuova): dopo app.js

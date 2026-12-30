@@ -103,10 +103,11 @@ const MultiplayerSync = (function () {
     // decennio si salva l'intero stato in un documento a parte, così si può sempre
     // ricaricare la partita dall'inizio di un turno precedente. Sottocollezione
     // `games/main/turns/{turno}`: un documento per turno, scritto UNA volta (non si
-    // sovrascrive un backup buono con uno stale). Se ne tengono gli ultimi
-    // BACKUP_KEEP; i più vecchi si potano.
+    // sovrascrive un backup buono con uno stale). Dal 2026-12-28 NON si potano più:
+    // sono il materiale per rivedere la partita (film). Il menu di ripristino ne
+    // elenca gli ultimi BACKUP_LIST, per non scaricarli tutti (~400 KB l'uno).
     let turnsCol = null;
-    const BACKUP_KEEP = 25;
+    const BACKUP_LIST = 25;
     // Presenza dei giocatori (collezione `presence`, un doc per codice d'invito):
     // NON è stato di gioco, solo "quale persona ha preso quale regno", così
     // l'editor dell'admin lo mostra. Scrivibile da chiunque (un player non è
@@ -791,7 +792,8 @@ const MultiplayerSync = (function () {
     // ---- BACKUP PER TURNO (sottocollezione games/main/turns) ----
     // Salva l'intero stato all'inizio di un decennio, UNA volta per turno: se il
     // documento del turno esiste già non lo si tocca (un client stale non deve
-    // poter sporcare un backup buono). Poi pota i backup troppo vecchi.
+    // poter sporcare un backup buono). Non si cancella mai: a partita nuova i
+    // vecchi cambiano nome (archiveMatch).
     function backupTurn(turnId, snapshot) {
         if (!isConfigured || !turnsCol || snapshot == null) return;
         const n = (typeof turnId === 'number') ? turnId : (Number(turnId) || 0);
@@ -800,8 +802,7 @@ const MultiplayerSync = (function () {
             if (snap.exists) return null;
             tx.set(ref, { turn: n, state: snapshot, savedAt: firebase.firestore.FieldValue.serverTimestamp() });
             return n;
-        })).then(written => { if (written !== null) pruneBackups(n); })
-          .catch(err => console.error('Errore backup turno:', err));
+        })).catch(err => console.error('Errore backup turno:', err));
     }
 
     // ---- ARCHIVIO DEL REGISTRO DEL TURNO (educare i bot) ----
@@ -821,22 +822,33 @@ const MultiplayerSync = (function () {
         }).catch(err => console.error('Errore archivio registro:', err));
     }
 
-    function pruneBackups(currentTurn) {
-        if (!isConfigured || !turnsCol) return;
-        const cutoff = ((typeof currentTurn === 'number') ? currentTurn : (Number(currentTurn) || 0)) - BACKUP_KEEP;
-        if (cutoff < 0) return;
-        turnsCol.where('turn', '<', cutoff).get().then(snap => {
-            if (snap.empty) return null;
-            const batch = firebase.firestore().batch();
-            snap.forEach(d => batch.delete(d.ref));
-            return batch.commit();
-        }).catch(err => console.error('Errore potatura backup:', err));
+    // PARTITA NUOVA: backup e registri della partita che si chiude cambiano nome,
+    // `partita-<data>-<nome vecchio>`, senza il campo `turn` (diventa `turno`),
+    // così elenco e ripristino non li vedono. Due motivi: non si perde la partita
+    // finita, e si liberano i posti — backupTurn non scrive su un documento che
+    // esiste già, e coi vecchi backup rimasti lì la partita del 2026-10 ha perso
+    // tutte le mappe fino al turno 27. Uno alla volta: pesano, un batch unico
+    // supererebbe il limite di Firestore. Se si interrompe, il resto resta com'era.
+    function archiveMatch() {
+        if (!isConfigured || !turnsCol) return Promise.resolve();
+        const tag = 'partita-' + new Date().toISOString().slice(0, 19).replace(/:/g, '') + '-';
+        return turnsCol.get().then(snap => {
+            const vecchi = snap.docs.filter(d => /^(registro-)?\d+$/.test(d.id));
+            return vecchi.reduce((catena, d) => catena.then(() => {
+                const dati = Object.assign({}, d.data());
+                if ('turn' in dati) { dati.turno = dati.turn; delete dati.turn; }
+                const batch = firebase.firestore().batch();
+                batch.set(turnsCol.doc(tag + d.id), dati);
+                batch.delete(d.ref);
+                return batch.commit();
+            }), Promise.resolve());
+        }).catch(err => console.error('Errore archivio partita:', err));
     }
 
     // Elenco dei backup disponibili, dal più recente: [{turn, savedAt}].
     function listBackups() {
         if (!isConfigured || !turnsCol) return Promise.resolve([]);
-        return turnsCol.orderBy('turn', 'desc').get().then(snap => {
+        return turnsCol.orderBy('turn', 'desc').limit(BACKUP_LIST).get().then(snap => {
             const arr = [];
             snap.forEach(d => { const x = d.data() || {}; arr.push({ turn: x.turn, savedAt: x.savedAt || null }); });
             return arr;
@@ -928,6 +940,7 @@ const MultiplayerSync = (function () {
         requestReloadAll: requestReloadAll,
         backupTurn: backupTurn,
         archiveLog: archiveLog,
+        archiveMatch: archiveMatch,
         listBackups: listBackups,
         getBackup: getBackup,
         deleteBackupsAfter: deleteBackupsAfter,

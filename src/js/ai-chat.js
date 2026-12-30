@@ -1,5 +1,5 @@
 // ============================================================
-// CHAT IA (prototipo, single player) — docs/regole/CHAT_IA.md
+// CHAT IA — docs/regole/CHAT_IA.md
 //
 // IL MOTORE DECIDE, L'IA PARLA. Quando un umano scrive in privato a un
 // regno-bot, la plancia (player-board.js) prende la DECISIONE come sempre
@@ -13,7 +13,7 @@
 // Il DIARIO lo scrive il motore, non l'IA: sono i fatti già registrati sui
 // regni (aggressioni, rancore, patti). L'IA li può richiamare, non inventare.
 //
-// Accesa solo in single player e solo con un indirizzo della Worker:
+// Accesa dovunque (single player e partita online) con un indirizzo della Worker:
 //   ENDPOINT qui sotto, oppure localStorage 'tw_chat_ia' (per le prove).
 // ============================================================
 
@@ -45,7 +45,11 @@
         }).then(r => r.ok ? r.json() : null).finally(() => clearTimeout(timer));
     };
 
-    function enabled() { return inSolo() && !!(endpoint() || transport.finto); }
+    // ACCESA anche ONLINE (regola dell'utente, 2026-12-30): i regni dell'IA — e i
+    // popoli indigeni d'America in particolare — parlano con parole vive anche
+    // nella partita fra amici. Il principio non cambia: il motore decide, l'IA
+    // parla, e se qualcosa non va resta la frase preimpostata.
+    function enabled() { return !!(endpoint() || transport.finto); }
 
     // ---------- la scheda ----------
     function annoDi(turno) { return 1000 + (Math.max(1, turno || 1) - 1) * 10; }
@@ -98,12 +102,13 @@
         const pb = provinceDi(bot), pm = provinceDi(mitt);
         const forza = pb > pm * 1.3 ? 'più forte di lui' : (pm > pb * 1.3 ? 'più debole di lui' : 'alla pari');
         const so = R().solo && R().solo();
+        const rit = ritrattoDi(mitt, m, decisione);
         return {
             anno: annoDi(R().turn()),
             canale: canale === 'pubblico' ? 'pubblico' : 'privato',
             regno: {
                 nome: bot.name,
-                carattere: S ? S.nome : 'Equilibrato',
+                carattere: (((window.Doctrines && Doctrines.of(bot.name)) || {}).indole) || (S ? S.nome : 'Equilibrato'),
                 motto: S ? S.motto : '',
                 fede: fedeDi(bot),
                 province: pb,
@@ -122,8 +127,13 @@
             messaggio: m.iniziativa ? '(nessuno: scrivi tu per primo)' : String(m.testo || '').slice(0, 600),
             intento_del_messaggio: decisione.intento || 'default',
             // Come scrive di solito il giocatore: il bot ne rispecchia il registro.
-            voce_del_giocatore: (decisione.voce || []).filter((t, i, a) => a.indexOf(t) === i).slice(-4),
-            registro_del_giocatore: registroDi(m.iniziativa ? (decisione.voce || []) : (decisione.voce || []).concat([String(m.testo || '')])),
+            // Il RITRATTO (js/voce.js) viene dal profilo imparato su TUTTI i suoi
+            // messaggi, non solo sugli ultimi quattro rimasti in chat.
+            voce_del_giocatore: (rit && rit.esempi.length ? rit.esempi : (decisione.voce || []))
+                .filter((t, i, a) => a.indexOf(t) === i).slice(-4),
+            registro_del_giocatore: rit ? rit.registro
+                : registroDi(m.iniziativa ? (decisione.voce || []) : (decisione.voce || []).concat([String(m.testo || '')])),
+            profilo_voce: rit ? { messaggi: rit.messaggi, tratti: rit.tratti } : undefined,
             decisione: {
                 sostanza: decisione.testo,
                 // Vincolante = c'è un fatto o un impegno vero (mercato, patti,
@@ -136,9 +146,22 @@
         };
     }
 
-    // IL REGISTRO del giocatore, stimato sul messaggio attuale (che conta più
-    // dei vecchi): aulico ("Vostra Maestà", "Iddio"), colloquiale ("ehi",
-    // "senti", "come butta") o medio. Un'indicazione netta per l'IA.
+    // IL RITRATTO di come scrive il giocatore. Il profilo arriva dalla plancia
+    // (imparato sui suoi messaggi e salvato sul suo record) oppure, in mancanza,
+    // si ricava al volo dagli ultimi messaggi rimasti in chat. Il messaggio
+    // appena arrivato pesa più del passato: vedi Voce.registro.
+    function ritrattoDi(mitt, m, decisione) {
+        const V = root.Voce;
+        if (!V) return null;
+        try {
+            const prof = (decisione && decisione.profilo) || (mitt && mitt.voce) ||
+                V.analizza(decisione && decisione.voce);
+            return V.ritratto(prof, m && !m.iniziativa ? String(m.testo || '') : '');
+        } catch (e) { console.warn('[chat-ia] voce:', e && e.message); return null; }
+    }
+
+    // RIPIEGO se js/voce.js non è caricato: il registro stimato sul solo
+    // messaggio attuale, come prima del profilo.
     const AULICO = /\b(maestà|maesta|vostra|vostro|sire|iddio|dio|signoria|altezza|omaggio|porge|porgo|codest|messere|prego|supplic|onorat|illustr|reverend)/i;
     const COLLOQUIALE = /\b(ehi|ehy|ciao|ok|okay|senti|dai|tipo|raga|boh|beh|mah|come butta|tranqui|figo|vabb|vabbè|cmq|xk|xché|perché no|ci sta|zio|bro)\b|!{2,}|\?{2,}|ahah|haha|lol/i;
     function registroDi(testi) {

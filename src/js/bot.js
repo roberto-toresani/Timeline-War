@@ -1270,8 +1270,16 @@
     // oltremare, con abbastanza uomini da riempire poi lo scafo per lo sbarco.
     function shipPlan(player, s, st) {
         if (((player.scorte || {}).legno || 0) < ((GR().COSTS[BOAT] || {}).legno || 1)) return null;
-        if (hasReadyShip(player)) return null;               // usa prima quella che hai
+        if (hasReadyShip(player) && !needsShip(player)) return null; // usa prima quella che hai
         const serve = (GR().COSTS[BOAT] || {}).soldati || 3;
+        // MARINAI: la nave si arma anche senza prede oltremare, meglio se dalla
+        // costa che raggiunge uno straniero.
+        if (needsShip(player)) {
+            const molo = survey(player).filter(p => !E().ships(p.path).length &&
+                E().canPlacePiece(p.path, BOAT).ok && p.spare >= serve)
+                .sort((a, b) => (reachesStranger(player, b.id) - reachesStranger(player, a.id)) || b.spare - a.spare)[0];
+            if (molo) return { id: molo.id, punti: 1 };
+        }
         let best = null;
         survey(player).forEach(p => {
             if (E().ships(p.path).length) return;            // già una nave qui
@@ -1294,10 +1302,119 @@
         return best;
     }
 
+    // ---------- I POPOLI MARINAI (dottrina `marinai`, js/doctrines.js) ----------
+    // Regola dell'utente: armano navi appena possono, per entrare in contatto
+    // con gli stranieri e tramare contro i rivali.
+    // Da `id` un'ambasceria arriverebbe a uno straniero non ancora conosciuto?
+    function reachesStranger(player, id) {
+        const r = (doctrineOf(player) || {}).raggioAmbasceria || 0;
+        return Array.from(E().seaReach(id, r) || []).some(x => {
+            const p = playerByName(ownerAt(x));
+            return p && p.id !== player.id && straniero(p) && !inContatto(player, p);
+        });
+    }
+    // Serve una Nave: la prima, o una che da un'altra costa raggiunga lo straniero.
+    function needsShip(player) {
+        if (!(doctrineOf(player) || {}).marinai) return false;
+        const mie = E().ownedPaths(player.name);
+        const navi = mie.filter(p => E().ships(p).length);
+        if (!navi.length) return true;
+        return !navi.some(p => reachesStranger(player, p.id)) &&
+            mie.some(p => !E().ships(p).length && reachesStranger(player, p.id));
+    }
+    const straniero = p => !(DOC() && (DOC().of(p.name) || {}).gruppo);
+    const inContatto = (a, b) => !!(GA().alreadyInContact && GA().alreadyInContact(a, b));
+    // Un'ambasceria per turno a chi la nave raggiunge: prima gli stranieri.
+    function embassyTarget(player) {
+        if (!(doctrineOf(player) || {}).marinai || !GA().seaContactTargets || GA().seaContactUsed(player)) return null;
+        const mete = GA().seaContactTargets(player);
+        return mete.find(t => { const p = playerById(t.id); return p && straniero(p); }) || mete[0] || null;
+    }
+
+    // LE VOCI davanti agli stranieri: al più UNA per turno del popolo. Partono da
+    // qui (non dalla plancia) così escono anche quando i bot li muove l'editor.
+    function popoloSpeaks(player) {
+        const d = doctrineOf(player), v = d && d.chat && d.chat.europei;
+        if (!v || typeof MultiplayerSync === 'undefined' || !MultiplayerSync.sendChat) return;
+        const oggi = R().turn();
+        const vivi = R().players().filter(p => p.id !== player.id && E().ownedPaths(p.name).length);
+        const europei = vivi.filter(straniero);
+        const rivali = vivi.filter(p => DOC().isEnemy(d, p.name));
+        const rivale = rivali.length ? rivali[oggi % rivali.length] : null;
+        const pick = a => a[Math.floor(Math.random() * a.length)];
+        const dice = (tipo, a, nemico) => {
+            let testo = pick(v[tipo]);
+            if (testo.indexOf('{nemico}') >= 0 && !nemico) return false;
+            testo = testo.split('{nemico}').join(nemico ? nemico.name : '').split('{europeo}').join(a ? a.name : '');
+            const chiave = ('voce-' + player.id + '-' + tipo + '-t' + oggi).replace(/[^A-Za-z0-9_-]/g, '_');
+            const invia = t => {
+                const msg = { testo: t || testo, regno: player.name, colore: player.color, aid: player.id, bot: true, turno: oggi };
+                if (a) { msg.to = a.name; msg.toId = a.id; }
+                MultiplayerSync.sendChat(msg, chiave);
+            };
+            // CHAT IA (js/ai-chat.js): la stessa voce, detta con parole vive. La
+            // frase scritta qui resta il ripiego e la SOSTANZA che l'IA deve dire:
+            // niente impegni, è colore. Senza Worker si invia così com'è.
+            const ia = root.AiChat;
+            if (ia && ia.enabled() && a) {
+                const dec = { testo, intento: 'voce_popolo', promesse: [], fatti: fattiVoce(player, a, nemico, tipo),
+                    // Anche quando apre lui, il popolo parla nella lingua di chi ascolta:
+                    // il profilo di voce (js/voce.js) viaggia sul record del regno.
+                    profilo: a.voce || null };
+                ia.reply(player, a, { testo: '', iniziativa: true, regno: a.name }, dec, [], 'privato')
+                    .then(invia).catch(() => invia(null));
+            } else invia(null);
+            player.ultimaVoce = oggi;
+            return true;
+        };
+        // Un popolo non parla a ogni turno: le reazioni vere (un attacco, il primo
+        // incontro) passano sempre, le trame solo ogni tanto.
+        const tacePerOra = oggi - (player.ultimaVoce || -9) < 3;
+        const recenti = chi => (chi.aggressioni || []).filter(x => x && oggi - (x.turno || 0) <= 1);
+        // 1. Uno straniero ci ha attaccati.
+        const aggressore = europei.find(e => recenti(player).some(x => x.chi === e.name));
+        if (aggressore) return dice('attaccati', aggressore, rivale);
+        // 2. Primo incontro: una volta per regno.
+        const nuovo = europei.find(e => inContatto(player, e) && !(player.vociDette || []).includes('contatto:' + e.id));
+        if (nuovo && rivale && GA().notaVoce(player, 'contatto:' + nuovo.id)) return dice('contatto', nuovo, rivale);
+        // 3. Uno straniero ha colpito un rivale.
+        for (const r of rivali) {
+            const chi = europei.find(e => inContatto(player, e) && recenti(r).some(x => x.chi === e.name));
+            if (chi) return dice('complotto', chi, r);
+        }
+        // 4. Stranieri sbarcati in America: un annuncio in piazza, una volta.
+        const sbarcati = europei.some(e => E().ownedPaths(e.name).some(p => isAmerica(p.id)));
+        if (sbarcati && GA().notaVoce(player, 'arrivo')) return dice('arrivo', null, rivale);
+        // 5. Con chi siamo in contatto, ogni tanto si trama.
+        if (tacePerOra) return;
+        const amico = europei.find(e => inContatto(player, e));
+        if (amico && rivale && Math.random() < 0.25) return dice('trama', amico, rivale);
+    }
+    // I fatti VERI che l'IA può richiamare in una voce del popolo: chi è il
+    // rivale, se confina con lo straniero, se c'è un torto fresco. Mai inventati.
+    function fattiVoce(player, straniero, nemico, tipo) {
+        const f = ['Siamo uno dei popoli d\'America. ' +
+            (straniero ? straniero.name + ' è un regno venuto da oltre il mare.' : '')];
+        if (nemico) f.push(nemico.name + ' è il nostro rivale di sempre fra i popoli d\'America.');
+        if (tipo === 'attaccati' && straniero) f.push(straniero.name + ' ci ha attaccati in questo giro di turni.');
+        if (tipo === 'complotto' && nemico && straniero) f.push(straniero.name + ' ha attaccato ' + nemico.name + ' in questo giro.');
+        if (tipo === 'contatto' && straniero) f.push('È il nostro primo incontro con ' + straniero.name + '.');
+        f.push('Non prendiamo impegni: questa è una presa di posizione, non un patto.');
+        return f;
+    }
+
+    // L'emisfero occidentale della mappa (le Americhe stanno a sinistra di x=500).
+    function isAmerica(id) {
+        const p = pathOf(id);
+        if (!p || !p.getBBox) return false;
+        const b = p.getBBox();
+        return b.width < 200 && b.x + b.width / 2 < 440;
+    }
+
     // Il regno "vuole il mare"? Serve all'economia: se sì e manca il Legno, lo si
     // compra/baratta (vedi resourceNeed) così la Nave si potrà poi costruire.
     function wantsSea(player) {
-        if (hasReadyShip(player)) return false;
+        if (needsShip(player) && !hasReadyShip(player)) return survey(player).some(p => E().canPlacePiece(p.path, BOAT).ok);
         return survey(player).some(p =>
             !E().ships(p.path).length && E().canPlacePiece(p.path, BOAT).ok &&
             seaPreyFrom(player, p.id).length > 0);
@@ -3113,6 +3230,15 @@
         }
         if (D().partnersOf(player, R().players()).length >= (s.pattiMax || PACT_MAX)) return null;
 
+        // I popoli marinai cercano l'intesa con lo straniero appena lo conoscono.
+        if (doc && doc.marinai) {
+            const ospite = R().players().find(p => p.id !== player.id && straniero(p) &&
+                E().ownedPaths(p.name).length && inContatto(player, p) && canDealWith(player, p) &&
+                !D().grantsNonAggression(player, p) && !pendingBetween(player, p) && !holdsGrudge(player, p) &&
+                !(GA().pactRefusedRecently && GA().pactRefusedRecently(p, player.id, 'nonBelligeranza')));
+            if (ospite) return { toId: ospite.id, tipo: 'nonBelligeranza' };
+        }
+
         // Per ogni regno confinante: quanto è forte LUI sul confine e quanto siamo
         // forti NOI di fronte a lui.
         const fronti = new Map();
@@ -3932,6 +4058,10 @@
         // DIFFICILE (24): a fine ciclo si prediligono le conquiste.
         const og = hardObjectives(player, s, objectiveState(player));
         s = hardLateProfile(s, og);
+
+        popoloSpeaks(player);
+        const meta = embassyTarget(player);
+        if (meta) yield GA().seaContact(player, meta.id);
 
         // Turno ripreso a metà (pagina ricaricata mentre giocava l'IA): prima si
         // chiude la conquista in sospeso, poi si riparte dalla fase in cui è

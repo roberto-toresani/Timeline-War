@@ -2122,3 +2122,9 @@ body.mobile-lite #pope-fab { bottom: 120px; width: 46px; height: 46px; font-size
     #pope-win .pw-sub { display: none; }
     #pope-win .pw-msg { max-width: 92%; }
 }
+
+/* Regni raggruppati nell'elenco admin (popoli indigeni) */
+.player-group { display: block; box-sizing: border-box; min-width: 0; width: 100%; padding: 10px 8px; text-align: left; font: inherit; font-weight: 700;
+    color: inherit; background: var(--fog); border: 1px solid #555; border-radius: 4px; cursor: pointer; }
+.player-group-box { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; }
+.player-group-box[hidden] { display: none; }

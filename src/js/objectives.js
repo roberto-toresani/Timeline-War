@@ -2870,7 +2870,8 @@
     // nome; a pari punti stesso posto (1, 1, 3…).
     // Fuori classifica (regola dell'utente, 2026-11-26): i regni d'Asia nati
     // per evento non gareggiano per il prestigio coi regni d'Europa.
-    const TABELLONE_ESCLUSI = new Set(['Mongoli', 'Sultanato di Delhi', 'Impero Giapponese', 'Regno di Ayutthaya', 'Impero Cinese']);
+    const TABELLONE_ESCLUSI = new Set(['Mongoli', 'Sultanato di Delhi', 'Impero Giapponese', 'Regno di Ayutthaya', 'Impero Cinese',
+        'Impero Azteco', 'Città Maya', 'Confederazione Muisca', 'Impero Inca', 'Tribù Tupi-Guaraní', 'Popolo Mapuche']);
     function leaderboard(players) {
         const rows = (players || []).filter(p => !TABELLONE_ESCLUSI.has(p.name))
             .map(p => ({ player: p, punti: p.puntiPrestigio || 0 }))

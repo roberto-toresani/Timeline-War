@@ -250,6 +250,8 @@
     //                comunque sorgere in quell'angolo di mondo)
     //   minProvince  sotto questa soglia il regno NON nasce affatto: se il posto
     //                è occupato, quella storia semplicemente non accade
+    //   maxProvince  tetto alle province di partenza: oltre questo numero non si
+    //                nasce, per quanti posti liberi ci siano
     // ============================================================
 
     // 1080 — L'ONDA TURCA. Nasce fra il lago di Van e l'Azerbaigian, con 6 uomini
@@ -438,6 +440,42 @@
         }
     };
 
+    // 1470 — I POPOLI INDIGENI di Centro e Sud America (regola dell'utente,
+    // 2026-12-29): popoli DEBOLI — 3 province, 6 uomini l'una, tetto di 4 — sei regni veri dell'IA, in guerra fra loro (js/doctrines.js),
+    // senza annuncio. Nella plancia admin stanno sotto un'unica voce
+    // (`gruppo` della dottrina). Lo stesso schema servirà al Nord America.
+    const AZTECHI = {
+        name: 'Impero Azteco', color: '#0e8f6a', bot: 'predone',
+        soloLibere: true, ripiego: true, minProvince: 1, maxProvince: 4, monete: 1500,
+        province: [{ id: 'Mexico', soldati: 6 }, { id: 'Guerrero', soldati: 6 }, { id: 'Veracruz', soldati: 6 }]
+    };
+    const MAYA = {
+        name: 'Città Maya', color: '#7b4fa3', bot: 'costruttore',
+        soloLibere: true, ripiego: true, minProvince: 1, maxProvince: 4, monete: 1500,
+        province: [{ id: 'Yucatan', soldati: 6 }, { id: 'Chiapas', soldati: 6 }, { id: 'Guatemala', soldati: 6 }]
+    };
+    const MUISCA = {
+        name: 'Confederazione Muisca', color: '#c9971c', bot: 'opportunista',
+        soloLibere: true, ripiego: true, minProvince: 1, maxProvince: 4, monete: 1500,
+        province: [{ id: 'Cundinamarca', soldati: 6 }, { id: 'Antioquia', soldati: 6 }, { id: 'Cauca', soldati: 6 }]
+    };
+    const INCA = {
+        name: 'Impero Inca', color: '#b3261e', bot: 'espansione',
+        soloLibere: true, ripiego: true, minProvince: 1, maxProvince: 4, monete: 1500,
+        province: [{ id: 'Ica', soldati: 6 }, { id: 'Arequipa', soldati: 6 }, { id: 'La_Paz', soldati: 6 }]
+    };
+    const TUPI = {
+        name: 'Tribù Tupi-Guaraní', color: '#4f7d24', bot: 'predone',
+        soloLibere: true, ripiego: true, minProvince: 1, maxProvince: 4, monete: 1500,
+        province: [{ id: 'Bahia', soldati: 6 }, { id: 'Minas_Gerais', soldati: 6 }, { id: 'Goias', soldati: 6 }]
+    };
+    const MAPUCHE = {
+        name: 'Popolo Mapuche', color: '#2f5f9e', bot: 'costruttore',
+        soloLibere: true, ripiego: true, minProvince: 1, maxProvince: 4, monete: 1500,
+        province: [{ id: 'Araucania', soldati: 6 }, { id: 'Los_Rios', soldati: 6 }, { id: 'Rio_Negro', soldati: 6 }]
+    };
+    const POPOLI_INDIGENI = [AZTECHI, MAYA, MUISCA, INCA, TUPI, MAPUCHE];
+
     // Il calendario. Ogni voce è un descrittore come sopra.
     const EVENTS = [
         {
@@ -501,6 +539,15 @@
             testo: 'I Ming prendono Pechino: la Cina torna ai cinesi.',
             nota: '',
             onStart(ctx) { ctx.spawnKingdom(CINA); }
+        },
+        {
+            // `subitoDal`: nelle partite in rete non aspettano il 1470 né il
+            // cambio di decennio, nascono alla prima fine turno (game-actions.js).
+            id: 'popoli-indigeni', turn: 48, fino: null, tipo: 'regno', recupero: true, subitoDal: 45,
+            titolo: 'I popoli d\'America',
+            testo: 'Oltre l\'oceano sei popoli si contendono le loro terre.',
+            nota: '',
+            onStart(ctx) { POPOLI_INDIGENI.forEach(s => ctx.spawnKingdom(s)); }
         },
         {
             id: 'invasione-mongola', turn: INVASIONE_MONGOLA.turno, fino: INVASIONE_MONGOLA.fino,

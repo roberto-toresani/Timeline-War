@@ -909,6 +909,10 @@
         if (typeof MultiplayerSync !== 'undefined' && MultiplayerSync.clearChat) {
             MultiplayerSync.clearChat();
         }
+        // Backup e registri della partita che si chiude: archiviati, non persi.
+        if (typeof MultiplayerSync !== 'undefined' && MultiplayerSync.archiveMatch) {
+            MultiplayerSync.archiveMatch();
+        }
 
         // Giocano solo i regni che hanno almeno una provincia. L'ordine NON si
         // mischia qui: lo farà beginMatch al "via". Popolarlo con turnoDi=null è
@@ -1581,7 +1585,10 @@
             R().setTurnState(ordAfter[primo], ordAfter, primo);
         } else {
             if (dopo) rientra(dopo.id);
-            R().setTurnState(dopo ? dopo.id : ordine[nextIdx], ordine, primo);
+            applyEvents(R().turn(), true);
+            // Stessa cautela del giro finito: un regno appena nato è già in coda.
+            const ordVivo = R().ordine().length > ordine.length ? R().ordine() : ordine;
+            R().setTurnState(dopo ? dopo.id : ordine[nextIdx], ordVivo, primo);
         }
 
         const res = beginTurn();
@@ -2070,6 +2077,10 @@
             });
         }
         if (spots.length < (s.minProvince || 1)) return null;
+        // TETTO alla nascita (regola dell'utente, 2026-12-30): un popolo debole
+        // non sorge padrone di mezzo continente. Serve ai POPOLI INDIGENI, che
+        // nascono piccoli e devono crescere giocando; vale per qualunque spec.
+        if (s.maxProvince && spots.length > s.maxProvince) spots.length = s.maxProvince;
 
         // Un regno con questo NOME c'è già? Si riusa il suo record invece di
         // crearne un gemello: il nome è la chiave con cui lo riconoscono dottrine
@@ -2143,13 +2154,18 @@
 
     // onStart di chi scatta ORA (non già in `fatti`), poi onEnd di chi ha chiuso
     // la finestra. Gira in endTurn dopo advanceGlobalTurn, prima delle razzie.
-    function applyEvents(turn) {
+    // `soloSubito`: chiamata a metà giro, fa scattare SOLO gli eventi con
+    // `subitoDal` (partite in rete), senza toccare gli altri del calendario.
+    function applyEvents(turn, soloSubito) {
         const store = eventStore();
         const book = eventsBook();
+        const inRete = !(R().solo && R().solo());
         book.forEach(ev => {
+            const subito = inRete && ev.subitoDal && turn >= ev.subitoDal;
+            if (soloSubito && !subito) return;
             // `recupero`: un evento aggiunto a partita in corso scatta anche in
             // ritardo, se il suo turno è passato senza che nessuno lo applicasse.
-            if (ev.turn !== turn && !(ev.recupero && ev.turn < turn)) return;
+            if (!subito && ev.turn !== turn && !(ev.recupero && ev.turn < turn)) return;
             if (store.fatti.indexOf(ev.id) !== -1) return;   // già scattato: niente bis
             const oneShot = (ev.fino == null);               // one-shot: niente attivi/onRound/onEnd
             const rec = { id: ev.id, dal: turn, fino: oneShot ? null : ev.fino, stato: {} };
@@ -5544,6 +5560,14 @@
         player.chatRichieste.push({ fromId, tipo, turno: R().turn() });
         if (player.chatRichieste.length > 8) player.chatRichieste.shift();
         E().save();
+        // ONLINE, chi chiede NON sta giocando il turno del bot: il salvataggio
+        // normale verrebbe rifiutato (shouldPushState) e l'impegno preso a parole
+        // andrebbe perso. Lo si scrive allora con un ritocco mirato del solo
+        // regno, che non tocca il resto della partita.
+        if (typeof MultiplayerSync !== 'undefined' && MultiplayerSync.isConfigured &&
+            MultiplayerSync.patchPlayer && R().turnoDi && R().turnoDi() !== player.id) {
+            MultiplayerSync.patchPlayer(player.id, { chatRichieste: player.chatRichieste });
+        }
     }
     // Svuota la coda e la restituisce: ogni richiesta si valuta una volta sola,
     // al primo turno del bot dopo che è stata chiesta.
@@ -5580,7 +5604,9 @@
         const found = new Map();
         E().ownedPaths(player.name).forEach(from => {
             hullsOf(from).forEach(h => {
-                const r = E().shipRange(h.tipo);
+                // I popoli marinai portano gli ambasciatori più lontano di quanto
+                // una Nave attacchi (`raggioAmbasceria`, js/doctrines.js).
+                const r = Math.max(E().shipRange(h.tipo), embassyRange(player));
                 if (!(r > 0)) return;
                 E().seaReach(from.id, r).forEach(id => {
                     const k = owner[id];
@@ -5599,6 +5625,18 @@
         });
         found.forEach(v => { delete v.score; out.push(v); });
         return out;
+    }
+    // Una frase che un regno dice UNA volta (js/bot.js, popoli indigeni): la
+    // memoria viaggia col record del regno. true = non l'aveva ancora detta.
+    function notaVoce(player, chiave) {
+        if (!Array.isArray(player.vociDette)) player.vociDette = [];
+        if (player.vociDette.indexOf(chiave) !== -1) return false;
+        player.vociDette.push(chiave);
+        return true;
+    }
+    function embassyRange(player) {
+        const d = window.Doctrines && window.Doctrines.of(player.name);
+        return (d && d.raggioAmbasceria) || 0;
     }
     function seaContactUsed(player) {
         return player.contattoMareTurno != null && player.contattoMareTurno === R().turn();
@@ -8929,7 +8967,7 @@
         proposePact, requestDissolve, dissolveRequested, acceptPact, declinePact, breakPact, grantAttack, expirePacts, pactInbox,
         pactRefusedRecently,
         // Contatto via mare: una nave porta l'ambasciatore a chi non confina.
-        seaContact, seaContactTargets, seaContactUsed,
+        seaContact, seaContactTargets, seaContactUsed, notaVoce,
         // GUERRA DICHIARATA (§Guerra): conti puri in js/wars.js.
         declareWar, joinWar, leaveWar, surrenderWar, whitePeace, proposeTreaty, answerTreaty, warSubsidy, tickWars, answerWar, ransomWar,
         allWars, openWars, warsOf, warTargets, warJoinable, warAudience, warTakes,

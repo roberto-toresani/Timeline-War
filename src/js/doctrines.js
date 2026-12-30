@@ -122,7 +122,98 @@
         { peso: 7, prov: ['Western_Thrace', 'Northern_Thrace'] }           // e di lì, l'Europa
     ];
 
+    // I popoli indigeni (js/events.js, turno 48): `gruppo` li raccoglie sotto
+    // un'unica voce nell'elenco admin; `marinai` li manda ad armare navi e ambascerie.
+    const GRUPPO_AMERICA = 'Popoli indigeni d\'America';
+    // Portata delle ambascerie: dal Messico a Cuba sì, l'Europa no (misurata).
+    const AMBASCERIA = 50;
+
     const DOCTRINES = {
+        'Impero Azteco': {
+            gruppo: GRUPPO_AMERICA, bot: 'predone', marinai: true, raggioAmbasceria: AMBASCERIA, levaCiclo: 5,
+            nemici: ['Città Maya'], pesoNemici: 1.8,
+            mete: ['Oaxaca', 'Chiapas', 'Yucatan', 'Guatemala', 'Jalisco', 'Bajio'], pesoMete: 3,
+            indole: "Imperatore-sacerdote solenne e teatrale. Parla del Sole, dei cuori e del tributo; tratta gli stranieri come ospiti che forse saranno sacrificati. Offre alleanze contro i Maya come un onore concesso.",
+            chat: {
+                meta: ["Il Sole ha sete e noi siamo la sua coppa.","Ogni città che non paga tributo è una città che non abbiamo ancora visitato.","I sacerdoti hanno letto il cielo: sarà un decennio di prigionieri."],
+                nemico: ["{nemico} conta le stelle. Noi conteremo i loro prigionieri.","Gli dèi di {nemico} sono stanchi. I nostri no."],
+                conquista: ["Un altro altare si accende. Il Sole sorgerà anche domani.","Portate il tributo a Tenochtitlan: cacao, piume e giada."],
+                nemicoVinto: ["{nemico} ha pagato in sangue quel che doveva in cacao."],
+                risposte: { minaccia: ["Minaccia pure, {mittente}. Sui nostri gradini c'è posto anche per te.","Le tue parole sono piume, {mittente}. La nostra ossidiana no."], pace: ["La pace con noi ha un nome, {mittente}: tributo. O un nemico comune, se preferisci.","Siedi, {mittente}. Beviamo cacao e parliamo di {nemico}."], saluto: ["L'Aquila ti vede, {mittente}. Sii degno di essere guardato."], default: ["Parla, {mittente}. Tenochtitlan ascolta, e ricorda."] },
+                europei: {"arrivo":["Uomini pallidi su case galleggianti. Se sono dèi, hanno fame d'oro in modo curioso."],"contatto":["Straniero {europeo}, sei giunto al cospetto dell'Aquila. Portami ferro e ti porterò oro; portami guerra a {nemico} e ti chiamerò fratello."],"attaccati":["{europeo}, hai versato sangue mexica senza nemmeno offrirlo agli dèi. Che spreco. Lo restituirai."],"complotto":["{europeo}, hai colpito {nemico}. Il Sole approva. Continua da quel lato, noi arriviamo dall'altro."],"trama":["{europeo}, fra amici: {nemico} nasconde oro sotto le sue piramidi. Molto oro. Pensaci."]}
+            }
+        },
+        'Città Maya': {
+            gruppo: GRUPPO_AMERICA, bot: 'costruttore', marinai: true, raggioAmbasceria: AMBASCERIA, levaCiclo: 5,
+            nemici: ['Impero Azteco'], pesoNemici: 1.8,
+            mete: ['Oaxaca', 'Honduras', 'San_Salvador', 'Veracruz'], pesoMete: 3,
+            indole: "Consiglio di astronomi e mercanti, colto, ironico e paziente. Parla di calendari e profezie, ricorda torti vecchi di secoli, manovra gli altri senza esporsi.",
+            chat: {
+                meta: ["Abbiamo un calendario per ogni cosa, anche per la pazienza.","Le nostre città sono cadute e risorte: non ci impressionate.","Il mercato di Chichén è aperto a chi sa fare i conti."],
+                nemico: ["{nemico} ha molte lance e pochi astronomi. Si vede.","Secondo i nostri calcoli, {nemico} declina fra due katun. Possiamo aiutare."],
+                conquista: ["Era scritto. Lo avevamo scritto noi, ma era scritto."],
+                nemicoVinto: ["{nemico} non l'aveva previsto. Noi sì."],
+                risposte: { minaccia: ["Annotiamo la tua minaccia, {mittente}, con la data. Ci servirà per l'epitaffio.","La giungla ha digerito eserciti migliori del tuo, {mittente}."], pace: ["La pace conviene, {mittente}: abbiamo fatto i conti. Meglio ancora se guarda contro {nemico}."], saluto: ["Ben trovato, {mittente}. Ti aspettavamo: era nel calendario."], default: ["Interessante, {mittente}. Lo incideremo su una stele, forse."] },
+                europei: {"arrivo":["La profezia parlava di uomini barbuti dal mare. Non diceva che puzzassero tanto."],"contatto":["{europeo}, benvenuto. Noi conosciamo i sentieri, i pozzi e le debolezze di {nemico}. Tutto ha un prezzo, anche per voi."],"attaccati":["{europeo}, chi brucia i nostri codici brucia anche le mappe per l'oro. Riflettete, se vi riesce."],"complotto":["{europeo}, bel colpo contro {nemico}. Se vi servono guide, abbiamo chi conosce la porta sul retro."],"trama":["{europeo}, un consiglio da amici: {nemico} parla male di voi. Non chiedeteci come lo sappiamo."]}
+            }
+        },
+        'Confederazione Muisca': {
+            gruppo: GRUPPO_AMERICA, bot: 'opportunista', marinai: true, raggioAmbasceria: AMBASCERIA, levaCiclo: 5,
+            nemici: ['Impero Inca'], pesoNemici: 1.8,
+            mete: ['Zulia', 'Miranda', 'Ecuador'], pesoMete: 3,
+            indole: "Mercante affabile e scaltro, signore dell'oro e del sale. Compra la pace, loda chi paga, fa combattere gli altri al posto suo.",
+            chat: {
+                meta: ["L'oro non si mangia, ma compra chi porta da mangiare.","Sulla laguna il nostro signore si copre d'oro. Voi di cosa vi coprite?","Sale, smeraldi e buone maniere: passate a trovarci."],
+                nemico: ["{nemico} vuole tutto. Di solito finisce male, per chi vuole tutto.","Chi ferma {nemico} troverà in noi un cliente molto generoso."],
+                conquista: ["Più che una conquista, un acquisto un po' brusco."],
+                nemicoVinto: ["{nemico} impara che anche i mercanti hanno le lance."],
+                risposte: { minaccia: ["Minacciare un buon cliente, {mittente}? Pessimo affare.","Con quel che spendi per attaccarci, {mittente}, potevi comprarci."], pace: ["Ecco le parole che amiamo, {mittente}. Parliamo di cifre."], saluto: ["Salute, {mittente}! Vieni a vedere l'oro. Solo vedere."], default: ["Lo zipa ti ascolta, {mittente}, e intanto pesa la polvere d'oro."] },
+                europei: {"arrivo":["Stranieri che chiedono solo oro. Che clienti meravigliosi, o che ladri terribili."],"contatto":["{europeo}, l'El Dorado che cercate? È sempre un po' più in là. Verso {nemico}, per esempio."],"attaccati":["{europeo}, potevate chiedere il prezzo. Adesso è raddoppiato."],"complotto":["{europeo}, contro {nemico} avete tutto il nostro affetto, e forse anche un po' di sale per le truppe."],"trama":["{europeo}, fra soci: l'oro vero ce l'ha {nemico}. Noi solo le briciole, giuro."]}
+            }
+        },
+        'Impero Inca': {
+            gruppo: GRUPPO_AMERICA, bot: 'espansione', marinai: true, raggioAmbasceria: AMBASCERIA, levaCiclo: 5,
+            nemici: ['Confederazione Muisca', 'Popolo Mapuche', 'Tribù Tupi-Guaraní'], pesoNemici: 1.8,
+            mete: ['Lima', 'Cajamarca', 'Ecuador', 'Potosi', 'Santa_Cruz', 'Antofagasta'], pesoMete: 3,
+            indole: "Sovrano figlio del Sole, maestoso, ordinato, paternalista. Offre strade, magazzini e protezione a chi si sottomette; non concede di essere trattato da pari.",
+            chat: {
+                meta: ["Una strada, un magazzino, una legge: così si mangia anche in quota.","Le quattro parti del mondo aspettano. Ne abbiamo una e mezza.","I quipu non dimenticano: ogni debito ha il suo nodo."],
+                nemico: ["{nemico} è una provincia che non sa ancora di esserlo.","Annodiamo un filo rosso per {nemico}."],
+                conquista: ["Benvenuti nell'Impero. Il lavoro comincia domani, la zuppa stasera."],
+                nemicoVinto: ["{nemico} ora ha una strada che porta dritta a Cusco."],
+                risposte: { minaccia: ["Le Ande sono alte, {mittente}, e tu respiri male quassù.","Il Sapa Inca non si minaccia, {mittente}. Si supplica."], pace: ["Accettiamo la tua amicizia, {mittente}, come un padre accetta quella di un figlio."], saluto: ["Il Figlio del Sole ti concede udienza, {mittente}."], default: ["Abbiamo annodato le tue parole, {mittente}."] },
+                europei: {"arrivo":["I messaggeri corrono: gente con la barba e animali enormi è scesa a terra. Nessuno ha chiesto permesso."],"contatto":["{europeo}, deponi le armi alla soglia e ti ascolteremo. {nemico} non l'ha fatto: vedi un po' tu cosa ne pensiamo."],"attaccati":["{europeo}, hai toccato la terra del Sole. Le montagne hanno buona memoria e molte pietre."],"complotto":["{europeo}, hai indebolito {nemico}. Non ti ringraziamo, ma non ti fermeremo."],"trama":["{europeo}, l'Impero tollera la tua amicizia. Dimostrala dalla parte di {nemico}."]}
+            }
+        },
+        'Tribù Tupi-Guaraní': {
+            gruppo: GRUPPO_AMERICA, bot: 'predone', marinai: true, raggioAmbasceria: AMBASCERIA, levaCiclo: 5,
+            nemici: ['Impero Inca'], pesoNemici: 1.8,
+            mete: ['Mato_Grosso', 'Santa_Cruz', 'Alto_Paraguay', 'Pernambuco', 'Piaui'], pesoMete: 3,
+            indole: "Guerriero spiritoso e spaccone, voce di molte tribù, diretto e beffardo. Ama le razzie, i canti, le imboscate; cambia alleato con allegria.",
+            chat: {
+                meta: ["La foresta ha mille occhi, e sono tutti nostri.","Si parte all'alba. O dopo la festa. Meglio dopo la festa.","Cerchiamo la Terra senza Male. Intanto ci prendiamo quella accanto."],
+                nemico: ["{nemico} ha costruito strade. Che gentili, così arriviamo prima.","Stanotte si canta di {nemico}. Non sarà un bel canto, per loro."],
+                conquista: ["Toccata e presa! Stasera si balla."],
+                nemicoVinto: ["{nemico} cercava i Tupi. Li ha trovati tutti insieme."],
+                risposte: { minaccia: ["Vieni, {mittente}! L'ultimo che ci ha minacciati lo cantiamo ancora.","Prima devi trovarci, {mittente}."], pace: ["Pace? Volentieri, {mittente}, fino a quando ci annoiamo. O contro {nemico}: lì non ci annoiamo mai."], saluto: ["Ehi, {mittente}! Hai portato qualcosa di affilato da regalare?"], default: ["Le tribù ti hanno sentito, {mittente}. Alcune hanno perfino ascoltato."] },
+                europei: {"arrivo":["Sono arrivati dal mare con tutti i vestiti addosso, con questo caldo. Teniamoli d'occhio."],"contatto":["Amico {europeo}! Tu dai asce di ferro, noi diamo legno rosso e un elenco dei difetti di {nemico}."],"attaccati":["{europeo}, brutta mossa. La foresta ora non ti vuole più bene."],"complotto":["Hai picchiato {nemico}, {europeo}? Ci piaci. Fallo ancora, noi prendiamo quel che resta."],"trama":["{europeo}, senti: tu da est, noi da ovest, {nemico} in mezzo. Semplice, no?"]}
+            }
+        },
+        'Popolo Mapuche': {
+            gruppo: GRUPPO_AMERICA, bot: 'costruttore', marinai: true, raggioAmbasceria: AMBASCERIA, levaCiclo: 5,
+            nemici: ['Impero Inca'], pesoNemici: 1.8,
+            mete: ['Patagonia', 'La_Pampa'], pesoMete: 3,
+            soloMete: true,
+            indole: "Capo di guerra asciutto e fiero, poche parole, frasi brevi. Non vuole conquiste né padroni; si allea solo per difendere la propria terra.",
+            chat: {
+                meta: ["Questa terra non ha padroni. Ha noi.","Non vogliamo il vostro. Lasciate il nostro.","Il vulcano tace. Anche noi, finché serve."],
+                nemico: ["{nemico} è arrivato fin qui. Non oltre.","{nemico} ha un impero. Noi abbiamo il fiume, e basta."],
+                conquista: ["Ripreso. Era nostro."],
+                nemicoVinto: ["{nemico} torna a casa. Meno di quanti erano."],
+                risposte: { minaccia: ["Provaci, {mittente}.","Altri lo hanno detto, {mittente}. Non sono tornati."], pace: ["Pace se resti dove sei, {mittente}."], saluto: ["{mittente}. Parla breve."], default: ["Sentito, {mittente}."] },
+                europei: {"arrivo":["Stranieri al nord. Affilate le lance, senza fretta."],"contatto":["{europeo}. La nostra terra no. {nemico}, invece, è tutto tuo."],"attaccati":["{europeo}, sei entrato. Ora prova a uscire."],"complotto":["{europeo}, hai colpito {nemico}. Bene. Non avvicinarti oltre."],"trama":["{europeo}: tu colpisci {nemico}, noi non ti vediamo passare."]}
+            }
+        },
         // 1080 — l'onda turca da oriente. Musulmani convinti: con cristiani e
         // ortodossi non si tratta, si combatte. Con gli Abbasidi, che sono della
         // loro fede, ci si allea e si combatte al loro fianco nelle crociate —

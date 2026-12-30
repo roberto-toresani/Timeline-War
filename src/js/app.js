@@ -4313,10 +4313,43 @@ const OFF_MAP = '#board-rail, #map-leaderboard, #map-order-hud, #map-deploy-hud,
         });
     }
 
+    var gruppiAperti;   // voci aperte nell'elenco regni (var: initPalette gira prima di questa riga)
+
     function initPalette() {
         const palette = document.getElementById('palette');
         if (!palette) return;
         palette.innerHTML = '';
+
+        // REGNI RAGGRUPPATI (`gruppo` della dottrina, es. i popoli indigeni):
+        // un'unica voce che si apre e si chiude, per non allungare l'elenco.
+        const gruppoDi = p => {
+            const d = (typeof Doctrines !== 'undefined') ? Doctrines.of(p.name) : null;
+            return (d && d.gruppo) || null;
+        };
+        gruppiAperti = gruppiAperti || new Set();
+        const gruppi = {};
+        const boxDi = nome => {
+            if (gruppi[nome]) return gruppi[nome];
+            const membri = PLAYERS.filter(q => gruppoDi(q) === nome);
+            const testa = document.createElement('button');
+            testa.type = 'button';
+            testa.className = 'player-group';
+            const box = document.createElement('div');
+            box.className = 'player-group-box';
+            const mostra = () => {
+                const aperto = gruppiAperti.has(nome);
+                testa.textContent = (aperto ? '▾ ' : '▸ ') + nome + ' (' + membri.length + ')';
+                testa.setAttribute('aria-expanded', String(aperto));
+                box.hidden = !aperto;
+            };
+            testa.addEventListener('click', () => {
+                if (!gruppiAperti.delete(nome)) gruppiAperti.add(nome);
+                mostra();
+            });
+            mostra();
+            palette.append(testa, box);
+            return (gruppi[nome] = box);
+        };
 
         PLAYERS.forEach(p => {
         // CHI GOVERNA IL REGNO (regola dell'utente: l'admin deve poter prendere il
@@ -4510,7 +4543,7 @@ const OFF_MAP = '#board-rail, #map-leaderboard, #map-order-hud, #map-deploy-hud,
                 removePlayer(p);
             });
 
-            palette.appendChild(btn);
+            (gruppoDi(p) ? boxDi(gruppoDi(p)) : palette).appendChild(btn);
         });
     }
 

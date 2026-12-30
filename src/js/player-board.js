@@ -661,6 +661,7 @@ document.addEventListener('DOMContentLoaded', () => {
             chatMessages = Array.isArray(msgs) ? msgs : [];
             // I bot rispondono a chi li nomina in chat (solo il browser che li muove).
             handleIncomingChat(chatMessages);
+            imparaVoceMia();
             const p = currentPlayer();
             if (p) { renderChat(p); renderUpdates(p); }   // le lettere del Papa stanno anche lì
         });
@@ -8090,7 +8091,9 @@ document.addEventListener('DOMContentLoaded', () => {
     function botEmit(botPlayer, text, toName, toId, key) {
         if (!botPlayer || !text) return false;
         if (typeof MultiplayerSync === 'undefined' || !MultiplayerSync.sendChat) return false;
-        if (R.isAdmin && !R.isAdmin()) return false;
+        // Le battute SPONTANEE restano dell'admin (botSay le filtra); le RISPOSTE
+        // le può mandare anche la plancia di chi ha scritto (vedi mayAnswer).
+        if (!key && R.isAdmin && !R.isAdmin()) return false;
         const msg = {
             testo: text, regno: botPlayer.name, colore: botPlayer.color,
             aid: botPlayer.id, bot: true, turno: R.turn()
@@ -8105,7 +8108,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // (una conversazione non si conta a turni).
     function botSay(botPlayer, text) {
         if (!botPlayer || !text) return false;
-        if (R.isAdmin && !R.isAdmin()) return false;
+        if (R.isAdmin && !R.isAdmin()) return false;   // spontanea: solo chi muove i bot
         const key = botPlayer.id + '@' + R.turnoDi();
         if (botChatTurn === key) return false;    // ha già parlato questo turno
         botChatTurn = key;
@@ -8173,6 +8176,30 @@ document.addEventListener('DOMContentLoaded', () => {
     // COME SCRIVE IL GIOCATORE (richiesta dell'utente, 2026-12-18): gli ultimi
     // suoi messaggi, pubblici o privati, perché il bot ne rispecchi il registro —
     // aulico con chi scrive in modo storico, diretto con chi scrive alla buona.
+    // IL PROFILO DI VOCE del giocatore (js/voce.js): si impara dai suoi messaggi
+    // e vive sul record del regno (`player.voce`), così non si perde quando la
+    // finestra della chat scorre (online se ne tengono solo gli ultimi 60).
+    // Qui si UNISCE soltanto: scriverlo tocca alla plancia che comanda quel
+    // regno (imparaVoceMia), perché un solo browser per giocatore deve contare.
+    function profiloVoce(nome) {
+        if (!window.Voce) return null;
+        const p = R.players().find(x => x.name === nome);
+        const msgs = chatMessages.filter(x => x && !x.bot && !x.papa && x.regno === nome &&
+            String(x.testo || '').trim().length > 2)
+            .map(x => ({ testo: String(x.testo), ts: x.ts || 0 }));
+        try { return Voce.unisci(p && p.voce, msgs, R.players().map(y => y.name)); }
+        catch (e) { return (p && p.voce) || null; }
+    }
+
+    // Il mio regno impara la mia voce: si aggiorna a ogni giro di chat e parte
+    // col primo salvataggio utile (nessuna scrittura in più su Firestore).
+    function imparaVoceMia() {
+        const mio = currentPlayer();
+        if (!mio || !window.Voce) return;
+        const prof = profiloVoce(mio.name);
+        if (prof && prof.n) mio.voce = prof;
+    }
+
     function playerVoice(nome) {
         return chatMessages.filter(x => x && !x.bot && x.regno === nome && !x.papa &&
             String(x.testo || '').trim().length > 2).slice(-4).map(x => String(x.testo).slice(0, 200));
@@ -8258,7 +8285,10 @@ document.addEventListener('DOMContentLoaded', () => {
         const m = { testo: '', regno: umano.name, iniziativa: true };
         const filo = chatMessages.filter(x => x && ((x.regno === umano.name && x.to === bot.name) || (x.regno === bot.name && x.to === umano.name)));
         const invia = testo => botEmit(bot, testo || dec.testo, umano.name, umano.id, key);
-        if (window.AiChat && AiChat.enabled()) { dec.voce = playerVoice(umano.name); AiChat.reply(bot, umano, m, dec, filo, 'privato').then(invia); }
+        if (window.AiChat && AiChat.enabled()) {
+            dec.voce = playerVoice(umano.name); dec.profilo = profiloVoce(umano.name);
+            AiChat.reply(bot, umano, m, dec, filo, 'privato').then(invia);
+        }
         else setTimeout(() => invia(dec.testo), 600);
     }
 
@@ -8292,7 +8322,13 @@ document.addEventListener('DOMContentLoaded', () => {
         'Impero Giapponese': ['giappon', 'nippon'],
         'Regno di Ayutthaya': ['ayutthaya', 'siam'],
         'Impero Cinese': ['cina', 'cines', 'ming'],
-        'Mongoli': ['mongol', 'orda', 'tartar']
+        'Mongoli': ['mongol', 'orda', 'tartar'],
+        'Impero Azteco': ['aztec'],
+        'Città Maya': ['maya'],
+        'Confederazione Muisca': ['muisca'],
+        'Impero Inca': ['inca'],
+        'Tribù Tupi-Guaraní': ['tupi', 'guaran'],
+        'Popolo Mapuche': ['mapuche']
     };
     const NAME_STOPWORDS = new Set(['regno', 'ducato', 'impero', 'califfato', 'sultanato', 'di', 'del', 'della', 'the', 'of']);
     function nameStems(name) {
@@ -8530,11 +8566,19 @@ document.addEventListener('DOMContentLoaded', () => {
         return { testo: line, promesse: [], intento: intent };
     }
 
+    // CHI genera la replica di un bot. L'admin (che muove i bot) sempre; ONLINE
+    // anche la plancia di CHI HA SCRITTO, per il proprio messaggio — altrimenti,
+    // con l'admin chiuso, un giocatore scriverebbe a un popolo indigeno e non
+    // riceverebbe risposta fino al passaggio del motore headless. Il doppione non
+    // c'è: il messaggio del bot ha un id FISSO (botEmit/sendChat), quindi due
+    // browser che lo generano insieme ne lasciano in chat uno solo.
+    function mayAnswer(m) {
+        if (!(R.isAdmin && !R.isAdmin())) return true;         // admin: come prima
+        const mio = currentPlayer();
+        return !!(mio && m && m.regno === mio.name);           // il mio messaggio
+    }
     function handleIncomingChat(msgs) {
         if (!Array.isArray(msgs)) return;
-        // Risponde solo il browser che muove i bot: inutile che ogni client generi
-        // la stessa replica (e la scrittura la bloccherebbe comunque botEmit).
-        if (R.isAdmin && !R.isAdmin()) return;
         // Primo giro: si semina il set con lo storico già arrivato, così i bot NON
         // rispondono a tutti i messaggi vecchi in blocco al caricamento.
         if (chatAnswered === null) {
@@ -8547,6 +8591,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (m.bot) continue;       // non si risponde a un altro bot
             if (m.papa) continue;      // il Papa e chi gli scrive: li gestisce l'admin
             if (m.gruppo) continue;    // consiglio di guerra: i bot non ci ribattono
+            if (!mayAnswer(m)) continue;
             if (m.to) maybeBotReplyPrivate(m);   // filo privato con un regno-bot
             else maybeBotReply(m);               // chat pubblica: chi viene nominato
         }
@@ -8574,13 +8619,14 @@ document.addEventListener('DOMContentLoaded', () => {
         lastBotReplyAt = now;
         const dec = botReplyDecision(target.doctrine, m, target.player);
         if (!dec || !dec.testo) return;
-        // CHAT IA (single player): la stessa decisione, detta con parole vive,
+        // CHAT IA: la stessa decisione, detta con parole vive,
         // davanti a tutti. Ripiego: la frase preimpostata.
         if (window.AiChat && AiChat.enabled()) {
             const mitt = R.players().find(p => p.name === m.regno);
             const piazza = chatMessages.filter(x => x && x.id !== m.id && !x.to && !x.papa && !x.gruppo);
             const t0 = Date.now();
             dec.voce = playerVoice(m.regno).concat([String(m.testo || '').slice(0, 200)]);
+            dec.profilo = profiloVoce(m.regno);
             AiChat.reply(target.player, mitt, m, dec, piazza, 'pubblico').then(testo => {
                 const attesa = Math.max(0, 900 - (Date.now() - t0));
                 setTimeout(() => botEmit(target.player, testo || dec.testo, null, null, 'bot-re-' + m.id), attesa);
@@ -8605,7 +8651,7 @@ document.addEventListener('DOMContentLoaded', () => {
         lastBotReplyAt = now;
         const dec = botReplyDecision(d, m, target);
         if (!dec || !dec.testo) return;
-        // CHAT IA (single player): le stesse decisioni, dette con parole vive.
+        // CHAT IA: le stesse decisioni, dette con parole vive.
         // Il ripiego è la frase preimpostata, quindi una risposta arriva sempre.
         if (window.AiChat && AiChat.enabled()) {
             const mitt = R.players().find(p => p.name === m.regno);
@@ -8613,6 +8659,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 ((x.regno === m.regno && x.to === target.name) || (x.regno === target.name && x.to === m.regno)));
             const t0 = Date.now();
             dec.voce = playerVoice(m.regno).concat([String(m.testo || '').slice(0, 200)]);
+            dec.profilo = profiloVoce(m.regno);
             AiChat.reply(target, mitt, m, dec, filo, 'privato').then(testo => {
                 const attesa = Math.max(0, 900 - (Date.now() - t0));
                 setTimeout(() => botEmit(target, testo || dec.testo, m.regno, m.aid, 'bot-re-' + m.id), attesa);

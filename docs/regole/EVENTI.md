@@ -92,3 +92,9 @@ Solo Veliero, solo umano. Rotta lunga che non si conclude nel turno.
 `player.spedizioni = [{id, dir, carico, merc, x, y, turno}]`.
 `advanceExpeditions` in `beginTurn`: avanza + pedaggio naufragi (10% per turno, prob 15% da t=1).
 `expeditionLand`: conquista normale, sbarco totale.
+
+## Popoli indigeni d'America (turno 48)
+
+Evento `popoli-indigeni` (`js/events.js`): sei regni IA — Impero Azteco, Città Maya, Confederazione Muisca, Impero Inca, Tribù Tupi-Guaraní, Popolo Mapuche — 3 province con 6 uomini, 1500 monete, nessun annuncio. Sono popoli DEBOLI: nascono su quelle tre province e basta, con un tetto di 4 scritto nella spec (`maxProvince: 4`, rispettato da `eventSpawnKingdom`) perché nessuno possa farli sorgere padroni di mezzo continente (regola dell'utente, 2026-12-30). Il resto delle Americhe resta neutrale: devono crescere giocando. Attenzione: una «Nuova partita» lanciata quando i sei esistono già come record dà loro un feudo come a ogni altro regno — non è la nascita per evento. In rete (`subitoDal: 45`) nascono alla prima fine turno; in single player al 48 (1470).
+
+Carattere in `js/doctrines.js`: rivalità (`nemici`, `mete`), `marinai` (Nave appena possibile, mai il Veliero; `raggioAmbasceria: 50` solo per le ambascerie, Messico→Cuba ma non l’Europa; patti con gli stranieri), `indole` e `chat.europei` (voci dette da bot.js, vestite dalla chat IA — docs/regole/CHAT_IA.md), `levaCiclo: 5`, `gruppo` = voce unica nell'elenco regni dell'editor. Per il Nord America: stessi agganci, altro `gruppo`.

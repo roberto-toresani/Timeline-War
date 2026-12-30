@@ -1,4 +1,4 @@
-# Chat IA — i bot parlano con parole vive (single player, prototipo)
+# Chat IA — i bot parlano con parole vive
 
 Deciso con l'utente il 2026-12-16. Pubblicazione della Worker: `worker/chat-ia/README.md`.
 
@@ -8,7 +8,7 @@ Lasciato libero, un modello rompe le promesse circa una volta su due; qui non pu
 
 1. Un umano scrive a un regno-bot, in **privato** o nella **chat pubblica**. In pubblico risponde il regno nominato (anche col nome del popolo: "bizantini", "russi"); se non ne nomina nessuno, in solitaria risponde un regno-bot confinante col mittente, a caso. La scheda dice il `canale`: in pubblico il bot parla sapendo che ascoltano tutti.
 2. `player-board.js` → `botReplyDecision`: la decisione di sempre (stato vero, azioni in coda con `queueChatRequest`) → `{ testo, promesse, intento }`. `testo` è la frase preimpostata.
-3. Se la chat IA è accesa (`AiChat.enabled()`: single player + indirizzo della Worker), `js/ai-chat.js` compone la **scheda** e la manda alla Worker.
+3. Se la chat IA è accesa (`AiChat.enabled()`: basta l’indirizzo della Worker — dal 2026-12-30 anche nella partita ONLINE, regola dell’utente), `js/ai-chat.js` compone la **scheda** e la manda alla Worker.
 4. La Worker chiede a Claude `{ testo, promesse }` in uno schema fisso.
 5. Passa solo se le promesse stanno fra le `promesse_consentite`. Altrimenti, o se la rete cade, si invia la frase preimpostata. La chat non resta mai muta.
 
@@ -53,7 +53,10 @@ Si prende il motivo più forte e si tira il dado. Al più **un** messaggio spont
 I messaggi dei bot si leggono come quelli del giocatore: testo dritto, non corsivo.
 
 ## Stato del prototipo
-- ✅ Chat privata e pubblica coi bot, solo in single player
+- ✅ Chat privata e pubblica coi bot, in single player e online
+- ✅ Online risponde la plancia di CHI HA SCRITTO (`mayAnswer` in player-board.js): l’id fisso del messaggio evita i doppioni se risponde anche l’admin. Gli impegni presi a parole (`queueChatRequest`) si salvano con `patchPlayer`, perché chi scrive non sta giocando il turno del bot
+- ✅ PROFILO DI VOCE del giocatore (`src/js/voce.js`, dal 2026-12-30): il registro non si indovina più sul solo messaggio appena arrivato, si impara su TUTTI i suoi messaggi. Contatori su `player.voce` (registro, tu/voi, lunghezza dei periodi, maiuscolo, latino, parole sue ricorrenti), aggiornati a ogni giro di chat da `imparaVoceMia` (player-board.js) e salvati con la partita: online la chat tiene solo gli ultimi 60 messaggi, il profilo resta. Nella scheda diventano `registro_del_giocatore`, `profilo_voce.tratti` e `voce_del_giocatore`. Il messaggio attuale pesa comunque di più (`Voce.registro`). Vale in rete e nel single player; prova: `node scripts/prova-voci.js`, skill `voci-ia`
+- ✅ Voci dei POPOLI INDIGENI (js/bot.js, `popoloSpeaks`): primo incontro, sbarco, attacco subito, complotto e trame passano dall’IA con i fatti del motore; mai impegni, al più una voce ogni 3 turni per popolo
 - ✅ Ripiego sulla frase preimpostata (provato: risposta buona, promessa non consentita, rete giù)
 - ✅ Worker pubblicata: https://timeline-war-chat-ia.timeline-war.workers.dev (Haiku 5.5)
 - ✅ Messaggi privati spontanei dei bot

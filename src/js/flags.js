@@ -231,6 +231,25 @@
                 '<rect x="10.9" y="7" width="2.2" height="13" fill="' + T.orCh + '"/>' +
                 '<rect x="8.6" y="7" width="6.8" height="2" fill="' + T.orCh + '"/>';
         },
+        'Impero Azteco': function () {           // di giada, sole d'oro
+            return field('#0e8f6a') + star8(12, 13.5, 7, T.orCh) + '<circle cx="12" cy="13.5" r="2" fill="#0e8f6a"/>';
+        },
+        'Città Maya': function () {              // di porpora, piramide a gradoni
+            return field('#7b4fa3') + '<path d="M4 21h16v-3h-3v-3h-2.5v-3h-5v3H7v3H4z" fill="' + T.orCh + '"/>';
+        },
+        'Confederazione Muisca': function () {   // d'oro, disco (El Dorado)
+            return field('#c9971c') + '<circle cx="12" cy="14" r="6" fill="none" stroke="#3b2a06" stroke-width="1.8"/>' +
+                '<circle cx="12" cy="14" r="2" fill="#3b2a06"/>';
+        },
+        'Impero Inca': function () {             // di rosso, la croce andina
+            return field('#b3261e') + '<path d="M9 7h6v4h4v6h-4v4H9v-4H5v-6h4z" fill="' + T.orCh + '"/>';
+        },
+        'Tribù Tupi-Guaraní': function () {      // di verde foresta, tre frecce
+            return field('#4f7d24') + '<path d="M7 21V8M12 21V6M17 21V8M5.5 11L7 8l1.5 3M10.5 9L12 6l1.5 3M15.5 11L17 8l1.5 3" fill="none" stroke="' + T.argent + '" stroke-width="1.3"/>';
+        },
+        'Popolo Mapuche': function () {          // d'azzurro, stella a 8 punte d'argento
+            return field('#2f5f9e') + star8(12, 13.5, 6, T.argent);
+        },
         'Mongoli': function () {                 // cielo, soyombo d'oro
             return field(T.azureL) + soyombo(12, 15, 1.1, T.orCh);
         },
