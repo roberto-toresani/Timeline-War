@@ -1333,6 +1333,140 @@
 
     // LE VOCI davanti agli stranieri: al più UNA per turno del popolo. Partono da
     // qui (non dalla plancia) così escono anche quando i bot li muove l'editor.
+    // ============================================================
+    // IL BOT PARLA PER PRIMO — e solo nel SUO turno (regola dell'utente,
+    // 2026-12-31)
+    //
+    // Un regno dell'IA ogni tanto apre lui la conversazione privata con un
+    // umano: un torto fresco, un aiuto chiesto, uno scambio che gli conviene, un
+    // patto, un saluto di primo contatto. Il motivo lo sceglie il MOTORE
+    // (reachOutReason, sotto) sullo stato vero; l'IA ci mette solo le parole
+    // (js/ai-chat.js), e se promette qualcosa l'azione è già in coda.
+    //
+    // Sta QUI e non nella plancia perché la plancia (player-board.js) la carica
+    // solo play.html: online i bot li muove il motore headless su index.html, e
+    // un'iniziativa scritta là non sarebbe mai partita. Dentro turnScript, poi,
+    // "nel suo turno" è garantito dalla costruzione: gira quando tocca a lui.
+    //
+    // Freni: un regno riapre bocca non prima di 3 turni (`ultimaIniziativa`, sul
+    // record, così vale anche fra una corsa e l'altra del motore), uno solo per
+    // giro in una stessa sessione, e ogni motivo ha il suo dado.
+    // ============================================================
+    const INIZIATIVA_PAUSA = 3;
+    let iniziativaGiro = -1;
+
+    // Gli attacchi che `chi` ci ha fatto negli ultimi `entro` turni.
+    function torriRecenti(player, chi, entro) {
+        const oggi = R().turn();
+        return (player.aggressioni || []).filter(a => a && a.chi === chi.name && oggi - (a.turno || 0) <= entro);
+    }
+    function confinaCon(a, b) {
+        try {
+            return E().ownedPaths(a.name).some(pt => E().landNeighbors(pt.id)
+                .some(n => E().owner(E().path(n)) === b.name));
+        } catch (e) { return false; }
+    }
+    function nomeProv(id) {
+        try { const p = E().path(id); return p ? R().provinceLabel(p) : id; } catch (e) { return id; }
+    }
+    function annoDel(turno) { return 1000 + (Math.max(1, turno || 1) - 1) * 10; }
+
+    // Il MOTIVO per cui questo regno scriverebbe a questo umano, adesso: intento,
+    // sostanza da dire, promesse davvero mantenibili, fatti veri, peso del dado.
+    function reachOutReason(player, umano) {
+        const oggi = R().turn(), D = root.Diplomacy, nome = umano.name;
+        const T = (intento, testo, promesse, fatti, peso) => ({ intento, testo, promesse: promesse || [], fatti: fatti || [], peso });
+        const motivi = [];
+        const torti = torriRecenti(player, umano, 1);
+        if (torti.length) {
+            motivi.push(T('iniziativa_torto', nome + ', non dimentichiamo il vostro attacco. Ci rivedremo al confine.', [],
+                ['Nel ' + annoDel(torti[0].turno) + ' ' + nome + ' ci ha attaccati a ' + nomeProv(torti[0].prov) +
+                 (torti[0].esito === 'presa' ? ' e ce l\'ha presa.' : ', ma l\'abbiamo respinto.')], 0.6));
+        }
+        // Un terzo ci ha appena attaccati: da che parte sta il giocatore?
+        const altri = (player.aggressioni || []).filter(a => a && a.chi !== nome && oggi - (a.turno || 0) <= 1);
+        if (altri.length && !torti.length) {
+            const x = altri[0].chi, xp = R().players().find(p => p.name === x);
+            const fatti = [x + ' ci ha attaccati a ' + nomeProv(altri[0].prov) + ' in questo giro.'];
+            if (xp) fatti.push(confinaCon(umano, xp) ? nome + ' confina con ' + x + '.' : nome + ' non confina con ' + x + '.');
+            motivi.push(T('iniziativa_aiuto', nome + ', ' + x + ' ci ha attaccati. Da che parte state?', [], fatti, 0.45));
+        }
+        // Uno scambio che ci conviene davvero adesso (lo stesso calcolo del turno).
+        if (GA().hasMarket(player) && GA().canTradeWith(player, umano)) {
+            let idea = null;
+            try { idea = api.chatTradeIdea(player, umano); } catch (e) { idea = null; }
+            if (idea) {
+                // `chatTradeIdea` torna { offro: {tipo, n}, chiedo: {tipo, n} }:
+                // i fatti dicono le merci VERE, quelle che l'araldo porterebbe.
+                const merce = x => x ? (x.n + ' di ' + (x.tipo === 'monete' ? 'monete' : x.tipo)) : null;
+                const da = merce(idea.chiedo), per = merce(idea.offro);
+                const fatti = [];
+                if (da) fatti.push('Ci serve ' + da + '.');
+                if (per) fatti.push('In cambio possiamo dare ' + per + '.');
+                motivi.push(T('iniziativa_scambio', nome + ', abbiamo una proposta di scambio per voi: ve la manderemo al nostro turno.',
+                    ['proposta_scambio'], fatti, 0.35));
+            }
+        }
+        // Un patto che firmeremmo volentieri, con un vicino senza patti.
+        if (D && D.pactsWith && !D.pactsWith(player, umano.id).length && confinaCon(player, umano) && !torti.length) {
+            const st = strategyOf(player);
+            if (st && wouldAcceptPact(player, st, umano, 'nonBelligeranza')) {
+                motivi.push(T('iniziativa_patto', nome + ', siamo vicini: vi proponiamo un patto di non belligeranza. Al nostro turno vi manderemo l\'araldo.',
+                    ['araldo_patto'], ['Confiniamo con ' + nome + ' e non abbiamo patti con lui.'], 0.25));
+            }
+        }
+        // Il primo contatto: un saluto di circostanza, una volta sola per regno.
+        if (GA().notaVoce && GA().notaVoce(player, 'saluto:' + umano.id)) {
+            motivi.push(T('iniziativa_saluto', 'Salute a voi, ' + nome + '. Ora che le nostre terre si toccano, sarà bene conoscerci.', [],
+                ['Siamo appena entrati in contatto con ' + nome + '.'], 0.35));
+        }
+        if (!motivi.length) {
+            motivi.push(T('iniziativa_circostanza', 'Le vostre insegne si muovono, ' + nome + '. Vi osserviamo con interesse.', [], [], 0.12));
+        }
+        motivi.sort((a, b) => b.peso - a.peso);
+        const m = motivi[0];
+        if (!m || Math.random() > m.peso) return null;
+        if (m.intento === 'iniziativa_scambio') GA().queueChatRequest(player, umano.id, 'scambio');
+        if (m.intento === 'iniziativa_patto') GA().queueChatRequest(player, umano.id, 'nonBelligeranza');
+        return m;
+    }
+
+    function reachOut(player) {
+        if (typeof MultiplayerSync === 'undefined' || !MultiplayerSync.sendChat) return;
+        if (!player || !E().ownedPaths(player.name).length) return;
+        if (DOC().faithless && DOC().faithless(player)) return;      // l'Orda tace
+        const oggi = R().turn();
+        if (iniziativaGiro === oggi) return;
+        if (oggi - (player.ultimaIniziativa == null ? -99 : player.ultimaIniziativa) < INIZIATIVA_PAUSA) return;
+        const umani = R().players().filter(p => p.id !== player.id && !isBot(p) &&
+            E().ownedPaths(p.name).length && inContatto(player, p));
+        if (!umani.length) return;
+        // A chi: a quello con cui c'è la cosa più forte da dirsi.
+        let scelto = null;
+        umani.forEach(u => {
+            let d = null;
+            try { d = reachOutReason(player, u); } catch (e) { d = null; }
+            if (d && (!scelto || d.peso > scelto.dec.peso)) scelto = { u, dec: d };
+        });
+        if (!scelto) return;
+        iniziativaGiro = oggi;
+        player.ultimaIniziativa = oggi;
+        const dec = scelto.dec, umano = scelto.u;
+        const chiave = ('bot-ini-' + player.id + '-t' + oggi).replace(/[^A-Za-z0-9_-]/g, '_');
+        const invia = t => MultiplayerSync.sendChat({
+            testo: t || dec.testo, regno: player.name, colore: player.color, aid: player.id,
+            bot: true, turno: oggi, to: umano.name, toId: umano.id
+        }, chiave);
+        const ia = root.AiChat;
+        if (ia && ia.enabled()) {
+            // Il profilo di voce (js/voce.js) viaggia sul record del giocatore:
+            // anche quando apre lui, il bot gli parla nella sua lingua.
+            dec.profilo = umano.voce || null;
+            ia.reply(player, umano, { testo: '', iniziativa: true, regno: umano.name }, dec, [], 'privato')
+                .then(invia).catch(() => invia(null));
+        } else invia(null);
+    }
+
     function popoloSpeaks(player) {
         const d = doctrineOf(player), v = d && d.chat && d.chat.europei;
         if (!v || typeof MultiplayerSync === 'undefined' || !MultiplayerSync.sendChat) return;
@@ -4060,6 +4194,7 @@
         s = hardLateProfile(s, og);
 
         popoloSpeaks(player);
+        reachOut(player);          // a volte apre lui la conversazione, nel SUO turno
         const meta = embassyTarget(player);
         if (meta) yield GA().seaContact(player, meta.id);
 

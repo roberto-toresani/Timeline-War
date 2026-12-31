@@ -576,6 +576,7 @@ const GUIDA = [
 <ul>
 <li>Ti rispondono <b>nel tuo stesso tono</b>: se scrivi aulico ti rispondono aulico, se scrivi diretto ti rispondono diretto. Imparano come scrivi dai tuoi messaggi, partita dopo partita.</li>
 <li>Le <b>parole</b> sono loro, la <b>sostanza</b> no: accettare, rifiutare, minacciare o prendere tempo lo decide il motore sullo stato vero della partita. Non si convince un regno a parole.</li>
+<li>Ogni tanto sono <b>loro a scriverti per primi</b>, in privato e sempre <b>durante il loro turno</b>: un torto fresco da ricordare, una domanda su da che parte stai, uno scambio o un patto da proporre, un saluto al primo contatto.</li>
 <li>Quando promettono qualcosa («<i>al nostro turno vi manderemo l’araldo</i>») l’impegno è <b>vero</b>: l’azione è già in coda per il loro turno.</li>
 </ul>`,
   vedi: ['contatto', 'patti'] },

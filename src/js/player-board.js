@@ -8205,92 +8205,10 @@ document.addEventListener('DOMContentLoaded', () => {
             String(x.testo || '').trim().length > 2).slice(-4).map(x => String(x.testo).slice(0, 200));
     }
 
-    let reachOutRound = -1;
-    const reachOutLast = new Map();          // bot id → turno dell'ultimo messaggio
-    const reachOutContact = new Set();       // bot già "salutati" al primo contatto
-
-    function reachOutReason(bot, umano) {
-        const oggi = R.turn(), D = window.Diplomacy;
-        const nome = umano.name;
-        const T = (intento, testo, promesse, fatti, peso) => ({ intento, testo, promesse: promesse || [], fatti: fatti || [], peso });
-        const motivi = [];
-        // Un torto fresco: il giocatore ci ha attaccati nell'ultimo giro.
-        const torti = recentAttacks(bot, umano, 1);
-        if (torti.length) {
-            motivi.push(T('iniziativa_torto', nome + ', non dimentichiamo il vostro attacco. Ci rivedremo al confine.', [],
-                ['Nel ' + (1000 + (torti[0].turno - 1) * 10) + ' ' + nome + ' ci ha attaccati a ' + labelOfProv(torti[0].prov) +
-                 (torti[0].esito === 'presa' ? ' e ce l\'ha presa.' : ', ma l\'abbiamo respinto.')], 0.6));
-        }
-        // Un terzo ci ha appena attaccati: chiediamo al giocatore da che parte sta.
-        const altri = (bot.aggressioni || []).filter(a => a && a.chi !== nome && oggi - (a.turno || 0) <= 1);
-        if (altri.length && !torti.length) {
-            const x = altri[0].chi;
-            const fatti = [x + ' ci ha attaccati a ' + labelOfProv(altri[0].prov) + ' in questo giro.'];
-            const xp = R.players().find(p => p.name === x);
-            if (xp) fatti.push(bordersKingdom(umano, xp) ? nome + ' confina con ' + x + '.' : nome + ' non confina con ' + x + '.');
-            motivi.push(T('iniziativa_aiuto', nome + ', ' + x + ' ci ha attaccati. Da che parte state?', [], fatti, 0.45));
-        }
-        // Uno scambio che ci conviene davvero adesso.
-        if (GA().hasMarket(bot) && GA().canTradeWith(bot, umano)) {
-            const idea = window.Bot.chatTradeIdea ? window.Bot.chatTradeIdea(bot, umano) : null;
-            if (idea) motivi.push(T('iniziativa_scambio', nome + ', abbiamo una proposta di scambio per voi: ve la manderemo al nostro turno.',
-                ['proposta_scambio'], merciFatti(bot, umano, idea), 0.35));
-        }
-        // Un patto che firmeremmo volentieri, con un vicino senza patti.
-        if (D && !D.pactsWith(bot, umano.id).length && bordersKingdom(bot, umano) && !torti.length) {
-            const st = window.Bot.strategyOf(bot);
-            if (st && window.Bot.wouldAcceptPact(bot, st, umano, 'nonBelligeranza')) {
-                motivi.push(T('iniziativa_patto', nome + ', siamo vicini: vi proponiamo un patto di non belligeranza. Al nostro turno vi manderemo l\'araldo.',
-                    ['araldo_patto'], ['Confiniamo con ' + nome + ' e non abbiamo patti con lui.'], 0.25));
-            }
-        }
-        // Il primo contatto: un saluto di circostanza.
-        if (!reachOutContact.has(bot.id)) {
-            reachOutContact.add(bot.id);
-            motivi.push(T('iniziativa_saluto', 'Salute a voi, ' + nome + '. Ora che le nostre terre si toccano, sarà bene conoscerci.', [],
-                ['Siamo appena entrati in contatto con ' + nome + '.'], 0.35));
-        }
-        // Di circostanza, senza un motivo preciso: raro.
-        if (!motivi.length) {
-            motivi.push(T('iniziativa_circostanza', 'Le vostre insegne si muovono, ' + nome + '. Vi osserviamo con interesse.', [], [], 0.12));
-        }
-        // Si sceglie il motivo più forte, poi si tira il dado col suo peso.
-        motivi.sort((a, b) => b.peso - a.peso);
-        const m = motivi[0];
-        if (!m || Math.random() > m.peso) return null;
-        if (m.intento === 'iniziativa_scambio') GA().queueChatRequest(bot, umano.id, 'scambio');
-        if (m.intento === 'iniziativa_patto') GA().queueChatRequest(bot, umano.id, 'nonBelligeranza');
-        return m;
-    }
-    function labelOfProv(id) {
-        try { const p = R.engine.path(id); return p ? R.provinceLabel(p) : id; } catch (e) { return id; }
-    }
-
-    function botReachOut(bot) {
-        if (!(R.solo && R.solo()) || !bot || !window.Bot || !window.Bot.isBot(bot)) return;
-        if (R.isAdmin && !R.isAdmin()) return;
-        if (window.Doctrines && Doctrines.faithless && Doctrines.faithless(bot)) return;   // l'Orda tace
-        const oggi = R.turn();
-        if (reachOutRound === oggi) return;                                  // uno per giro
-        if (oggi - (reachOutLast.get(bot.id) || -99) < 3) return;
-        const umano = R.players().find(p => !window.Bot.isBot(p) && R.ownedPaths(p.name).length);
-        if (!umano || !R.ownedPaths(bot.name).length) return;
-        if (!GA().alreadyInContact(bot, umano)) return;
-        let dec;
-        try { dec = reachOutReason(bot, umano); } catch (e) { console.warn('[chat] iniziativa', e); return; }
-        if (!dec) return;
-        reachOutRound = oggi;
-        reachOutLast.set(bot.id, oggi);
-        const key = 'bot-ini-' + bot.id + '-t' + oggi;
-        const m = { testo: '', regno: umano.name, iniziativa: true };
-        const filo = chatMessages.filter(x => x && ((x.regno === umano.name && x.to === bot.name) || (x.regno === bot.name && x.to === umano.name)));
-        const invia = testo => botEmit(bot, testo || dec.testo, umano.name, umano.id, key);
-        if (window.AiChat && AiChat.enabled()) {
-            dec.voce = playerVoice(umano.name); dec.profilo = profiloVoce(umano.name);
-            AiChat.reply(bot, umano, m, dec, filo, 'privato').then(invia);
-        }
-        else setTimeout(() => invia(dec.testo), 600);
-    }
+    // L'INIZIATIVA dei bot (scrivere per primi) sta in js/bot.js, dentro il
+    // turno del regno: era qui, ma la plancia la carica solo play.html e
+    // online i bot li muove il motore headless su index.html — di lì non
+    // sarebbe mai partita. Vedi Bot.reachOut (regola dell'utente, 2026-12-31).
 
     // ============================================================
     // I BOT RISPONDONO a chi li nomina in chat pubblica (regola dell'utente)
@@ -10642,7 +10560,6 @@ document.addEventListener('DOMContentLoaded', () => {
             // di nessuno (gli scismi si srotolano da soli in app.js).
             if (evt.type === 'end') {
                 if (evt.result && evt.result.razzie) reportRaids(evt.result.razzie);
-                botReachOut(evt.player);   // single player: a volte scrive per primo, in privato
                 return;
             }
             if (evt.type === 'idle') { render(); }
