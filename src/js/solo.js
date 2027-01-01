@@ -46,6 +46,13 @@
         'Regno di Bulgaria': 'regno-bulgaria'
     };
 
+    // Regni sulla mappa dall'anno 1000 ma SOLO dell'IA (regola dell'utente,
+    // 2027-01-01): l'Etiopia fa da antagonista come il Mali nella partita online.
+    // Non si sceglie in gioca.html e non gareggia per la vittoria. Il sorteggio
+    // dell'umano nell'editor ha lo stesso elenco: SOLO_IA in setup.js.
+    const SOLO_IA = ["Impero d'Etiopia"];
+    function giocabile(nome) { return SOLO_IA.indexOf(nome) === -1; }
+
     function saveKey(n) { return PREFIX + 'save_' + (n || slot); }
     function metaKey(n) { return PREFIX + 'meta_' + (n || slot); }
 
@@ -151,8 +158,10 @@
     }
 
     // I 13 in gioco: chi è sulla mappa (o ci è stato) + i tre che nascono dopo.
+    // I regni solo IA restano fuori, salvo una vecchia partita che ne guida uno.
     function regniInGioco(R) {
-        const nomi = R.players().filter(p => R.engine.ownedPaths(p.name).length || p.eliminato).map(p => p.name);
+        const nomi = R.players().filter(p => (giocabile(p.name) || !p.bot) &&
+            (R.engine.ownedPaths(p.name).length || p.eliminato)).map(p => p.name);
         Object.keys(REGNI_DOPO).forEach(n => { if (nomi.indexOf(n) === -1) nomi.push(n); });
         return nomi;
     }
@@ -205,7 +214,7 @@
     const listeners = [];
     const api = {
         active, slot, nuova, regno, vittoria, livello, SLOTS, PRESTIGIO_VITTORIA, ULTIMO_TURNO, REGNI_DOPO,
-        verdetto, checkEnd,
+        verdetto, checkEnd, giocabile,
         ready: !nuova,
         saveKey, metaKey, writeMeta, readMeta, hasSave, remove, slots, yearOf,
         error: null,
@@ -222,9 +231,16 @@
         const pronto = R && R.mapReady && R.mapReady() && R.neighborsReady && R.neighborsReady() &&
             root.GameSetup && root.StartMap && root.GameActions;
         if (!pronto) { setTimeout(startNew, 150); return; }
-        // Lo slot riparte da zero: niente avanzi della partita che c'era prima.
-        remove(slot);
         root.StartMap.read().then(data => {
+            // Un vecchio link con l'id dell'Etiopia: ci si ferma PRIMA di toccare lo slot.
+            const scelto = ((data && data.players) || R.players()).find(p => p.id === regno);
+            if (scelto && !giocabile(scelto.name)) {
+                api.error = scelto.name + ' è guidato solo dall\'IA: scegli un altro regno.';
+                fireReady();
+                return;
+            }
+            // Lo slot riparte da zero: niente avanzi della partita che c'era prima.
+            remove(slot);
             const suMappa = !!(data && data.provinces && Object.keys(data.provinces).length);
             if (suMappa) R.scenario.apply(data);
             setTimeout(() => {

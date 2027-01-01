@@ -314,6 +314,9 @@ esistono**. Nessun altro regno d'evento entra nel single player.
 - **13 regni**: in solitaria `eventsBook` (game-actions.js) salta gli eventi in
   `Events.SOLO_ESCLUSI` (Nordici, Delhi, Giappone, Ayutthaya). Restano Turchi (turno 9),
   Portogallo e Bulgaria (turno 11), le crociate, l'Orda e la Peste.
+- **Etiopia solo IA** (regola dell'utente, 2027-01-01): resta sulla mappa dal 1000 come antagonista,
+  come il Mali online. Non si sceglie in `gioca.html`, il sorteggio dell'editor non lo dà mai all'umano e non è
+  fra i 13 (`SOLO_IA` in `solo.js` e `setup.js`). Le partite già iniziate tengono l'elenco salvato.
 
 ## Il generatore nel codice (2026-12-09)
 

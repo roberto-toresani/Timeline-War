@@ -32,6 +32,10 @@
     // regni nati per EVENTO (js/events.js) e non regni d'inizio partita. Il nome è
     // la chiave, come per dottrine e obiettivi. Restano assegnabili a mano per id.
     const NON_SORTEGGIABILI = ['Mongoli'];
+    // Regni d'inizio partita SOLO dell'IA (regola dell'utente, 2027-01-01): mai
+    // sorteggiati per l'umano, ma a differenza dell'Orda tengono la loro
+    // strategia di bot. Stesso elenco in solo.js (gioca.html non carica questo file).
+    const SOLO_IA = ["Impero d'Etiopia"];
 
     // DOVE NASCONO I REGNI (scelta dell'utente: "tutti in Europa, al massimo
     // Arabia e Nord Africa"). La mappa non ha un campo "continente", quindi la
@@ -283,7 +287,8 @@
             // partita precedente, l'estrazione potrebbe darlo al giocatore al posto
             // di un regno d'inizio partita. Chiederlo per id (`o.umano`/`o.umani`)
             // resta possibile: qui si esclude solo il caso.
-            const sorteggiabili = inGioco.filter(p => NON_SORTEGGIABILI.indexOf(p.name) < 0);
+            const sorteggiabili = inGioco.filter(p =>
+                NON_SORTEGGIABILI.indexOf(p.name) < 0 && SOLO_IA.indexOf(p.name) < 0);
             const pool = sorteggiabili.length ? sorteggiabili : inGioco;
             const n = Math.max(1, Math.min((o.umani | 0) || 1, pool.length));
             umani = shuffle(pool.slice(), rand).slice(0, n);

@@ -124,7 +124,7 @@
             </div>
             <h2>Il tuo regno</h2>
             <div class="regni" id="regni"></div>
-            <p class="nota">Gli altri regni li guida l'IA; altri tre nascono a partita in corso (Turchi, Portogallo, Bulgaria). Si parte senza Capitale: è la prima cosa da costruire. Allo scadere del 1799 vince chi è in testa.</p>
+            <p class="nota">Gli altri regni li guida l'IA; altri tre nascono a partita in corso (Turchi, Portogallo, Bulgaria). L'Impero d'Etiopia è sulla mappa, sempre guidato dall'IA, e non conta per la vittoria. Si parte senza Capitale: è la prima cosa da costruire. Allo scadere del 1799 vince chi è in testa.</p>
         </section>
 
         <div class="piede"><a href="guida.html" target="_blank" rel="noopener">📜 Regolamento</a></div>
@@ -140,7 +140,7 @@
         </div>
     </div>
 
-    <script src="js/solo.js?v=5"></script>
+    <script src="js/solo.js?v=7"></script>
     <script>
     (function () {
         'use strict';
@@ -225,7 +225,8 @@
             });
         }
 
-        // L'elenco dei regni è quello della mappa iniziale: chi ha province all'anno 1000.
+        // L'elenco dei regni è quello della mappa iniziale: chi ha province all'anno 1000,
+        // tranne i regni solo IA (Etiopia, SoloMode.giocabile).
         let regniCache = null;
         function caricaRegni() {
             if (regniCache) return Promise.resolve(regniCache);
@@ -234,7 +235,7 @@
                 .then(d => {
                     const conta = {};
                     Object.values(d.provinces || {}).forEach(nome => { conta[nome] = (conta[nome] || 0) + 1; });
-                    regniCache = (d.players || []).filter(p => conta[p.name])
+                    regniCache = (d.players || []).filter(p => conta[p.name] && SM.giocabile(p.name))
                         .map(p => ({ id: p.id, name: p.name, color: p.color, province: conta[p.name] }));
                     return regniCache;
                 });

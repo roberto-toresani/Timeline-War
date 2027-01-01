@@ -62,7 +62,8 @@ const GUIDA = [
 <li><b>🛡 Normale</b>: ogni regno segue il suo carattere.</li>
 <li><b>🔥 Difficile</b>: l'IA ragiona come un giocatore esperto. Attacca solo a colpo sicuro, tiene la Popolarità alta, cerca la pace con i vicini prima di aprire un fronte, si vendica di chi la colpisce e tradisce solo per un colpo grosso.</li>
 </ul>
-<p>In entrambi i livelli l'IA rispetta le stesse regole tue: niente risorse in più, niente sguardo oltre la nebbia.</p>`,
+<p>In entrambi i livelli l'IA rispetta le stesse regole tue: niente risorse in più, niente sguardo oltre la nebbia.</p>
+<p>L'<b>Impero d'Etiopia</b> è sulla mappa dall'anno 1000 ma lo guida sempre l'IA: non si può scegliere e non conta per la vittoria, né a obiettivi né a conquista.</p>`,
   vedi: ['scopo', 'inizio'] },
 
 /* ---------------- IL TURNO ---------------- */
