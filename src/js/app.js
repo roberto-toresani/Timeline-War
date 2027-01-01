@@ -270,6 +270,28 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Riempie i campi mancanti senza toccare quelli già presenti: uno stato
     // salvato prima di questa versione resta valido.
+    /* CORPI DI SPEDIZIONE, UNA VOCE PER PROVINCIA.
+       Il regolamento (docs/regole/DIPLOMAZIA_FEDE.md, Corpi di spedizione) parla
+       sempre di IL corpo su una provincia alleata: il motore invece accodava una
+       voce nuova a ogni invio. Qui le voci che stanno nella stessa provincia si
+       sommano in una sola, tenendo l'id della prima (un comando gia' in volo
+       continua a valere) e l'ospite dichiarato dall'ultima, che e' il piu'
+       recente. `function` e non `const`: normalizePlayer gira presto (TDZ). */
+    function mergeCorps(lista) {
+        const byProv = new Map();
+        lista.forEach(c => {
+            if (!c || !c.prov) return;
+            const cur = byProv.get(c.prov);
+            if (!cur) { byProv.set(c.prov, c); return; }
+            cur.soldati = (cur.soldati || 0) + (c.soldati || 0);
+            cur.cav = (cur.cav || 0) + (c.cav || 0);
+            cur.cann = (cur.cann || 0) + (c.cann || 0);
+            cur.merc = (cur.merc || 0) + (c.merc || 0);
+            if (c.alleato) cur.alleato = c.alleato;
+        });
+        return Array.from(byProv.values());
+    }
+
     function normalizePlayer(p) {
         if (p.monete === undefined) p.monete = TESORO_INIZIALE;
         if (!p.scorte) p.scorte = GameRules.emptyScorte();
@@ -457,6 +479,14 @@ document.addEventListener('DOMContentLoaded', () => {
         // restano sue (colore e proprietà), non entrano in data-pieces della provincia
         // ospite: struttura parallela come spie/spedizioni, serializzata col record.
         if (!Array.isArray(p.corpiSpedizione)) p.corpiSpedizione = [];
+        // UN CORPO SOLO PER PROVINCIA. Due invii nella stessa provincia alleata
+        // (turni diversi) lasciavano due voci distinte: sulla mappa due file di
+        // pedine dello stesso colore - le "truppe sdoppiate" viste in Slovacchia
+        // orientale, Rus' presso l'Ungheria, turno 47 - e nella plancia solo la
+        // prima comandabile, perche' la cerca con `find(c => c.prov === path.id)`:
+        // il secondo corpo restava bloccato li' per sempre. La fusione qui, al
+        // caricamento del record, sana anche le partite gia' in corso.
+        if (p.corpiSpedizione.length > 1) p.corpiSpedizione = mergeCorps(p.corpiSpedizione);
         // GUERRE DICHIARATE (§Guerra, js/wars.js): stanno sul record
         // dell'aggressore; i debiti di guerra su quello del debitore.
         if (!Array.isArray(p.guerre)) p.guerre = [];

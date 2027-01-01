@@ -973,6 +973,11 @@
     // PREAVVISO: single player dal ciclo V (turno 41); la partita online, che al
     // rilascio era al turno 45, dal turno 48 — tre turni per costruire.
     const HEALTH_FROM_SOLO = 41, HEALTH_FROM_ONLINE = 48;
+    // TIPO B ANCHE FRA CONFINANTI (regola dell'utente 2026-12-31): vale da
+    // subito, non toglie niente a nessuno — apre solo una strada in più. L'avviso
+    // in 📣 Aggiornamenti resta per qualche turno dal rilascio (la partita online
+    // era al turno 47), poi sparisce: la regola la racconta la Guida.
+    const MOVE_B_ADJ_NEWS_TO = 52;
     function healthFrom(solo) { return solo ? HEALTH_FROM_SOLO : HEALTH_FROM_ONLINE; }
     function healthTier(sanita) {
         return HEALTH_TIERS[Math.max(0, Math.min(5, Math.floor(sanita || 0)))];
@@ -1208,7 +1213,7 @@
         GRAIN_PAUSE_FROM, GRAIN_PAUSE_TO, grainPaused, isGrainUpkeepTurn, nextGrainUpkeepTurn,
         GRAIN_DESERT_CAPITAL_MAX, GRAIN_DESERT_MIN_MEN,
         troopUpkeep, upkeepBill,
-        HEALTH_SAFE, healthTier, healthFrom,
+        HEALTH_SAFE, healthTier, healthFrom, MOVE_B_ADJ_NEWS_TO,
         emptyScorte, formatCost, canAfford, missingText, spendableTroops,
         connected, turnProduction, popEffectOf, defenceBonus, FORT_BONUS, GENERAL_VALUE, generalDefence, plagueTier, plagueVictims,
         joyTier, discountedCost, costFor

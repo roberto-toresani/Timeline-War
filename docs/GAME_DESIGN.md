@@ -233,15 +233,18 @@ contiene una **Capitale o Città** del giocatore sono "collegate".
 - **Dal ciclo III** (turno 21) si sceglie fra:
   - **Tipo A** — fino a **3 spostamenti**, ognuno verso una provincia **confinante** (o via nave),
     **massimo 5 uomini** ciascuno;
-  - **Tipo B** — **1 spostamento a catena** verso una tua provincia **non confinante**,
-    collegata via terra attraverso il tuo territorio, **senza limite di uomini**. Esclude gli A.
+  - **Tipo B** — **1 solo spostamento**, **senza limite di uomini**, che esclude gli A. Vale
+    **a catena** verso una tua provincia **non confinante** collegata via terra attraverso il tuo
+    territorio, e **[REGOLA, utente 2026-12-31]** anche **fra due province confinanti**: più di
+    **5 uomini** verso una tua confinante via terra è un Tipo B, cioè l'unico spostamento del turno
+    (fino a 5 resta un Tipo A). Il rinforzo a un **alleato** resta sempre Tipo A, max 5 uomini.
   - **In nave** **[REGOLA, utente 2026-12-23]** verso una propria costa valgono entrambi: fino a 3
     viaggi Tipo A da **5 uomini** (la nave resta all'arrivo, quindi una nave per viaggio), oppure
     **1 traversata Tipo B** con più di 5 uomini, fino al **carico delle navi** dello stesso tipo
     ancorate lì (una Nave 8). Il rinforzo a un alleato resta Tipo A.
-- **Cannoni** **[REGOLA, utente 2026-12-14]**: si spostano solo con uno spostamento Tipo A verso
-  una provincia **confinante via terra**, **una volta a turno**; mai a catena (Tipo B), col corpo di
-  spedizione o in nave.
+- **Cannoni** **[REGOLA, utente 2026-12-14]**: si spostano solo verso una provincia **confinante
+  via terra** — con un Tipo A o col Tipo B fra confinanti, che è lo stesso passo — **una volta a
+  turno**; mai a catena, col corpo di spedizione o in nave.
 - **Truppe a un alleato** **[REGOLA, utente 2026-12-14]** — solo in fase **Sposta** (in fase
   Attacca si attacca e basta, niente "marcia in aiuto"):
   - **rinforzo** a una provincia alleata **confinante** con una tua (o via nave): gli uomini

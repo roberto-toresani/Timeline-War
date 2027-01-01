@@ -33,7 +33,8 @@
 
 ## Spostamento finale (`moveArmed`)
 - Solo nella fase `sposta`: trascina truppe da A a B adiacente o via nave.
-- Dal ciclo III: **3 Tipo A** (confinante o nave, max 5 uomini) **oppure 1 Tipo B** a catena (non confinante, senza limite). Il banner di conferma dice «Ne hai altri N» (A) o «Non hai altri spostamenti» (B).
+- Dal ciclo III: **3 Tipo A** (confinante o nave, max 5 uomini) **oppure 1 Tipo B** senza limite di uomini. Il banner di conferma dice «Ne hai altri N» (A) o «Non hai altri spostamenti» (B).
+- **Tipo B anche fra due CONFINANTI** (regola dell'utente 2026-12-31): non è più solo la catena. Più di 5 uomini verso una propria confinante via terra è un Tipo B (`_marciaB` in `finalMove`), l'unico spostamento del turno; fino a 5 resta un Tipo A. Stessa forma della traversata in nave. Il tetto per la plancia lo dà `GameActions.moveCap`, che ora torna `Infinity` su una confinante propria finché `player.tipoSpostamento` non è `'A'`. I **bot** non la usano: per il grosso delle truppe preferiscono la catena, che arriva più lontano.
 - **In nave** (regola dell'utente 2026-12-23): verso una propria costa fino a 5 uomini è Tipo A (3 viaggi, una nave ciascuno); **oltre 5, fino al carico delle navi, è Tipo B** (`_traversata` in `finalMove`), l'unico spostamento del turno. Tetto per la plancia: `GameActions.moveCap`. Verso un alleato sempre max 5.
 - **Generale** (`finalMove(..., conGenerale)`): con lui un Tipo A non ha il tetto di 5; può fare **2 spostamenti di fila** (conto in `player.generaliMossi`, azzerato a inizio turno), ognuno fra i 3 del turno. Mai da solo (almeno 1 soldato), mai a catena, mai verso un alleato o dove c'è già un Generale. Si sceglie con la spunta **🎖 Generale** nella scheda di spostamento, insieme agli uomini.
 - Conquista: il Generale della provincia presa cade con lei (non passa al vincitore).
@@ -47,7 +48,7 @@
 - Costo: 400 monete + 1 Pietra + 2 Argilla (`COSTS.cannone`). Nessun limite per provincia, nessun prerequisito.
 - Valore (`battle.js`, `cannonAttackValue`/`cannonDefenceValue`): 2,5 fanti in campo aperto, 2 in terreno chiuso (utente 2026-12-23); **3 contro Città/Capitale, 3,5 contro Fortezza** — l'unica truppa che le mura RAFFORZANO invece di frenare (`Math.max(campo, mura)`, al contrario del Cavaliere che usa `Math.min`). In difesa vale sempre 2.
 - **Resta a casa di default** (regola dell'utente): a differenza dei Cavalieri (che partono per primi se non scelti), un Cannone marcia solo se il giocatore lo sceglie esplicitamente nel cursore d'ordine (`cannWanted` in `GameRules.troopsLeaving`). Stesso principio su attacco, spostamento, corpi di spedizione, conquista (UI a 3 reparti in `player-board.js`: fanti/cavalieri/cannoni).
-- **Spostamento** **[REGOLA, utente 2026-12-14]**: il cannone si sposta solo con uno spostamento **Tipo A** verso una provincia **confinante via terra**, e **una volta sola a turno** (`player.cannoniMossi`, azzerato in `beginTurn`; `cannonMoveFail`/`cannonsFree` in `game-actions.js`). Niente spostamento a catena (Tipo B), niente corpo di spedizione, niente nave.
+- **Spostamento** **[REGOLA, utente 2026-12-14]**: il cannone si sposta solo verso una provincia **confinante via terra** (Tipo A, o il Tipo B fra confinanti del 2026-12-31: è lo stesso passo di confine), e **una volta sola a turno** (`player.cannoniMossi`, azzerato in `beginTurn`; `cannonMoveFail`/`cannonsFree` in `game-actions.js`). Niente spostamento a catena (Tipo B), niente corpo di spedizione, niente nave.
 - **Immune alla Peste** (`plagueVictims` lo esclude dal lotto dei morti) e **niente consumo di Grano/Bestiame** (`upkeepInventory` lo sottrae dal conto dei fanti): è una macchina, non un uomo.
 - Bot: non lo usano ancora (stesso scoping del Generale).
 

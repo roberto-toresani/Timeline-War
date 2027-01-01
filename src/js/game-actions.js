@@ -735,7 +735,7 @@
         schiera: 'Distribuisci le reclute fra le tue province. Le obbligatorie restano dove nascono.',
         costruisci: 'Spendi monete e risorse: edifici, navi, strade, unità temporanee.',
         attacca: 'Scegli da dove parti e chi colpisci. Puoi attaccare quante volte vuoi.',
-        sposta: 'Un solo spostamento, fra due tue province collegate via terra.'
+        sposta: 'Sposta le truppe fra due tue province collegate via terra: pochi uomini più volte, o un\'armata intera in un colpo solo.'
     };
 
     function phaseOf(player) {
@@ -7818,6 +7818,11 @@
     function moveCap(player, t, conGenerale) {
         if (Math.floor((R().turn() - 1) / 10) < 2 || conGenerale || t.viaCatena || t.soloCorpo) return Infinity;
         if (t.viaMare && !t.alleato && player.tipoSpostamento !== 'A') return Infinity;
+        // ANCHE FRA DUE CONFINANTI (regola dell'utente 2026-12-31): il Tipo B non
+        // è solo la catena e la traversata — oltre i 5 uomini si può marciare su
+        // una propria confinante via terra, spendendo l'unico spostamento del
+        // turno. Finché non si è già usato un Tipo A, quassù non c'è tetto.
+        if (t.viaTerra && !t.alleato && player.tipoSpostamento !== 'A') return Infinity;
         return MOVE_A_CAP;
     }
 
@@ -7875,19 +7880,31 @@
         // spostamento di Tipo A come gli altri (regola dell'utente 2026-12-14);
         // è il corpo di spedizione sul fronte dell'alleato a essere Tipo B.
         const viaMare = !!scafoVoluto || (!_viaCatena && !E().areLandAdjacent(fromId, toId));
-        // Più di 5 uomini in nave verso una costa propria: è una traversata, Tipo B.
-        const _traversata = _cicloPrevisto && viaMare && toMine && !conGenerale && troopOrder(n).n > MOVE_A_CAP;
-        if (_traversata) {
+        // PIÙ DI 5 UOMINI IN UN COLPO verso una provincia propria: è il Tipo B,
+        // l'unico spostamento del turno. Vale in nave (traversata, regola del
+        // 2026-12-23) e, dalla regola dell'utente 2026-12-31, anche a piedi fra
+        // DUE CONFINANTI — un'armata intera che varca il confine accanto.
+        const _grossa = _cicloPrevisto && toMine && !conGenerale && !_viaCatena && troopOrder(n).n > MOVE_A_CAP;
+        const _traversata = _grossa && viaMare;
+        const _marciaB = _grossa && !viaMare;
+        if (_traversata || _marciaB) {
             if (player.tipoSpostamento)
-                return fail('Hai già fatto uno spostamento in questo turno: in nave ora ne partono al massimo ' + MOVE_A_CAP +
-                    '. Per imbarcarne di più dev\'essere l\'unico spostamento del turno.');
+                return fail(_traversata
+                    ? 'Hai già fatto uno spostamento in questo turno: in nave ora ne partono al massimo ' + MOVE_A_CAP +
+                      '. Per imbarcarne di più dev\'essere l\'unico spostamento del turno.'
+                    : 'Hai già fatto uno spostamento in questo turno: ora ne partono al massimo ' + MOVE_A_CAP +
+                      '. Per muoverne di più dev\'essere l\'unico spostamento del turno.');
         } else if (!_viaCatena) {
             if (player.tipoSpostamento === 'B')
                 return fail('Hai già usato lo spostamento unico (Tipo B) di questo turno.');
             // troopOrder: con dei cavalieri scelti `n` arriva come {n, cav}, e
             // un oggetto confrontato con 5 lasciava passare tutto.
+            // Resta il tetto dei 5 per il RINFORZO a un alleato: è sempre Tipo A
+            // (le marce grosse fra province proprie passano dal ramo qui sopra).
             if (_cicloPrevisto && troopOrder(n).n > MOVE_A_CAP && !conGenerale)
-                return fail('Gli spostamenti Tipo A dal ciclo III portano al massimo 5 uomini (senza limite se parte anche il Generale).');
+                return fail(toMine
+                    ? 'Gli spostamenti Tipo A dal ciclo III portano al massimo 5 uomini (senza limite se parte anche il Generale).'
+                    : 'Il rinforzo a un alleato porta al massimo ' + MOVE_A_CAP + ' uomini: è sempre uno spostamento Tipo A.');
         } else {
             if (player.tipoSpostamento === 'A')
                 return fail('Hai già usato uno spostamento singolo (Tipo A) questo turno; non puoi usare la catena.');
@@ -7990,7 +8007,7 @@
         }
         E().redrawProvince(from);
         E().redrawProvince(to);
-        if (_viaCatena || _traversata) {
+        if (_viaCatena || _traversata || _marciaB) {
             player.spostamentiRimasti = 0;
             player.tipoSpostamento = 'B';
         } else {
@@ -8015,7 +8032,7 @@
                   : ' Il Generale ha finito i suoi spostamenti.') : '');
         const _spostMsg = _viaCatena
             ? ' Uno spostamento a lungo raggio: puoi chiudere il turno.'
-            : _traversata
+            : _traversata || _marciaB
             ? ' Era l\'unico spostamento del turno: puoi chiudere.'
             : _rimasti > 0
                 ? (' Ne hai ancora ' + _rimasti + '.')
@@ -8255,11 +8272,25 @@
         takeGroup(from, g);
         consumePlaced(player, fromId, n);
 
-        const id = 'cs' + Date.now().toString(36) + Math.floor(Math.random() * 1000).toString(36);
-        player.corpiSpedizione.push({
-            id, prov: toId, alleato: allyName,
-            soldati: g.n, cav: g.cav || 0, cann: g.cann || 0, merc: g.merc || 0
-        });
+        // UN CORPO SOLO PER PROVINCIA: un secondo invio nella stessa provincia
+        // alleata si SOMMA al primo invece di accodare una voce nuova. Due voci
+        // davano due file di pedine sulla mappa (drawCorps le disegna una per
+        // voce) e la plancia ne comandava una sola, perche' cerca il corpo con
+        // `find(c => c.prov === path.id)`: il secondo restava la', incomandabile.
+        const gia = player.corpiSpedizione.find(c => c.prov === toId);
+        if (gia) {
+            gia.soldati = (gia.soldati || 0) + g.n;
+            gia.cav = (gia.cav || 0) + (g.cav || 0);
+            gia.cann = (gia.cann || 0) + (g.cann || 0);
+            gia.merc = (gia.merc || 0) + (g.merc || 0);
+            gia.alleato = allyName;
+        } else {
+            const id = 'cs' + Date.now().toString(36) + Math.floor(Math.random() * 1000).toString(36);
+            player.corpiSpedizione.push({
+                id, prov: toId, alleato: allyName,
+                soldati: g.n, cav: g.cav || 0, cann: g.cann || 0, merc: g.merc || 0
+            });
+        }
 
         E().redrawProvince(from);
         player.spostamentiRimasti = 0;

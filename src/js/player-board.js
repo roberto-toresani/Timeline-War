@@ -4322,11 +4322,15 @@ document.addEventListener('DOMContentLoaded', () => {
         // Tipo B (a catena, fra province non confinanti) chiude il movimento del
         // turno; Tipo A ne lascia gli altri.
         // Il rinforzo a un alleato confinante è un Tipo A come gli altri.
-        // Oltre 5 uomini in nave (senza Generale) è un Tipo B: l'unico del turno.
-        const traversata = navale && !conGen && Math.floor((R.turn() - 1) / 10) >= 2 && n > GA().MOVE_A_CAP;
-        const dopo = t.viaCatena || traversata ? 0 : Math.max(0, (player.spostamentiRimasti || 1) - 1);
-        const testoResto = traversata
-            ? ' Più di ' + GA().MOVE_A_CAP + ' uomini in nave: è l\'unico spostamento del turno.'
+        // Oltre 5 uomini (senza Generale) è un Tipo B, l'unico del turno: in nave
+        // è la traversata, e dalla regola dell'utente 2026-12-31 anche a piedi
+        // verso una propria confinante.
+        const grossa = !conGen && !t.alleato && !t.viaCatena &&
+            Math.floor((R.turn() - 1) / 10) >= 2 && n > GA().MOVE_A_CAP;
+        const dopo = t.viaCatena || grossa ? 0 : Math.max(0, (player.spostamentiRimasti || 1) - 1);
+        const testoResto = grossa
+            ? ' Più di ' + GA().MOVE_A_CAP + ' uomini' + (navale ? ' in nave' : ' in marcia') +
+              ': è l\'unico spostamento del turno.'
             : dopo > 0
             ? ' Ne hai altri ' + dopo + '.'
             : ' Non hai altri spostamenti.';
@@ -4794,7 +4798,8 @@ document.addEventListener('DOMContentLoaded', () => {
         const targets = moveChoices(player, path);
 
         const _hintExtra = Math.floor((R.turn() - 1) / 10) >= 2 && player.tipoSpostamento !== 'A'
-            ? ' In alternativa puoi usare lo <b>spostamento a catena ⛓</b> (un\'armata su qualsiasi tua provincia collegata).'
+            ? ' In alternativa, con <b>un solo spostamento</b> puoi muovere <b>un\'armata intera</b> (più di 5 uomini): ' +
+              'su una tua <b>confinante</b>, oppure <b>a catena ⛓</b> su qualsiasi tua provincia collegata.'
             : '';
         box.insertAdjacentHTML('beforeend',
             '<div class="bp-hint map-hint">Parti da <b>' + R.provinceLabel(path) + '</b>: se ne muovono <b>' +
@@ -4829,7 +4834,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 row.appendChild(b);
             };
             const terra = tutte.filter(t => t.viaTerra).length;
-            pick(null, '→ Via terra', terra ? 'fino a ' + mobili + ' uomini' : 'nessuna confinante tua');
+            pick(null, '→ Via terra', terra
+                ? 'fino a ' + mobili + ' uomini' + (Math.floor((R.turn() - 1) / 10) < 2 ? ''
+                    : player.tipoSpostamento === 'A' ? ' (ora max 5)'
+                    : ' (oltre 5 è l\'unico spostamento)')
+                : 'nessuna confinante tua');
             flotta.forEach(f => {
                 const cap = R.engine.shipCapacity(f.tipo);
                 const coste = tutte.filter(t => t.scafi.indexOf(f.tipo) >= 0).length;
@@ -10094,6 +10103,27 @@ document.addEventListener('DOMContentLoaded', () => {
             letto: d.riscosso,
             apri: () => openGift(d.id)
         }));
+
+        // REGOLA NUOVA (utente 2026-12-31): il Tipo B vale anche fra due province
+        // confinanti. È una strada in più, quindi vale da subito: l'avviso serve
+        // solo a dirlo, e resta per i turni attorno al rilascio.
+        if (Math.floor((R.turn() - 1) / 10) >= 2 && turn <= GR().MOVE_B_ADJ_NEWS_TO) {
+            const keyB = 'novita|spostamento-b-confinanti';
+            push({
+                key: keyB, turno: turn, ico: '➜', cat: 'Regola nuova', letto: acks.has(keyB),
+                text: 'Più di ' + GA().MOVE_A_CAP + ' uomini anche su una tua confinante: è lo spostamento unico del turno.',
+                foglio: {
+                    tipo: 'manutenzione', occhiello: 'Regola nuova', titolo: 'Un\'armata intera oltre il confine',
+                    testo: 'Lo spostamento unico del turno (Tipo B) non è più solo quello a catena.\n\n' +
+                        'Da ora puoi muovere ' + GA().MOVE_A_CAP + ' uomini o meno verso una tua confinante, ' +
+                        'come sempre, fino a tre volte per turno (Tipo A).\n\n' +
+                        'Oppure puoi mandarne QUANTI VUOI verso una tua provincia confinante: allora è ' +
+                        'l\'unico spostamento del turno, come la marcia a catena o la traversata in nave.',
+                    nota: 'Il rinforzo a un alleato resta di al massimo ' + GA().MOVE_A_CAP + ' uomini.'
+                },
+                spunta: () => addAck(player, keyB)
+            });
+        }
 
         // PREAVVISO della Sanità (solo online, prima che la regola scatti).
         if (GA().cityModelOn() && !GA().healthOn()) {

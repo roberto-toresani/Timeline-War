@@ -122,12 +122,12 @@ const GUIDA = [
 <p><b>Dal turno 21</b> scegli fra:</p>
 <ul>
 <li><b>Tipo A</b>: fino a <b>3 spostamenti</b>, ognuno verso una provincia confinante (o via nave), <b>massimo 5 uomini</b> ciascuno.</li>
-<li><b>Tipo B</b>: <b>1 solo spostamento a catena</b>, verso una tua provincia lontana collegata via terra, <b>senza limite</b> di uomini. Esclude i Tipo A.</li>
+<li><b>Tipo B</b>: <b>1 solo spostamento</b>, <b>senza limite</b> di uomini. Esclude i Tipo A. Puoi farlo <b>a catena</b> verso una tua provincia lontana collegata via terra, <b>oppure fra due province confinanti</b>: più di 5 uomini verso una tua confinante è già un Tipo B, cioè l'unico spostamento del turno (fino a 5 resta un Tipo A).</li>
 <li><b>In nave</b> verso una tua costa puoi usare l'uno o l'altro: fino a 3 viaggi da <b>5 uomini</b> (Tipo A, una nave per viaggio), oppure <b>1 solo viaggio</b> con più di 5 uomini, fino al carico delle navi (Tipo B: una Nave ne porta 8).</li>
 </ul>
 <p>Con il <b>Generale</b> uno spostamento Tipo A non ha il tetto di 5 uomini.</p>
-<p>I <b>cannoni</b> si spostano solo verso una provincia confinante (Tipo A), una volta a turno: mai a catena, in nave o col corpo di spedizione.</p>
-<p><b>Truppe a un alleato</b>: i <b>rinforzi</b> a una sua provincia confinante con le tue sono uno spostamento <b>Tipo A</b>; il <b>corpo di spedizione</b> sul suo fronte è lo spostamento <b>Tipo B</b>. In fase d'attacco si attacca soltanto.</p>`,
+<p>I <b>cannoni</b> si spostano solo verso una provincia <b>confinante</b>, una volta a turno (Tipo A o Tipo B, è lo stesso passo): mai a catena, in nave o col corpo di spedizione.</p>
+<p><b>Truppe a un alleato</b>: i <b>rinforzi</b> a una sua provincia confinante con le tue sono uno spostamento <b>Tipo A</b> (sempre max 5 uomini); il <b>corpo di spedizione</b> sul suo fronte è lo spostamento <b>Tipo B</b>. In fase d'attacco si attacca soltanto.</p>`,
   vedi: ['generale', 'presidio', 'nave', 'corpi'] },
 
 { id: 'generale', cat: 'Truppe', titolo: 'Generale',
@@ -615,6 +615,7 @@ const GUIDA = [
 <ul>
 <li>Serve un patto di <b>alleanza o rinforzi</b> e che l'alleato ti abbia <b>aperto il fronte</b>.</li>
 <li>L'invio usa tutto lo spostamento del turno. Il corpo si usa dal turno dopo.</li>
+<li>Su una provincia tieni <b>un corpo solo</b>: un secondo invio lì si unisce agli uomini già presenti.</li>
 <li>Difende insieme all'alleato. Se la provincia cade, cade anche il corpo.</li>
 <li>Da lì puoi attaccare i nemici vicini; le conquiste sono tue. Non puoi attaccare chi ti ospita.</li>
 <li>Se il patto finisce, il corpo torna a casa da solo.</li>
