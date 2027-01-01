@@ -51,7 +51,7 @@ La Popolarità decide **quanto** (±0..2 a reclute e risorse), la politica **com
 
 ## Festa / Malcontento §6.1
 `joyTier(felicita)`: legge le **migliorie di Felicità sulla Capitale (0-5)** — non produzione/popolarità — e piega i costi del turno, **dentro il prezzo** (`costFor`), mai come rimborso: un acquisto non può far crescere il tesoro.
-- **0-1 Malcontento**: +100 monete sulle costruzioni in monete, +1 su **1 risorsa sorteggiata a turno** (`festaMalusRes`) per quelle senza monete (turno con Pietra → Strada = 2 Pietre).
+- **0-1 Malcontento**: +100 monete sulle costruzioni in monete, +1 su **1 risorsa sorteggiata a turno** (`festaMalusRes`) per quelle senza monete (turno con Pietra → Strada = 2 Pietre). **Senza Capitale il Malcontento non c'è** [REGOLA, utente 2027-01-01]: scatta appena la si costruisce.
 - **2**: niente.
 - **3**: sconto −1 su 1 tipo di risorsa sorteggiato. **4**: su 2 tipi.
 - **5**: come 4 + −50 monete sugli acquisti grandi (Città, Fortezza, Mercato, Vascello; la Nave no, non costa monete).

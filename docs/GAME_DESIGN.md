@@ -457,7 +457,7 @@ dopo il pagamento — così un acquisto non può mai far crescere il tesoro. Per
 
 | Migliorie Felicità | Effetto sulle costruzioni del turno |
 |---|---|
-| **0-1** | **Malcontento**: costano di più — **+100 monete** su quelle in monete, **+1 su una risorsa sorteggiata a turno** per quelle senza monete (es. il turno in cui esce Pietra, una Strada costa 2 Pietre). |
+| **0-1** | **Malcontento**: costano di più — **+100 monete** su quelle in monete, **+1 su una risorsa sorteggiata a turno** per quelle senza monete (es. il turno in cui esce Pietra, una Strada costa 2 Pietre). Non vale finché il regno non ha una Capitale. |
 | **2** | Niente. |
 | **3** | Sconto di **1 unità** su **1 tipo** di risorsa (sorteggiato a ogni turno). |
 | **4** | Sconto di **1 unità** su **2 tipi** di risorsa (sorteggiati). |

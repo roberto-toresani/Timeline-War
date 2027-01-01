@@ -442,6 +442,7 @@ const GUIDA = [
 <tr><td>3</td><td>−1 su 1 tipo di risorsa sorteggiato</td></tr>
 <tr><td>4</td><td>−1 su 2 tipi di risorsa</td></tr>
 <tr><td>5</td><td>come 4, più −50 monete su Città, Fortezza, Mercato, Veliero</td></tr></table>
+<p><b>Senza Capitale non c'è Malcontento</b>: finché non la costruisci paghi i prezzi base. Da quando c'è, vale la tabella.</p>
 <p>Lo sconto vale sulle costruzioni che chiedono <b>almeno 2 unità di risorse</b>: più risorse diverse, o più unità della stessa. La Nave (3 Legno) scende a 2, il Veliero da 10 a 9 Legno, l'Argilla del Generale da 1 a 0. La Strada (1 Pietra e basta) e il Cavaliere (1 Bestiame) non si scontano, e nemmeno le migliorie civiche.</p>
 <p>Il sorteggio cambia a ogni turno: per questo in plancia lo stesso oggetto può costare diversamente da un turno all'altro.</p>`,
   vedi: ['migliorie', 'costi'] },

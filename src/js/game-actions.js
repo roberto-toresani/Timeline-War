@@ -294,7 +294,9 @@
         }
         player.festaRisorse = tenuti;
         const eraMalus = !!player.festaMalus;
-        player.festaMalus = !!(festa && festa.malus);
+        // Senza Capitale niente malcontento (regola dell'utente, 2027-01-01): non
+        // c'è ancora un posto dove costruire la Felicità che lo scioglie.
+        player.festaMalus = !!(capital && festa && festa.malus);
         // Scontento (tier 0-1): la risorsa rincarata di 1 sulle costruzioni senza
         // monete — sorteggiata UNA volta (come festaRisorse) e tenuta finché dura.
         player.festaMalusRes = !player.festaMalus ? null
@@ -2415,6 +2417,7 @@
             // province già conquistate non erano agganciate a nessuna corona.
             // Adesso ce n'è una, e chi porta il vincolo la segue (§religione).
             if (R().syncStateFaiths) R().syncStateFaiths();
+            refreshFesta(player, false);   // da qui il malcontento conta (§Felicità)
         }
 
         // Città e Capitale non sono solo pedine: sono fatti di cronaca. Nome vero
