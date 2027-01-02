@@ -65,6 +65,7 @@
 - Portate in `SeaRoutes.RANGE`: Nave 12, Veliero 170.
 - **Si parte da tutta la costa della provincia** (`coastCellsOf`), mai dall'approdo disegnato (`seaAnchor` è solo grafica). Anche una spedizione appena salpata: `exp.da` = provincia di partenza, tolto alla prima avanzata; da lì in poi conta la posizione in mare.
 - **`PORTI_SOTTILI`** (Castiglia, Angola orientale): riva più stretta di una cella, la griglia la dà ai vicini → costa ricavata dal poligono, in partenza e in arrivo.
+- **`ISTMI`** (Nicaragua, Costa Rica, Panama): terra più stretta di una cella, la griglia la bucava e le navi passavano dai Caraibi al Pacifico → lì la cella è terra se anche un solo sottocampione è della provincia. Il canale di Panama non esiste (2027-01-02).
 - **Mari interni** (`INNER_SEAS`): Mediterraneo+Mar Nero, Baltico, Mar Arabico+Golfo, Caspio → ogni passo costa `INNER_COST = 12/18` (la Nave arriva a 18, non 12). Solo per la Nave.
 - **Isole piccole** (Canarie, Egeo, Antille): registrate in `g.tiny` sulle celle d'acqua — non riempiono una cella intera.
 - `prepare()` è asincrona: finché non finisce le portate sono vuote; `initMap` ridipinge all'arrivo.

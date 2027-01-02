@@ -159,8 +159,13 @@
             // Come scrive di solito il giocatore: il bot ne rispecchia il registro.
             // Il RITRATTO (js/voce.js) viene dal profilo imparato su TUTTI i suoi
             // messaggi, non solo sugli ultimi quattro rimasti in chat.
-            voce_del_giocatore: (rit && rit.esempi.length ? rit.esempi : (decisione.voce || []))
-                .filter((t, i, a) => a.indexOf(t) === i).slice(-4),
+            // Quando apre il BOT, i messaggi veri del giocatore NON si mandano:
+            // sono vecchi, e il modello li leggeva come se glieli avesse appena
+            // scritti ("abbiamo letto le tue parole" dei Maya alla Castiglia, che
+            // non aveva scritto nulla — 2027-01-02). Resta il ritratto astratto.
+            voce_del_giocatore: m.iniziativa ? []
+                : (rit && rit.esempi.length ? rit.esempi : (decisione.voce || []))
+                    .filter((t, i, a) => a.indexOf(t) === i).slice(-4),
             registro_del_giocatore: rit ? rit.registro
                 : registroDi(m.iniziativa ? (decisione.voce || []) : (decisione.voce || []).concat([String(m.testo || '')])),
             profilo_voce: rit ? { messaggi: rit.messaggi, tratti: rit.tratti } : undefined,

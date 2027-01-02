@@ -109,6 +109,13 @@
         g.inner = inner;
     }
 
+    // ISTMI: terre fra due oceani più strette di una cella. La regola "basta un
+    // sottocampione d'acqua" le bucava, e un Veliero nei Caraibi vedeva le coste
+    // del Pacifico passando da Panama (regola dell'utente, 2027-01-02: il canale
+    // non c'è). Per queste province vale il contrario: la cella è terra se ANCHE
+    // UN SOLO sottocampione è loro.
+    const ISTMI = ['Nicaragua', 'Costa_Rica', 'Panama'];
+
     // ------------------------------------------------------------------ griglia
     function gridOf(svg) {
         if (!svg.__seaGrid) {
@@ -178,7 +185,7 @@
         const idx = buildBBoxIndex(svg, g);
         // Acqua se anche un solo sottocampione è acqua: stessa regola del raster,
         // così i due percorsi danno la stessa mappa.
-        let land = null;
+        let land = null, acqua = false;
         for (let b = 0; b < SUB; b++) {
             for (let a = 0; a < SUB; a++) {
                 const x = (i + (a + 0.5) / SUB) * CELL;
@@ -189,10 +196,15 @@
                     if (x < e.x0 || x > e.x1 || y < e.y0 || y > e.y1) continue;
                     if (pointInPath(e.path, x, y)) { hit = e.path; break; }
                 }
-                if (!hit) { setCell(g, i, j, WATER, NO_PROV); return; }
-                if (!land) land = hit;
+                if (hit && ISTMI.indexOf(hit.id) >= 0) {
+                    setCell(g, i, j, LAND, indexOfProvince(g, hit.id));
+                    return;
+                }
+                if (!hit) acqua = true;
+                else if (!land) land = hit;
             }
         }
+        if (acqua) { setCell(g, i, j, WATER, NO_PROV); return; }
         setCell(g, i, j, LAND, indexOfProvince(g, land.id));
     }
 
@@ -340,19 +352,22 @@
 
         g.pending = Promise.all([maskP, idxP]).then(([mask, ids]) => {
             const rw = GW * SUB;
+            const istmi = new Set(ISTMI.map(id => g.index.get(id)));
             for (let j = 0; j < GH; j++) {
                 for (let i = 0; i < GW; i++) {
-                    let water = false, prov = NO_PROV;
-                    for (let b = 0; b < SUB && !water; b++) {
+                    let water = false, prov = NO_PROV, istmo = NO_PROV;
+                    for (let b = 0; b < SUB; b++) {
                         for (let a = 0; a < SUB; a++) {
                             const o = ((j * SUB + b) * rw + (i * SUB + a)) * 4;
-                            if (mask[o + 3] < 40) { water = true; break; }
-                            if (prov === NO_PROV) {
-                                const v = ids[o] | (ids[o + 1] << 8);
-                                if (v > 0 && v <= g.ids.length) prov = v - 1;
+                            if (mask[o + 3] < 40) water = true;
+                            const v = ids[o] | (ids[o + 1] << 8);
+                            if (v > 0 && v <= g.ids.length) {
+                                if (prov === NO_PROV) prov = v - 1;
+                                if (istmo === NO_PROV && istmi.has(v - 1)) istmo = v - 1;
                             }
                         }
                     }
+                    if (istmo !== NO_PROV) { water = false; prov = istmo; }
                     setCell(g, i, j, water ? WATER : LAND, water ? NO_PROV : prov);
                 }
             }

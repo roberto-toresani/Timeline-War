@@ -1681,6 +1681,10 @@
         const d = doctrineOf(player), v = d && d.chat && d.chat.europei;
         if (!v || typeof MultiplayerSync === 'undefined' || !MultiplayerSync.sendChat) return;
         const oggi = R().turn();
+        // UNA voce spontanea per giro in tutto il mondo — la stessa sbarra
+        // dell'iniziativa dei bot (iniziativaGiro). Sei popoli che parlano tutti
+        // nello stesso giro sono un muro di testo, non un mondo che vive.
+        if (iniziativaGiro === oggi) return;
         const vivi = R().players().filter(p => p.id !== player.id && E().ownedPaths(p.name).length);
         const europei = vivi.filter(straniero);
         const rivali = vivi.filter(p => DOC().isEnemy(d, p.name));
@@ -1709,6 +1713,7 @@
                     .then(invia).catch(() => invia(null));
             } else invia(null);
             player.ultimaVoce = oggi;
+            iniziativaGiro = oggi;
             return true;
         };
         // Un popolo non parla a ogni turno: le reazioni vere (un attacco, il primo
@@ -1726,9 +1731,15 @@
             const chi = europei.find(e => inContatto(player, e) && recenti(r).some(x => x.chi === e.name));
             if (chi) return dice('complotto', chi, r);
         }
-        // 4. Stranieri sbarcati in America: un annuncio in piazza, una volta.
-        const sbarcati = europei.some(e => E().ownedPaths(e.name).some(p => isAmerica(p.id)));
-        if (sbarcati && GA().notaVoce(player, 'arrivo')) return dice('arrivo', null, rivale);
+        // 4. Lo sbarco: se ne parla in PRIVATO con chi è sbarcato, non in piazza
+        //    (regola dell'utente, 2027-01-02: al turno 47 i sei popoli avevano
+        //    riempito la chat globale con cinque annunci nello stesso giro, letti
+        //    da Giappone e Delhi che con l'America non c'entrano nulla).
+        //    Serve da ripiego quando il primo incontro non ha un rivale da
+        //    nominare: le frasi di `contatto` lo nominano quasi tutte.
+        const sbarcato = europei.find(e => inContatto(player, e) &&
+            E().ownedPaths(e.name).some(p => isAmerica(p.id)));
+        if (sbarcato && GA().notaVoce(player, 'arrivo')) return dice('arrivo', sbarcato, rivale);
         // 5. Con chi siamo in contatto, ogni tanto si trama.
         if (tacePerOra) return;
         const amico = europei.find(e => inContatto(player, e));

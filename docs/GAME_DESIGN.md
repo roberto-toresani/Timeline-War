@@ -822,7 +822,7 @@ turno da Barcellona non si arriva più a Gerusalemme né all'Islanda — da rimi
 | **3** | Messico, Veracruz, Zanzibar, Somalia |
 | **4** | Yemen, Oman, **India**, **Sumatra, Malacca, Giava** |
 
-**Suez non esiste**: per l'Asia si passa dal Capo. Verificato sulla mappa — Barcellona→Yemen
+**Panama e Suez non esistono** (istmo di Panama chiuso dal 2027-01-02: dai Caraibi non si vede il Pacifico): per l'Asia si passa dal Capo. Verificato sulla mappa — Barcellona→Yemen
 misura 560 unità (giro dell'Africa), non 230 (Mar Rosso).
 
 **Il pedaggio del mare (naufragi e morìa).** Una rotta lunga non è gratis: più a lungo una
