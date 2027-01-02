@@ -448,6 +448,8 @@ const MapAnchors = (() => {
                 for (const f of [1.5, 1.8, 2.2, 1.15, 0.7, 0.4]) {
                     const x = c.x + c.nx * h * f, y = c.y + c.ny * h * f;
                     if (isLand(svg, x, y, null)) continue;
+                    // Istmo d'America: si attracca solo sul lato dei Caraibi.
+                    if (window.SeaRoutes && SeaRoutes.costaChiusa(path.id, x, y)) continue;
                     // Il costo cresce voce per voce, dalle più rapide: chi ha già
                     // perso si scarta prima dei conti lenti (terra sotto lo scafo).
                     let crowd = 0;

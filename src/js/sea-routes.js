@@ -116,6 +116,25 @@
     // UN SOLO sottocampione è loro.
     const ISTMI = ['Nicaragua', 'Costa_Rica', 'Panama'];
 
+    // UN PORTO SOLO, SUL LATO DEI CARAIBI (regola dell'utente, 2027-01-02): le
+    // province dell'istmo bagnate da due oceani salpano e si raggiungono solo dal
+    // Golfo del Messico e dai Caraibi, o una nave cambierebbe oceano restando
+    // ancorata. SPARTIACQUE è la linea fra i due mari, x crescente: sotto è Pacifico.
+    const PORTO_CARAIBI = ['Guatemala', 'Honduras', 'Nicaragua', 'Costa_Rica', 'Panama', 'Antioquia'];
+    const SPARTIACQUE = [[285, 245], [298, 258], [308, 261], [315.5, 268], [318, 275], [324.5, 278.8],
+        [333.7, 278.6], [339, 279.5], [342.5, 281.7], [345.7, 284], [355, 301]];
+    function costaChiusa(id, x, y) {
+        if (PORTO_CARAIBI.indexOf(id) < 0) return false;
+        const L = SPARTIACQUE, n = L.length;
+        if (x <= L[0][0]) return y > L[0][1];
+        for (let i = 1; i < n; i++) {
+            if (x > L[i][0]) continue;
+            const t = (x - L[i - 1][0]) / (L[i][0] - L[i - 1][0]);
+            return y > L[i - 1][1] + t * (L[i][1] - L[i - 1][1]);
+        }
+        return y > L[n - 1][1];
+    }
+
     // ------------------------------------------------------------------ griglia
     function gridOf(svg) {
         if (!svg.__seaGrid) {
@@ -264,6 +283,7 @@
     // La provincia p tocca la cella d'acqua (wi,wj), che le sta a (di,dj)?
     // Di lato sempre; di spigolo solo vicino a una sua costa di lato (sopra).
     function bagna(g, p, di, dj, wi, wj) {
+        if (costaChiusa(g.ids[p], (wi + 0.5) * CELL, (wj + 0.5) * CELL)) return false;
         if (!(di && dj) || !g.diagOnly || g.diagOnly[p]) return true;
         const orth = g.orthCoast && g.orthCoast[p];
         if (!orth) return false;
@@ -696,7 +716,7 @@
 
     global.SeaRoutes = {
         CELL, prepare, reach, reachCached, distances, hasSeaAccess,
-        reachFromPoint, reachFromPointCached, sail,
+        reachFromPoint, reachFromPointCached, sail, costaChiusa,
         INNER_SEAS, INNER_COST, VESSEL_SEA_RANGE, VESSEL_SEA_COST,
         isInnerSea: (svg, x, y) => { const g = svg && (global.SeaRoutes.isReady(svg) ? gridOf(svg) : svg.__seaGrid); return !!(g && g.inner && g.inner[Math.floor(y / CELL) * GW + Math.floor(x / CELL)]); },
         // Portate di §9.2. Chi ne vuole una nuova la aggiunge qui, non sparsa.

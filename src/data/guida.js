@@ -528,7 +528,7 @@ const GUIDA = [
 <li>Portata <b>12</b> negli oceani, <b>18</b> nei mari chiusi (Mediterraneo, Mar Nero, Baltico…): la traversata di uno stretto, non di un mare intero.</li>
 <li>Tutto ciò che è nella portata conta come <b>confinante</b>: si vede e si attacca.</li>
 <li>La portata si conta da <b>tutta la costa</b> della provincia, non dal punto in cui è disegnata la nave. Vale anche per il Veliero, pure quando salpa in spedizione.</li>
-<li><b>Panama e Suez sono chiusi</b>: i canali non esistono. Dai Caraibi al Pacifico si passa soltanto girando l'America; dal Mediterraneo all'Asia si passa dal Capo. Chi possiede Nicaragua, Costa Rica o Panama ha però una costa su entrambi gli oceani.</li>
+<li><b>Panama e Suez sono chiusi</b>: i canali non esistono. Dai Caraibi al Pacifico si passa soltanto girando l'America; dal Mediterraneo all'Asia si passa dal Capo. Guatemala, Honduras, Nicaragua, Costa Rica, Panama e Antioquia toccano entrambi gli oceani, ma hanno il porto <b>solo sul lato del Golfo del Messico e dei Caraibi</b>: da lì si salpa e da lì si sbarca.</li>
 <li><b>Prima di costruirla</b>: seleziona una tua provincia sul mare e premi <b>⛵ Nave</b> o <b>🚢 Veliero</b> in «Portata da qui»: le mete si accendono in azzurro sulla mappa. Oppure seleziona la provincia che ti interessa: la riga «Via mare» dice da quali tue coste ci si arriva (⚓ = la nave è già lì).</li>
 </ul>`,
   vedi: ['sbarco', 'veliero', 'collegamento'] },
