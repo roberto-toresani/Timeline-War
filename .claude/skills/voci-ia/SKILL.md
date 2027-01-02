@@ -73,3 +73,14 @@ intera), ma senza una riga nel prompt non li usa davvero.
 L'indole e le frasi preimpostate stanno in `src/js/doctrines.js` (`indole`, `chat`).
 Le frasi preimpostate NON sono scarti: sono il ripiego quando la Worker non
 risponde, e la sostanza che l'IA deve dire. Se cambi l'indole, riprova le voci.
+
+## Che cosa un regno può sapere (dal 2027-01-02)
+
+Il profilo di voce NON è più il corpus intero del giocatore e non vive più su
+`player.voce`: si ricostruisce a ogni messaggio con `Voce.visibili(chat, chi, altro)`,
+cioè soltanto quello che ha detto in piazza e le lettere che ha mandato a quel
+regno. Chi non gli ha mai parlato non sa come parla: registro `nessun indizio`.
+
+Quindi `scripts/prova-voci.js`, che profila un regno su TUTTO l'archivio, dice come
+scrive un giocatore in assoluto, non quello che un singolo bot vede. Per provare
+davvero una risposta, filtra prima l'archivio sulle due persone in causa.

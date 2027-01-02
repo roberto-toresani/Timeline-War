@@ -111,6 +111,18 @@
         return out;
     }
 
+    // CHE COSA HA POTUTO LEGGERE (regola dell'utente, 2027-01-02): i messaggi di
+    // `chi` che `altro` conosce davvero — quelli detti in piazza, che leggono
+    // tutti, e quelli scritti a lui. Le lettere private agli altri regni non le
+    // ha mai viste: non può rispecchiarne il tono, e tanto meno citarle. Un
+    // regno con cui non si è mai parlato non sa come parli: profilo vuoto, e la
+    // chat IA ripiega sull'italiano sobrio.
+    function visibili(messaggi, chi, altro) {
+        return (messaggi || []).filter(m => m && !m.bot && !m.papa && m.regno === chi &&
+            (!m.to || m.to === altro) && String(m.testo || '').trim().length > 2)
+            .map(m => ({ testo: String(m.testo), ts: m.ts || 0 }));
+    }
+
     function analizza(testi, escludi) {
         return unisci(null, (testi || []).map((t, i) => ({ testo: t, ts: i + 1 })), escludi);
     }
@@ -162,5 +174,5 @@
         return { registro: reg, messaggi: p.n, tratti, esempi: esempi.slice(0, 3) };
     }
 
-    return { profiloVuoto, conta, unisci, analizza, registro, ritratto };
+    return { profiloVuoto, conta, unisci, analizza, registro, ritratto, visibili };
 });

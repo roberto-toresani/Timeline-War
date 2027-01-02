@@ -169,7 +169,10 @@
             registro_del_giocatore: rit ? rit.registro
                 : registroDi(m.iniziativa ? (decisione.voce || []) : (decisione.voce || []).concat([String(m.testo || '')])),
             profilo_voce: rit ? { messaggi: rit.messaggi, tratti: rit.tratti } : undefined,
-            lettere_di_altri_regni: (decisione.altriMessaggi || []).map(t => String(t || '').slice(0, 200)).slice(-5),
+            // Le NOSTRE ultime lettere, per non ripetere sempre le stesse aperture.
+            // (Prima erano quelle degli altri regni allo stesso giocatore: lettere
+            // private che chi scrive non ha mai letto.)
+            nostre_lettere_recenti: (decisione.altriMessaggi || []).map(t => String(t || '').slice(0, 200)).slice(-5),
             decisione: {
                 taglio: decisione.taglio || undefined,
                 // Per l'IA una consegna neutra, non la frase di ripiego: se la vede, la ricopia.
@@ -192,7 +195,12 @@
         const V = root.Voce;
         if (!V) return null;
         try {
-            const prof = (decisione && decisione.profilo) || (mitt && mitt.voce) ||
+            // Niente ripiego su `mitt.voce`: quel profilo è imparato su TUTTI i
+            // suoi messaggi, lettere private ad altri regni comprese, che questo
+            // regno non ha mai letto (regola dell'utente, 2027-01-02). Si usa
+            // solo il profilo che chi scrive ha messo nella decisione, costruito
+            // su ciò che ha davvero sotto gli occhi.
+            const prof = (decisione && decisione.profilo) ||
                 V.analizza(decisione && decisione.voce);
             return V.ritratto(prof, m && !m.iniziativa ? String(m.testo || '') : '');
         } catch (e) { console.warn('[chat-ia] voce:', e && e.message); return null; }

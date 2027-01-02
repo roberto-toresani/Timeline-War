@@ -579,6 +579,9 @@ const GUIDA = [
 <ul>
 <li>Ti rispondono <b>nel tuo stesso tono</b>: se scrivi aulico ti rispondono aulico, se scrivi diretto ti rispondono diretto. Imparano come scrivi dai tuoi messaggi, partita dopo partita.</li>
 <li>Le <b>parole</b> sono loro, la <b>sostanza</b> no: accettare, rifiutare, minacciare o prendere tempo lo decide il motore sullo stato vero della partita. Non si convince un regno a parole.</li>
+<li>I popoli d'America all'inizio ti <b>corteggiano</b>: ti promettono ricchezze se non li attacchi e ti chiedono aiuto contro il loro rivale di sempre, pagandoti in oro e merci. Se accetti, lo scambio arriva davvero.</li>
+<li>I popoli d'America ti giudicano da quello che <b>fai</b>: finché non li tocchi sei un ospite, se ti prendi mezzo continente ti avvertono, se attacchi loro o i loro vicini rompono i rapporti e non tornano indietro.</li>
+<li>Un regno conosce solo ciò che gli hai <b>scritto tu</b> o che hai detto in <b>piazza</b>: le tue lettere agli altri non le legge nessuno.</li>
 <li>Ogni tanto sono <b>loro a scriverti per primi</b>, in privato e sempre <b>durante il loro turno</b>: un torto fresco da ricordare, una domanda su da che parte stai, uno scambio o un patto da proporre, un saluto al primo contatto.</li>
 <li>Quando promettono qualcosa («<i>al nostro turno vi manderemo l’araldo</i>») l’impegno è <b>vero</b>: l’azione è già in coda per il loro turno.</li>
 </ul>`,

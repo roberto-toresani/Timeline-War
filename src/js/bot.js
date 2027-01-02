@@ -1628,6 +1628,20 @@
         return m;
     }
 
+    // Il profilo di voce di chi ascolta, costruito SOLO su ciò che questo regno
+    // ha potuto leggere: la piazza e le lettere ricevute da lui (Voce.visibili).
+    // Niente `player.voce`: quello è il corpus intero del giocatore, lettere
+    // private agli altri regni comprese, e un regno che non gli ha mai parlato
+    // non sa come parli (regola dell'utente, 2027-01-02).
+    function voceVista(player, umano) {
+        const V = root.Voce, tutti = root.ChatStoria ? root.ChatStoria() : [];
+        if (!V || !tutti.length) return null;
+        try {
+            const testi = V.visibili(tutti, umano.name, player.name).map(x => x.testo);
+            return testi.length ? V.analizza(testi, R().players().map(p => p.name)) : null;
+        } catch (e) { return null; }
+    }
+
     function reachOut(player) {
         if (typeof MultiplayerSync === 'undefined' || !MultiplayerSync.sendChat) return;
         if (!player || !E().ownedPaths(player.name).length) return;
@@ -1664,30 +1678,54 @@
         if (ia && ia.enabled()) {
             // Il profilo di voce (js/voce.js) viaggia sul record del giocatore:
             // anche quando apre lui, il bot gli parla nella sua lingua.
-            dec.profilo = umano.voce || null;
+            dec.profilo = voceVista(player, umano);
             dec.sostanza = CONSEGNE[dec.intento] ? unaDi(CONSEGNE[dec.intento]) : undefined;
             dec.taglio = unaDi(TAGLI);
             // Il filo già scambiato fra i due, e le lettere che gli altri regni
             // gli hanno appena mandato: servono a non ripetere le stesse formule.
             const tutti = root.ChatStoria ? root.ChatStoria() : [];
             const filo = tutti.filter(x => x && ((x.regno === umano.name && x.to === player.name) || (x.regno === player.name && x.to === umano.name)));
-            dec.altriMessaggi = tutti.filter(x => x && x.bot && x.to === umano.name && x.regno !== player.name).slice(-5).map(x => x.testo);
+            // Le NOSTRE ultime lettere, per non ripetere sempre le stesse formule.
+            // Prima qui finivano quelle degli altri regni allo stesso giocatore:
+            // lettere private che noi non abbiamo mai letto.
+            dec.altriMessaggi = tutti.filter(x => x && x.bot && x.regno === player.name).slice(-5).map(x => x.testo);
             ia.reply(player, umano, { testo: '', iniziativa: true, regno: umano.name }, dec, filo, 'privato')
                 .then(invia).catch(() => invia(null));
         } else invia(null);
+    }
+
+    // Chi ha allungato le mani sui popoli diventa un nemico VERO per il motore,
+    // non solo a parole: peso d'attacco, niente patti, fronte. Si ricava dalla
+    // mappa a ogni turno del popolo, quindi vale anche dopo un ricaricamento e
+    // per il motore headless (regola dell'utente, 2027-01-02: «se continua ad
+    // espandersi dovranno rivedere la loro posizione e attaccarlo»).
+    function aggiornaNemici(player) {
+        const d = doctrineOf(player);
+        if (!d || !d.chat || !d.chat.europei || !DOC().addEnemy) return;
+        R().players().forEach(p => {
+            if (p.id === player.id || !E().ownedPaths(p.name).length) return;
+            if ((doctrineOf(p) || {}).gruppo === d.gruppo) return;     // gli altri popoli li ha già in dottrina
+            if (quadroAmerica(player, p).stadio === 'ostile') DOC().addEnemy(player.name, p.name);
+        });
     }
 
     function popoloSpeaks(player) {
         const d = doctrineOf(player), v = d && d.chat && d.chat.europei;
         if (!v || typeof MultiplayerSync === 'undefined' || !MultiplayerSync.sendChat) return;
         const oggi = R().turn();
-        // UNA voce spontanea per giro in tutto il mondo — la stessa sbarra
+        // UNA voce di colore per giro in tutto il mondo — la stessa sbarra
         // dell'iniziativa dei bot (iniziativaGiro). Sei popoli che parlano tutti
-        // nello stesso giro sono un muro di testo, non un mondo che vive.
-        if (iniziativaGiro === oggi) return;
+        // nello stesso giro sono un muro di testo, non un mondo che vive. Ma un
+        // FATTO non si tace per un turno di fila altrui: un attacco subito, il
+        // primo incontro e il peggiorare del rapporto passano sempre.
+        const fermo = iniziativaGiro === oggi;
         const vivi = R().players().filter(p => p.id !== player.id && E().ownedPaths(p.name).length);
         const europei = vivi.filter(straniero);
-        const rivali = vivi.filter(p => DOC().isEnemy(d, p.name));
+        // I rivali da nominare sono gli altri POPOLI d'America: l'europeo che
+        // diventa nemico (addEnemy, sotto) non deve finire in «{nemico}», o si
+        // finirebbe a chiedergli aiuto contro se stesso.
+        const rivali = vivi.filter(p => DOC().isEnemy(d, p.name) &&
+            (doctrineOf(p) || {}).gruppo === d.gruppo);
         const rivale = rivali.length ? rivali[oggi % rivali.length] : null;
         const pick = a => a[Math.floor(Math.random() * a.length)];
         const dice = (tipo, a, nemico) => {
@@ -1703,16 +1741,22 @@
             // CHAT IA (js/ai-chat.js): la stessa voce, detta con parole vive. La
             // frase scritta qui resta il ripiego e la SOSTANZA che l'IA deve dire:
             // niente impegni, è colore. Senza Worker si invia così com'è.
+            // Chiedendo aiuto si promette oro e merci: l'impegno è vero, la
+            // proposta di scambio parte al nostro turno (queueChatRequest, sotto).
+            const promesse = tipo === 'aiuto' && GA().hasMarket(player) ? ['proposta_scambio'] : [];
             const ia = root.AiChat;
             if (ia && ia.enabled() && a) {
-                const dec = { testo, intento: 'voce_popolo', promesse: [], fatti: fattiVoce(player, a, nemico, tipo),
+                const dec = { testo, intento: 'voce_popolo', promesse: promesse, fatti: fattiVoce(player, a, nemico, tipo),
                     // Anche quando apre lui, il popolo parla nella lingua di chi ascolta:
                     // il profilo di voce (js/voce.js) viaggia sul record del regno.
-                    profilo: a.voce || null };
+                    profilo: voceVista(player, a) };
                 ia.reply(player, a, { testo: '', iniziativa: true, regno: a.name }, dec, [], 'privato')
                     .then(invia).catch(() => invia(null));
             } else invia(null);
             player.ultimaVoce = oggi;
+            // Un regno parla UNA volta per turno: chi ha già detto la sua come
+            // popolo non scrive anche come «iniziativa» (reachOut legge questo).
+            player.ultimaIniziativa = oggi;
             iniziativaGiro = oggi;
             return true;
         };
@@ -1720,14 +1764,51 @@
         // incontro) passano sempre, le trame solo ogni tanto.
         const tacePerOra = oggi - (player.ultimaVoce || -9) < 3;
         const recenti = chi => (chi.aggressioni || []).filter(x => x && oggi - (x.turno || 0) <= 1);
-        // 1. Uno straniero ci ha attaccati.
+        // 1. IL RAPPORTO PEGGIORA: prima un avvertimento, poi la rottura. Sta in
+        //    cima perché si dice una volta sola (notaVoce) e deve arrivare prima
+        //    della reazione al singolo attacco, che invece si ripete.
+        for (const e of europei) {
+            if (!inContatto(player, e)) continue;
+            const st = quadroAmerica(player, e).stadio;
+            if (st === 'ostile' && GA().notaVoce(player, 'rotto:' + e.id)) {
+                GA().notaVoce(player, 'avviso:' + e.id);
+                GA().notaVoce(player, 'contatto:' + e.id);
+                return dice('rottura', e, rivale);
+            }
+            if (st === 'diffidente' && GA().notaVoce(player, 'avviso:' + e.id)) {
+                GA().notaVoce(player, 'contatto:' + e.id);
+                return dice('avvertimento', e, rivale);
+            }
+        }
+        // 2. Uno straniero ci ha attaccati: si reagisce, ma non a ogni turno di
+        //    guerra — una volta ogni due basta a farsi sentire.
         const aggressore = europei.find(e => recenti(player).some(x => x.chi === e.name));
-        if (aggressore) return dice('attaccati', aggressore, rivale);
-        // 2. Primo incontro: una volta per regno.
+        if (aggressore && oggi - (player.ultimaVoce == null ? -9 : player.ultimaVoce) >= 2)
+            return dice('attaccati', aggressore, rivale);
+        // 2-bis. Primo incontro: col tono dello stadio — chi arriva dopo aver già
+        //    preso mezza America non si accoglie da ospite.
         const nuovo = europei.find(e => inContatto(player, e) && !(player.vociDette || []).includes('contatto:' + e.id));
         if (nuovo && rivale && GA().notaVoce(player, 'contatto:' + nuovo.id)) return dice('contatto', nuovo, rivale);
         // 3. Uno straniero ha colpito un rivale.
-        for (const r of rivali) {
+        // 3. SUBITO DOPO IL PRIMO INCONTRO: aiuto contro il rivale di sempre, e
+        //    si paga (regola dell'utente, 2027-01-02). Una volta per regno.
+        const alleato = europei.find(e => inContatto(player, e) &&
+            (player.vociDette || []).includes('contatto:' + e.id) &&
+            !(player.vociDette || []).includes('aiuto:' + e.id) &&
+            quadroAmerica(player, e).stadio === 'amichevole');
+        if (alleato && rivale && GA().notaVoce(player, 'aiuto:' + alleato.id)) {
+            if (GA().hasMarket(player)) GA().queueChatRequest(player, alleato.id, 'scambio');
+            return dice('aiuto', alleato, rivale);
+        }
+        // 4. FINCHÉ È UN OSPITE lo si adula: grandi ricchezze in cambio di pace.
+        //    È l'unica voce di colore che conta davvero, quindi viene prima
+        //    delle altre, ma rispetta sia la sbarra del giro sia la pausa.
+        if (!fermo && !tacePerOra) {
+            const ospite = europei.find(e => inContatto(player, e) &&
+                quadroAmerica(player, e).stadio === 'amichevole');
+            if (ospite && Math.random() < 0.5) return dice('adulazione', ospite, rivale);
+        }
+        if (!fermo) for (const r of rivali) {
             const chi = europei.find(e => inContatto(player, e) && recenti(r).some(x => x.chi === e.name));
             if (chi) return dice('complotto', chi, r);
         }
@@ -1739,14 +1820,43 @@
         //    nominare: le frasi di `contatto` lo nominano quasi tutte.
         const sbarcato = europei.find(e => inContatto(player, e) &&
             E().ownedPaths(e.name).some(p => isAmerica(p.id)));
-        if (sbarcato && GA().notaVoce(player, 'arrivo')) return dice('arrivo', sbarcato, rivale);
+        if (!fermo && sbarcato && GA().notaVoce(player, 'arrivo')) return dice('arrivo', sbarcato, rivale);
         // 5. Con chi siamo in contatto, ogni tanto si trama.
-        if (tacePerOra) return;
+        if (fermo || tacePerOra) return;
         const amico = europei.find(e => inContatto(player, e));
-        if (amico && rivale && Math.random() < 0.25) return dice('trama', amico, rivale);
+        if (amico && rivale && quadroAmerica(player, amico).stadio !== 'ostile' && Math.random() < 0.25)
+            return dice('trama', amico, rivale);
     }
     // I fatti VERI che l'IA può richiamare in una voce del popolo: chi è il
     // rivale, se confina con lo straniero, se c'è un torto fresco. Mai inventati.
+    // I TRE STADI del rapporto fra un popolo d'America e un regno d'oltremare
+    // (regola dell'utente, 2027-01-02): prima ospiti, poi sospetti, poi nemici.
+    // A deciderlo è quello che si vede sulla mappa — quanta America tiene e
+    // quanti colpi ha dato ai popoli — non un umore sorteggiato. Così Castiglia,
+    // che in pochi turni si prende il Centro America, se li ritrova contro per
+    // quello che ha fatto, non perché era scritto da qualche parte.
+    function quadroAmerica(player, e) {
+        const mio = doctrineOf(player), gruppo = mio && mio.gruppo;
+        const popoli = R().players().filter(p => {
+            const d = doctrineOf(p);
+            return d && gruppo && d.gruppo === gruppo && E().ownedPaths(p.name).length;
+        });
+        const sue = E().ownedPaths(e.name).filter(p => isAmerica(p.id)).length;
+        let colpi = 0;
+        popoli.forEach(p => { colpi += (p.aggressioni || []).filter(a => a && a.chi === e.name).length; });
+        const suNoi = (player.aggressioni || []).some(a => a && a.chi === e.name);
+        const nostre = lostProvinces(player).filter(x => ownerAt(x.id) === e.name).length;
+        // Ostili per un TORTO, non per la taglia: colonizzare terre vuote non è
+        // un'offesa, prendere le nostre lo è. Così l'arco resta quello vero —
+        // prima ospiti (e li si adula, e gli si chiede aiuto contro il rivale),
+        // poi sospetti, nemici quando allungano le mani su di noi. La soglia di
+        // 14 province in America è alta apposta: al turno 47 Castiglia ne aveva
+        // una decina e i Maya dovevano ancora corteggiarla.
+        const stadio = (suNoi || nostre || colpi >= 3) ? 'ostile'
+            : (colpi >= 1 || sue >= 14) ? 'diffidente' : 'amichevole';
+        return { sue, colpi, nostre, stadio };
+    }
+
     function fattiVoce(player, straniero, nemico, tipo) {
         const f = ['Siamo uno dei popoli d\'America. ' +
             (straniero ? straniero.name + ' è un regno venuto da oltre il mare.' : '')];
@@ -1754,6 +1864,26 @@
         if (tipo === 'attaccati' && straniero) f.push(straniero.name + ' ci ha attaccati in questo giro di turni.');
         if (tipo === 'complotto' && nemico && straniero) f.push(straniero.name + ' ha attaccato ' + nemico.name + ' in questo giro.');
         if (tipo === 'contatto' && straniero) f.push('È il nostro primo incontro con ' + straniero.name + '.');
+        if (tipo === 'aiuto' && straniero && nemico) {
+            f.push('Gli chiediamo di attaccare ' + nemico.name + ' insieme a noi.');
+            f.push(GA().hasMarket(player)
+                ? 'In cambio gli manderemo oro e merci dal nostro Mercato: la proposta di scambio parte al nostro turno.'
+                : 'In cambio gli promettiamo oro e merci, quando avremo un Mercato per mandarglieli.');
+        }
+        if (tipo === 'adulazione' && straniero) {
+            f.push('Lo lusinghiamo: vogliamo che non ci attacchi.');
+            f.push('Gli promettiamo grandi ricchezze finché resta in pace con noi.');
+        }
+        if (tipo === 'rottura' && straniero) f.push('Da ora lo trattiamo da nemico: i nostri guerrieri lo attaccheranno.');
+        if (straniero) {
+            const q = quadroAmerica(player, straniero);
+            f.push(straniero.name + ' tiene ' + q.sue + ' province in America' +
+                (q.colpi ? ' e ha attaccato i popoli d\'America ' + q.colpi + ' volte' : ' e non ha mai attaccato i popoli d\'America') +
+                (q.nostre ? ', e ' + q.nostre + ' delle nostre sono in mano sua' : '') + '.');
+            f.push(q.stadio === 'ostile' ? 'Per noi ormai è un nemico: ha preso troppo.'
+                : q.stadio === 'diffidente' ? 'Lo guardiamo con sospetto: si prende troppa terra.'
+                : 'Per ora è un ospite: non ci ha ancora fatto torti.');
+        }
         f.push('Non prendiamo impegni: questa è una presa di posizione, non un patto.');
         return f;
     }
@@ -4628,6 +4758,7 @@
         const og = hardObjectives(player, s, objectiveState(player));
         s = hardLateProfile(s, og);
 
+        aggiornaNemici(player);   // chi ci ha preso la terra è un nemico, non un ospite
         popoloSpeaks(player);
         reachOut(player);          // a volte apre lui la conversazione, nel SUO turno
         const meta = embassyTarget(player);

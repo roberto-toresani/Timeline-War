@@ -137,6 +137,7 @@ Per ogni domanda su meccaniche, simulazioni, nuove funzionalità: carica sempre 
 | Obiettivi §10, binari storici, strategie bot, dottrine | `docs/regole/OBIETTIVI_BOT.md` |
 | Raccolta, risorse, produzione, mercenari, cavalieri, bonus/malus | `docs/regole/RISORSE_ECONOMIA.md` |
 | Eventi storici, crociate, Peste, Mongoli, spie, spedizioni | `docs/regole/EVENTI.md` |
+| Popoli d'America: indoli, tre stadi verso gli europei, parole | `docs/regole/POPOLI_AMERICA.md` |
 | Regole complete (§1–§11) | `docs/GAME_DESIGN.md` |
 | Numeri esatti obiettivi per regno | `docs/BINARI_STORICI.md` |
 | Obiettivi generati del single player (traccia) | `docs/regole/OBIETTIVI_SOLO.md` |

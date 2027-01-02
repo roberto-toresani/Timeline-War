@@ -663,7 +663,6 @@ document.addEventListener('DOMContentLoaded', () => {
             chatMessages = Array.isArray(msgs) ? msgs : [];
             // I bot rispondono a chi li nomina in chat (solo il browser che li muove).
             handleIncomingChat(chatMessages);
-            imparaVoceMia();
             const p = currentPlayer();
             if (p) { renderChat(p); renderUpdates(p); }   // le lettere del Papa stanno anche lì
         });
@@ -8184,36 +8183,23 @@ document.addEventListener('DOMContentLoaded', () => {
     // Al più un messaggio spontaneo per giro di turni, e lo stesso bot non
     // riscrive prima di 3 turni.
     // ============================================================
-    // COME SCRIVE IL GIOCATORE (richiesta dell'utente, 2026-12-18): gli ultimi
-    // suoi messaggi, pubblici o privati, perché il bot ne rispecchi il registro —
-    // aulico con chi scrive in modo storico, diretto con chi scrive alla buona.
-    // IL PROFILO DI VOCE del giocatore (js/voce.js): si impara dai suoi messaggi
-    // e vive sul record del regno (`player.voce`), così non si perde quando la
-    // finestra della chat scorre (online se ne tengono solo gli ultimi 60).
-    // Qui si UNISCE soltanto: scriverlo tocca alla plancia che comanda quel
-    // regno (imparaVoceMia), perché un solo browser per giocatore deve contare.
-    function profiloVoce(nome) {
+    // COME SCRIVE IL GIOCATORE (richiesta dell'utente, 2026-12-18): i suoi ultimi
+    // messaggi, perché il bot ne rispecchi il registro — aulico con chi scrive in
+    // modo storico, diretto con chi scrive alla buona. Ma solo quelli che questo
+    // regno ha letto. Il profilo si ricostruisce ogni volta su ciò che QUEL regno ha potuto
+    // leggere (Voce.visibili): la piazza e le lettere ricevute da lui. Non vive
+    // più sul record del giocatore, perché lì era il corpus intero e ogni regno
+    // se lo ritrovava addosso senza aver mai scambiato una parola.
+    function profiloVoce(nome, altro) {
         if (!window.Voce) return null;
-        const p = R.players().find(x => x.name === nome);
-        const msgs = chatMessages.filter(x => x && !x.bot && !x.papa && x.regno === nome &&
-            String(x.testo || '').trim().length > 2)
-            .map(x => ({ testo: String(x.testo), ts: x.ts || 0 }));
-        try { return Voce.unisci(p && p.voce, msgs, R.players().map(y => y.name)); }
-        catch (e) { return (p && p.voce) || null; }
+        try { return Voce.analizza(Voce.visibili(chatMessages, nome, altro).map(x => x.testo),
+            R.players().map(y => y.name)); }
+        catch (e) { return null; }
     }
 
-    // Il mio regno impara la mia voce: si aggiorna a ogni giro di chat e parte
-    // col primo salvataggio utile (nessuna scrittura in più su Firestore).
-    function imparaVoceMia() {
-        const mio = currentPlayer();
-        if (!mio || !window.Voce) return;
-        const prof = profiloVoce(mio.name);
-        if (prof && prof.n) mio.voce = prof;
-    }
-
-    function playerVoice(nome) {
-        return chatMessages.filter(x => x && !x.bot && x.regno === nome && !x.papa &&
-            String(x.testo || '').trim().length > 2).slice(-4).map(x => String(x.testo).slice(0, 200));
+    function playerVoice(nome, altro) {
+        return (window.Voce ? Voce.visibili(chatMessages, nome, altro) : [])
+            .slice(-4).map(x => x.testo.slice(0, 200));
     }
 
     // L'INIZIATIVA dei bot (scrivere per primi) sta in js/bot.js, dentro il
@@ -8554,8 +8540,8 @@ document.addEventListener('DOMContentLoaded', () => {
             const mitt = R.players().find(p => p.name === m.regno);
             const piazza = chatMessages.filter(x => x && x.id !== m.id && !x.to && !x.papa && !x.gruppo);
             const t0 = Date.now();
-            dec.voce = playerVoice(m.regno).concat([String(m.testo || '').slice(0, 200)]);
-            dec.profilo = profiloVoce(m.regno);
+            dec.voce = playerVoice(m.regno, target.player.name).concat([String(m.testo || '').slice(0, 200)]);
+            dec.profilo = profiloVoce(m.regno, target.player.name);
             AiChat.reply(target.player, mitt, m, dec, piazza, 'pubblico').then(testo => {
                 const attesa = Math.max(0, 900 - (Date.now() - t0));
                 setTimeout(() => botEmit(target.player, testo || dec.testo, null, null, 'bot-re-' + m.id), attesa);
@@ -8587,8 +8573,8 @@ document.addEventListener('DOMContentLoaded', () => {
             const filo = chatMessages.filter(x => x && x.id !== m.id &&
                 ((x.regno === m.regno && x.to === target.name) || (x.regno === target.name && x.to === m.regno)));
             const t0 = Date.now();
-            dec.voce = playerVoice(m.regno).concat([String(m.testo || '').slice(0, 200)]);
-            dec.profilo = profiloVoce(m.regno);
+            dec.voce = playerVoice(m.regno, target.name).concat([String(m.testo || '').slice(0, 200)]);
+            dec.profilo = profiloVoce(m.regno, target.name);
             AiChat.reply(target, mitt, m, dec, filo, 'privato').then(testo => {
                 const attesa = Math.max(0, 900 - (Date.now() - t0));
                 setTimeout(() => botEmit(target, testo || dec.testo, m.regno, m.aid, 'bot-re-' + m.id), attesa);
