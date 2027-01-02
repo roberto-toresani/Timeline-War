@@ -36,7 +36,7 @@ src/
 │  ├─ naval-routes.js    rotte navali: tracciati, prezzi, dazi agli snodi — puro
 │  ├─ doctrines.js       carattere storico dei regni d'evento — puro
 │  ├─ objectives.js      obiettivi §10: binario storico, generatore, leva — puro
-│  ├─ objectives-solo.js generatore del single player + mazzo Castiglia (solo con stato `solo`) — puro
+│  ├─ objectives-solo.js generatore del single player + mazzo di Spagna (solo con stato `solo`) — puro
 │  ├─ mazzi-solo.js     gli altri 12 mazzi del single player (da docs/regole/MAZZO_*.md)
 │  ├─ bot.js             regni IA: 4 strategie + driver turni
 │  ├─ setup.js           "Nuova partita": sorteggio feudi, Capitali, umano vs bot

@@ -1,5 +1,5 @@
 // ============================================================
-// I MAZZI DEL SINGLE PLAYER — gli altri 12 regni (la Castiglia sta in
+// I MAZZI DEL SINGLE PLAYER — gli altri 12 regni (la Spagna sta in
 // objectives-solo.js, come esempio commentato). Trascritti da
 // docs/regole/MAZZO_*.md. Si carica DOPO objectives-solo.js.
 //
@@ -452,8 +452,8 @@
                 titoli: ['La Costituzione del 3 maggio', "La Commissione dell'educazione", 'Il popolo non si arrende', 'Kościuszko'] }
         },
 
-        // -------------------------------------------------- KIEVAN RUS'
-        "Kievan Ru's": {
+        // -------------------------------------------------- GRAN DUCATO DI MOSCA
+        "Gran Ducato di Mosca": {
             1: { tema: "Le terre della Rus'",
                 primari: [
                     B.regione('Jaroslav il Saggio', 'RUS_NORD', 6, 'del Nord russo'),
@@ -673,8 +673,8 @@
                 titoli: ['La capitale inviolata', "Le casse dell'impero", 'La rocca imperiale', 'Il nuovo Giustiniano'] }
         },
 
-        // -------------------------------------------------- ABBASIDI
-        'Califfato Abbaside': {
+        // -------------------------------------------------- IMPERO PERSIANO
+        'Impero Persiano': {
             1: { tema: 'Il Califfo e i Buyidi',
                 primari: [
                     B.possiedi('Sbocco sul Mediterraneo', ['Syria', 'Aleppo'], 4),

@@ -161,7 +161,7 @@
             // messaggi, non solo sugli ultimi quattro rimasti in chat.
             // Quando apre il BOT, i messaggi veri del giocatore NON si mandano:
             // sono vecchi, e il modello li leggeva come se glieli avesse appena
-            // scritti ("abbiamo letto le tue parole" dei Maya alla Castiglia, che
+            // scritti ("abbiamo letto le tue parole" dei Maya alla Spagna, che
             // non aveva scritto nulla — 2027-01-02). Resta il ritratto astratto.
             voce_del_giocatore: m.iniziativa ? []
                 : (rit && rit.esempi.length ? rit.esempi : (decisione.voce || []))

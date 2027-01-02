@@ -6410,7 +6410,7 @@ const OFF_MAP = '#board-rail, #map-leaderboard, #map-order-hud, #map-deploy-hud,
             // 2 Terziario) è stata compiuta? Legge lo storico archiviato da
             // closeCycle, che gira PRIMA della generazione del ciclo nuovo. Serve ai
             // capitoli che cambiano misura secondo com'è andato il precedente
-            // (Abbasidi C2). null se il ciclo non è archiviato.
+            // (Persia C2). null se il ciclo non è archiviato.
             cicloFatto: (ciclo, idx) => {
                 const st = (player.obiettiviStorico || []).filter(h => h.ciclo === ciclo);
                 const rec = st.find(h => !h.backfill) || st[0];
@@ -6583,6 +6583,8 @@ const OFF_MAP = '#board-rail, #map-leaderboard, #map-order-hud, #map-deploy-hud,
 
     function welfareBlocksHtml(player, capital, buildOk) {
         const entries = welfareOf(capital);
+        // Su una Città la miglioria costa 2 unità invece di 3 (§6.1, utente 2027-01-02).
+        const suCitta = countPiece(capital, 'capitale') === 0;
         const byKey = {};
         entries.forEach(e => { byKey[e.key] = e; });
         const resLabel = k => GameRules.RES_LABEL[k] || k;
@@ -6593,7 +6595,7 @@ const OFF_MAP = '#board-rail, #map-leaderboard, #map-order-hud, #map-deploy-hud,
             const n = keys.filter(k => byKey[k] && !byKey[k].dormant).length;   // solo ATTIVE contano
             const btns = keys.map(key => {
                 const e = def.edifici[key];
-                const cost = GameRules.welfareCost(key);
+                const cost = GameRules.welfareCost(key, suCitta);
                 const entry = byKey[key];
                 let cls = 'pop-welfare-btn', title, disabled = '', costTxt;
                 if (entry && !entry.dormant) {

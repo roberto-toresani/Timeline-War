@@ -1,4 +1,4 @@
-# Mazzo del single player — Regno di Castiglia (bozza 2026-12-09)
+# Mazzo del single player — Impero di Spagna (bozza 2026-12-09)
 
 Primo mazzo completo, per fissare lo stile prima degli altri 12. Regole in
 [OBIETTIVI_SOLO.md](OBIETTIVI_SOLO.md). Soglie **indicative**: in partita le regola il

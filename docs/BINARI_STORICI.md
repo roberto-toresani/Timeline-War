@@ -77,17 +77,17 @@ mai scritta, o scritta e poi sostituita da un capitolo diverso senza aggiornare 
 | Sacro Romano Impero | AUSTRIA_EST → PANNONIA | cap V (**non** BALCANI: la vecchia versione di questo doc sbagliava la meta) | sr5-1 |
 | Ducato di Polonia | POLONIA_EST → RUS_NORD | cap II (**non** cap V da BALTICO: la vecchia versione di questo doc sbagliava sia il ciclo sia la regione di partenza) | po2-1 |
 | Ducato di Polonia | RUTENIA → RUS_NORD | cap VII, "Verso la Russia" — lo stesso intervento polacco nei Torbidi (1605-1618) | po7-1 |
-| Kievan Rus' | RUS_NORD → EST_RUSSO | cap IV (una volta sola, non due: la vecchia versione di questo doc ne contava due) | ru4-1 |
-| Kievan Rus' | CAUCASO → PERSIA | cap V, le guerre russo-persiane in anticipo | ru5-2 |
-| Kievan Rus' | RUTENIA → POLONIA | cap VI, "L'invasione d'Europa" | ru6-1 |
-| Kievan Rus' | BALTICO_NORD → BALTICO | cap VIII, oltre la finestra di Pietro il Grande | ru8-1 |
+| Gran Ducato di Mosca | RUS_NORD → EST_RUSSO | cap IV (una volta sola, non due: la vecchia versione di questo doc ne contava due) | ru4-1 |
+| Gran Ducato di Mosca | CAUCASO → PERSIA | cap V, le guerre russo-persiane in anticipo | ru5-2 |
+| Gran Ducato di Mosca | RUTENIA → POLONIA | cap VI, "L'invasione d'Europa" | ru6-1 |
+| Gran Ducato di Mosca | BALTICO_NORD → BALTICO | cap VIII, oltre la finestra di Pietro il Grande | ru8-1 |
 | Ducato di Ungheria | ADRIATIC → BALCANI_OVEST | cap II | un2-1 |
 | Ducato di Ungheria | PANNONIA → BALCANI | cap III, la stessa meta di un4-1 in anticipo | un3-1 |
 | Ducato di Ungheria | AUSTRIA_EST → ITALIA_NORD | cap V (non presente nella vecchia versione di questo doc) | un5-1 |
 | Impero Bizantino | GREECE → BALCANI | cap II (la vecchia versione di questo doc diceva che Bisanzio non ne avesse bisogno: falso) | bi2-1 |
 | Impero Bizantino | BALCANI_OVEST → PANNONIA | cap VI (idem) | bi6-1 |
-| Califfato Abbaside | PERSIA_OVEST → PERSIA_EST | cap II (**non** MESOPOTAMIA→PERSIA al cap III, che non è mai esistito) | ab2-2 |
-| Califfato Abbaside | PERSIA_EST → ARABIA | cap III, la stessa meta di ab4-1 in anticipo | ab3-2 |
+| Impero Persiano | PERSIA_OVEST → PERSIA_EST | cap II (**non** MESOPOTAMIA→PERSIA al cap III, che non è mai esistito) | ab2-2 |
+| Impero Persiano | PERSIA_EST → ARABIA | cap III, la stessa meta di ab4-1 in anticipo | ab3-2 |
 
 ## Il capitolo II è tarato a mano (ritaratura della partita in corso)
 
@@ -146,12 +146,12 @@ I capitoli riscritti per questa regola:
 |---|---|---|---|
 | Ducato di Polonia | III | «L'Orda a Legnica» | **La frammentazione** — il ducato si spartisce fra i duchi |
 | Ducato di Ungheria | III | «Mohi» | **Le fortezze di pietra** — l'incastellamento di Béla IV |
-| Kievan Rus' | III | «Il giogo» | **L'ascesa di Mosca** — fra i principati divisi |
-| Kievan Rus' | V | «La fine del giogo» | **Oltre il Volga** |
+| Gran Ducato di Mosca | III | «Il giogo» | **L'ascesa di Mosca** — fra i principati divisi |
+| Gran Ducato di Mosca | V | «La fine del giogo» | **Oltre il Volga** |
 | Emirato dei Mori | IV | «Ain Jalut» | **I mamelucchi** — il Levante armato |
-| Califfato Abbaside | III | «1258, il sacco di Baghdad» | **Il cuore della Mesopotamia** |
-| Califfato Abbaside | IV | «L'Ilkhanato» | **L'altopiano persiano** |
-| Califfato Abbaside | V | «Timur» | **La Persia in armi** |
+| Impero Persiano | III | «1258, il sacco di Baghdad» | **Il cuore della Mesopotamia** |
+| Impero Persiano | IV | «L'Ilkhanato» | **L'altopiano persiano** |
+| Impero Persiano | V | «Timur» | **La Persia in armi** |
 | Ducato di Ungheria | VI | «Mohács» | **Il regno in armi** |
 | Emirato dei Mori | VI | «La marea ottomana» | **La cittadella del Cairo** |
 | Sacro Romano Impero | VIII | «Ricacciare l'Ottomano» | **La marcia d'Oriente** |
@@ -220,7 +220,7 @@ di sopra e i numeri di `objectives.js` sono l'attuazione. Dove i due divergono, 
 | **Spagna (Castiglia)** | Reconquista, lotta agli arabi; poi Sud Italia | dominio coloniale in **centro e sud America** (come nella storia) | ✅ risolto (2026-09-22): VI (`ca6-1`) sbarca in AMERICA_CENTRO ("I conquistadores"), VII (`ca7-1`) fonda città in AMERICA_SUD ("Pizarro e l'impero d'argento") |
 | **Emirato dei Mori** *(ex "Califfato Fatimide")* | espansione verso Spagna, Egitto e **intero Nord Africa** | espansione su **Mar Rosso e Sud Italia** | ⚠ ancora così: MAGHREB arriva solo al ciclo VII, nessuna meta "Mar Rosso" dedicata (ARABIA nel codice è solo abbaside, i Mori non la usano), Sicilia/Creta è solo un Terziario navale al ciclo III, non un vero fronte "Sud Italia" |
 | **Abbasidi** | guerre sante in Medio Oriente, difesa dei confini contro i Mongoli, conquista dell'**intera Persia** | **mira espansionistica marcata**, non solo difesa della Persia: India, Africa orientale, lotta ai cristiani in **Turchia** | ⚠ parzialmente risolto: V (`ab5-2`) tocca già il Corno d'Africa (AFRICA_CE, via nave), VII (`ab7-3`) sbarca in Anatolia "per strapparla ai cristiani" — ma VI e VIII restano centrati sulla Persia (fede, provCount, Hudavendigar), l'India resta assente |
-| **Kievan Rus'** | espansione e lotta ai Mongoli; **discesa in Europa e verso il Mediterraneo** | conquista dell'**Asia centrale**, lotta ai cattolici polacchi | ⚠ parzialmente risolto: VI (`ru6-1`, "L'invasione d'Europa") trabocca già verso la Polonia quando la Rutenia è tutta russa, V (`ru5-2`) trabocca verso la Persia — ma nessuno dei due arriva davvero al Mediterraneo |
+| **Gran Ducato di Mosca** | espansione e lotta ai Mongoli; **discesa in Europa e verso il Mediterraneo** | conquista dell'**Asia centrale**, lotta ai cattolici polacchi | ⚠ parzialmente risolto: VI (`ru6-1`, "L'invasione d'Europa") trabocca già verso la Polonia quando la Rutenia è tutta russa, V (`ru5-2`) trabocca verso la Persia — ma nessuno dei due arriva davvero al Mediterraneo |
 | **Polonia** | consolidamento territori, avvicinamento al mare, difesa dei confini | **combattere i russi** ed espansione **verso est** | ✅ risolto: II (`po2-1`) e VII (`po7-1`, "Verso la Russia") traboccano entrambi verso RUS_NORD quando le terre lituano-rutene sono già polacche — è lo stesso intervento reale nei Torbidi russi (1605-1618) |
 | **Ungheria** | espansione in Europa centrale, presa dei Balcani, lotta alle potenze del centro Europa, espansione verso **Austria** | espansione verso **Grecia** e lotta ai **russi** | ⚠ parzialmente risolto: l'Austria c'è (V, `un5-1`, con trabocco oltre le Alpi in Italia) — Grecia e lotta ai russi restano assenti. Storicamente l'Ungheria non ha mai avuto un vero fronte greco o russo: valutare con l'utente se derubricare questi due punti |
 | **Bisanzio** | **niente evento crociata**, ma di fatto combatte gli arabi (Selgiuchidi e Abbasidi) **in Turchia**; espansione in Grecia, navi verso Sud Italia | conquista e difesa della Turchia, espansione in Italia e nei Balcani | ✅ coerente, e **con traboccamenti veri** che questo doc prima non registrava: GREECE→BALCANI al cap II (`bi2-1`), BALCANI_OVEST→PANNONIA al cap VI (`bi6-1`) — il fronte anatolico (ANATOLIA III/V) resta la lotta agli arabi; nessuna Terra Santa |
@@ -270,7 +270,7 @@ da discutere con l'utente prima di scriverla.
 > `docs/CICLO3_RICERCA.md` §"Obiettivi adottati" e in `js/objectives.js`. Aggiunti i
 > template `politica`, `cavalieri`, `rottaCommerciale` e i SET `ITALIA_FED`, `EGYPT_SINAI`.
 
-## Regno di Castiglia — *dalla Reconquista all'impero atlantico*
+## Impero di Spagna — *dalla Reconquista all'impero atlantico*
 
 | # | epoca | capitolo | mira primaria |
 |---|---|---|---|
@@ -372,14 +372,14 @@ Il filo che tiene insieme i capitoli, e che va letto prima di ritoccare una sogl
 | II | 1100-1199 | Verso le terre lituane | presidia Riga, Tartu e Talinn con 2 *(l'Ordine Teutonico, fisso)* |
 | III | 1200-1299 | La frammentazione | presidia i confini *(`guarnigioniConfine`, non `tieni POLONIA`: POLONIA come regione non compare in questo capitolo)* |
 | IV | 1300-1399 | Casimiro il Grande e l'unione di Krewo | `fonda POLONIA` |
-| V | 1400-1499 | L'unione e Grunwald | espandi il regno *(`provCount`, non `conquista BALTICO`: BALTICO non è mai usata come regione da conquistare da nessun binario, solo come meta di trabocco di Kievan Rus' VIII)* |
+| V | 1400-1499 | L'unione e Grunwald | espandi il regno *(`provCount`, non `conquista BALTICO`: BALTICO non è mai usata come regione da conquistare da nessun binario, solo come meta di trabocco di Gran Ducato di Mosca VIII)* |
 | VI | 1500-1599 | L'Unione di Lublino e il granaio d'Europa | fonda N Città *(`cittaCount`, non `arricchisci`)* |
 | VII | 1600-1699 | Il diluvio | `conquista RUTENIA` *("Verso la Russia", trabocca in `RUS_NORD` se già intera — non `tieni POLONIA`: il capitolo è offensivo, non difensivo)* |
 | VIII | 1700-1799 | Le spartizioni | espandi il regno *(`provCount`, non `presidia` la Capitale: la Capitale non compare in questo capitolo, che ha invece `provCount`/`guarnigioniConfine`/`popolarita`)* |
 | IX | 1800-1899 | Senza stato | `riprendi` |
 | X | 1900-1999 | Rinascere | `unifica POLONIA` |
 
-## Kievan Rus' — *dalla Rus' all'impero*
+## Gran Ducato di Mosca — *dalla Rus' all'impero*
 
 | # | epoca | capitolo | mira primaria |
 |---|---|---|---|
@@ -440,7 +440,7 @@ conseguenza:
   Anatolia. Nessun binario usa più la forma `voci: ctx`; la capacità resta in
   `objectives.js`.
 
-## Califfato Abbaside — *da Baghdad alla Persia*
+## Impero Persiano — *da Baghdad alla Persia*
 
 | # | epoca | capitolo | mira primaria |
 |---|---|---|---|
@@ -495,29 +495,29 @@ morto, non un errore, ma da sapere prima di scrivere un capitolo nuovo che le di
 | **GERMANIA** | Anhalt, Saxony, Franconia, Bavaria, Rhineland, Hesse, Brandenburg | **solo** Sacro Romano Impero VII (**non** III/IV/VI come diceva la versione precedente: III è ITALIA_NORD, IV è BALTICO_EST, VI è IMPERO_CENTRO) |
 | **AUSTRIA_EST** | Austria, Bohemia, Moravia, Silesia, Styria, Tyrol | Sacro Romano Impero V (trabocca verso PANNONIA), Ungheria V (trabocca verso ITALIA_NORD) |
 | RENO | Rhineland, Flanders, Picardy | *nessuno — la vecchia versione di questo doc la dava per il cap VII di Impero e Francia, ma nessuno dei due la usa più (entrambi riscritti su altro: l'Impero su GERMANIA, la Francia sulla Nuova Francia in AMERICA)* |
-| **BALTICO** | East_Prussia, West_Prussia, Pomerania, Courland | **solo** meta di trabocco di Kievan Rus' VIII (**non** Polonia V, che oggi usa `provCount`, non questa regione) |
-| **POLONIA** | Mazovia, Posen, Silesia, West_Galicia, East_Galicia, Volhynia | Polonia IV (una Città qui), meta di trabocco di Kievan Rus' VI |
+| **BALTICO** | East_Prussia, West_Prussia, Pomerania, Courland | **solo** meta di trabocco di Gran Ducato di Mosca VIII (**non** Polonia V, che oggi usa `provCount`, non questa regione) |
+| **POLONIA** | Mazovia, Posen, Silesia, West_Galicia, East_Galicia, Volhynia | Polonia IV (una Città qui), meta di trabocco di Gran Ducato di Mosca VI |
 | **POLONIA_EST** *(non nella versione precedente di questo doc)* | Vilnius, Brest, Minsk, Volhynia, Mogilev | Polonia II (trabocca verso RUS_NORD) |
 | **PANNONIA** | Central_Hungary, Transdanubia, West_Slovakia, East_Slovakia, Slavonia | Ungheria VII (base), meta di trabocco di Ungheria III, Sacro Romano Impero V, Bisanzio VI |
 | **BALCANI** | Northern_Serbia, Bosnia, Bulgaria, Macedonia, Albania, Wallachia, Moldavia | Ungheria VIII (base), meta di trabocco di Ungheria III e Bisanzio II |
 | **BALCANI_OVEST** *(non nella versione precedente di questo doc)* | Albania, Northern_Serbia, Montenegro, Bosnia, Macedonia | meta di trabocco di Ungheria II, base di Bisanzio VI (trabocca verso PANNONIA) |
-| **RUS_NORD** | Novgorod, Moscow, Tver, Pskov, Smolensk, Ryazan | Kievan Rus' IV (trabocca verso EST_RUSSO), meta di trabocco di Polonia II e VII |
-| **RUTENIA** *(non nella versione precedente di questo doc)* | Kiev, Chernihiv, Mogilev, Minsk, Brest, Volhynia | Polonia VII "Verso la Russia" (trabocca verso RUS_NORD), Kievan Rus' VI "L'invasione d'Europa" (trabocca verso POLONIA) |
-| **BALTICO_NORD** *(non nella versione precedente di questo doc)* | Ingria, East_Karelia, Talinn, Tartu, Riga | Kievan Rus' VIII (trabocca verso BALTICO) |
-| **EST_RUSSO** | Kazan, Astrakhan, Ural, Uralsk, Perm, Tartaria | Kievan Rus' V (base), meta di trabocco di Kievan Rus' IV |
-| **CAUCASO** | Stavropol, Dagestan, Kuban, Georgia, Azerbaijan, Armenia | Kievan Rus' V, Secondario (trabocca verso PERSIA) — **non** "riservata al ciclo IX, non ancora scritto": è già attiva |
+| **RUS_NORD** | Novgorod, Moscow, Tver, Pskov, Smolensk, Ryazan | Gran Ducato di Mosca IV (trabocca verso EST_RUSSO), meta di trabocco di Polonia II e VII |
+| **RUTENIA** *(non nella versione precedente di questo doc)* | Kiev, Chernihiv, Mogilev, Minsk, Brest, Volhynia | Polonia VII "Verso la Russia" (trabocca verso RUS_NORD), Gran Ducato di Mosca VI "L'invasione d'Europa" (trabocca verso POLONIA) |
+| **BALTICO_NORD** *(non nella versione precedente di questo doc)* | Ingria, East_Karelia, Talinn, Tartu, Riga | Gran Ducato di Mosca VIII (trabocca verso BALTICO) |
+| **EST_RUSSO** | Kazan, Astrakhan, Ural, Uralsk, Perm, Tartaria | Gran Ducato di Mosca V (base), meta di trabocco di Gran Ducato di Mosca IV |
+| **CAUCASO** | Stavropol, Dagestan, Kuban, Georgia, Azerbaijan, Armenia | Gran Ducato di Mosca V, Secondario (trabocca verso PERSIA) — **non** "riservata al ciclo IX, non ancora scritto": è già attiva |
 | MESOPOTAMIA | Baghdad, Basra, Mosul | *nessuno — la vecchia versione di questo doc diceva "Abbaside III", ma quel capitolo usa `fede` su HOLY_LAND, mai questa regione* |
-| **PERSIA** | Isfahan, Fars, Khorasan, Persian_Kurdistan, Irakajemi, Tabriz, Urmia | Abbaside IV (Secondario, guarnigioni)/VI (dentro `fede`, combinato), meta di trabocco di Kievan Rus' V |
+| **PERSIA** | Isfahan, Fars, Khorasan, Persian_Kurdistan, Irakajemi, Tabriz, Urmia | Abbaside IV (Secondario, guarnigioni)/VI (dentro `fede`, combinato), meta di trabocco di Gran Ducato di Mosca V |
 | **PERSIA_OVEST** *(non nella versione precedente di questo doc)* | Isfahan, Irakajemi, Persian_Kurdistan, Tabriz, Urmia | Abbaside II, Secondario (trabocca verso PERSIA_EST) |
 | **PERSIA_EST** *(non nella versione precedente di questo doc)* | Semnan, Khorasan, Kerman, Mazandaran, Fars | Abbaside III, Secondario (trabocca verso ARABIA), meta di trabocco di Abbaside II |
 | **ARABIA** | Nejd, Yemen, Oman *(3 province: Nejd mancava nella versione precedente di questo doc)* | Abbaside IV (base)/V (una Città qui), meta di trabocco di Abbaside III — **non** usata dall'Emirato dei Mori |
 | **BALTICO_EST** *(non nella versione precedente di questo doc)* | Talinn, Tartu, Riga, Courland | Sacro Romano Impero IV |
-| **BALTICO_RUS** *(nuovo, regola utente)* | Talinn, Tartu, Riga, Courland, East_Prussia | Kievan Rus' III (terziario `ru3-3` "La via del Baltico": una provincia qui con una nave ancorata) |
+| **BALTICO_RUS** *(nuovo, regola utente)* | Talinn, Tartu, Riga, Courland, East_Prussia | Gran Ducato di Mosca III (terziario `ru3-3` "La via del Baltico": una provincia qui con una nave ancorata) |
 | **IMPERO_CENTRO** *(non nella versione precedente di questo doc)* | Austria, Bohemia, Franconia | Sacro Romano Impero VI (Città qui) |
 | **SICILIA_CRETA** *(non nella versione precedente di questo doc)* | Sicily, Crete | Emirato dei Mori III |
 | **AFRICA_CE** *(non nella versione precedente di questo doc)* | Eritrea, Somaliland, Kenya, Zanzibar, Tanganyika, Mocambique, Uganda | Abbaside V (via mare, dentro un `tutti`) |
 | **AFRICA** *(non nella versione precedente di questo doc)* | Senegal, Gambia, Guinea, Ivory_Coast, Ghana, Nigeria, Niger_Delta, Gabon, North_Angola, South_Angola, Namaqualand, Cape_Colony, Eastern_Cape, Zululand, Mocambique, Zanzibar, Kenya, Somaliland, Eritrea, Tanganyika, Uganda | Francia VIII (via mare, dentro un `tutti`; Maghreb escluso) |
-| SIBERIA | Krasnoyarsk, Buryatia, Irkutsk, Tomsk, Trans_Baikal, Sakhalin, Chukotka, Kamchatka, Amur *(non è nel foglio delle regioni originali)* | Kievan Rus' VII, Secondario (la marcia di Yermak) |
+| SIBERIA | Krasnoyarsk, Buryatia, Irkutsk, Tomsk, Trans_Baikal, Sakhalin, Chukotka, Kamchatka, Amur *(non è nel foglio delle regioni originali)* | Gran Ducato di Mosca VII, Secondario (la marcia di Yermak) |
 | SCANDINAVIA | Jutland, Scania, Gotaland, Western_Norway, Eastern_Norway | dottrina di Norvegia/Svezia, `js/doctrines.js` — non fa parte di `SETS` in `objectives.js`, non un binario |
 | **NORVEGIA** *(nuovo, regola utente)* | Western_Norway, Eastern_Norway, Trondelag, Finnmark | Danimarca (binario breve, Secondario: tutta la Norvegia, Finnmark compreso) |
 

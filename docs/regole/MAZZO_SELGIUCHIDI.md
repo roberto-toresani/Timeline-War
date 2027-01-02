@@ -1,6 +1,6 @@
 # Mazzo del single player — Sultanato Selgiuchide (i Turchi) (bozza 2026-12-09)
 
-Stile della [Castiglia](MAZZO_CASTIGLIA.md), regole in [OBIETTIVI_SOLO.md](OBIETTIVI_SOLO.md).
+Stile della [Spagna](MAZZO_SPAGNA.md), regole in [OBIETTIVI_SOLO.md](OBIETTIVI_SOLO.md).
 Nel single player è **il regno dei Turchi** per tutta la partita: Selgiuchidi, poi beylik
 d'Anatolia, poi Ottomani.
 

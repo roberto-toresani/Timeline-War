@@ -65,7 +65,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const GA_MUTATORS = new Set([
         'deploy', 'undeploy', 'deployBound', 'deployAllBound', 'autoDeploy', 'autoPlayTurn',
         'nextPhase', 'endTurn', 'cediPasso', 'build', 'buildRoad', 'buildWelfare', 'moveCapital', 'recruit',
-        'destroyMarket', 'destroyShip', 'attack', 'sendReinforcements', 'finalMove',
+        'demolish', 'destroyRoad', 'destroyMarket', 'destroyShip', 'attack', 'sendReinforcements', 'finalMove',
         'sendCorps', 'recallCorps', 'corpsAttack', 'showFront', 'hideFront',
         'resolveConquest', 'resolveCapital', 'launchExpedition', 'expeditionLand',
         'steerExpedition', 'sendSpy', 'setTax',
@@ -3309,16 +3309,20 @@ document.addEventListener('DOMContentLoaded', () => {
         B.insertAdjacentHTML('beforeend', '<div class="cc-sub">La Concessione dona ' + con.unita + ' unità di una risorsa alla città: per ' + Cities.DONATIVO_TURNS + ' turni vale come una provincia di quella risorsa nel suo Benessere (se è Grano o Bestiame, anche come cibo) e dà +1 Fedeltà.</div>');
         g.appendChild(B);
 
-        // ---- piede: demolizione ----
+        // ---- piede: smantellamento ----
+        // Come ogni altro edificio, la Città viene giù SOLO in fase Costruzioni
+        // (regola dell'utente 2027-01-02): fuori di lì il bottone si spegne e dice
+        // perché. Lo stesso comando sta anche nel gruppo «Smantella» della cartella
+        // Costruisci, per chi parte dalla provincia invece che dalla scheda.
         const foot = document.createElement('div');
         foot.className = 'cc-foot';
-        foot.appendChild(actionButton('🔨 Demolisci la Città',
-            '+' + Cities.DEMOLISH_REFUND.monete + ' monete, +' + Cities.DEMOLISH_REFUND.argilla + ' Argille', why, () => {
+        const reso = GR().demolishText('citta');
+        const perche = why || (phase(player) === 'costruisci' ? null : 'Solo in fase Costruzioni');
+        foot.appendChild(actionButton('🔨 Smantella la Città', reso, perche, () => {
                 R.confirm({
-                    title: 'Demolire la Città?',
-                    text: nome + ' perde la Città e le sue migliorie. Gli uomini restano. Ricevi ' +
-                        Cities.DEMOLISH_REFUND.monete + ' monete e ' + Cities.DEMOLISH_REFUND.argilla + ' Argille.',
-                    ok: '🔨 Demolisci', tone: 'danger'
+                    title: 'Smantellare la Città?',
+                    text: nome + ' perde la Città e le sue migliorie. Gli uomini restano. Ricevi ' + reso + '.',
+                    ok: '🔨 Smantella', tone: 'danger'
                 }, () => run(GA().demolishCity(player, path.id)));
             }));
         g.appendChild(foot);
@@ -3622,30 +3626,55 @@ document.addEventListener('DOMContentLoaded', () => {
         return g;
     }
 
-    // DEMOLIZIONE (regola dell'utente): giustifica prendere una provincia con un
-    // Mercato o una Nave che già hai — invece di restare un insediamento morto
-    // (duplicato, §Mercato), si demolisce e si recupera QUALCOSA: mai il pieno
+    // SMANTELLAMENTO (regola dell'utente 2027-01-02): OGNI edificio si smantella,
+    // e solo in fase Costruzioni — questo gruppo compare appunto solo nella
+    // cartella «Costruisci». Giustifica prendere una provincia con un Mercato o
+    // una Nave che già hai (invece di restare un insediamento morto, §Mercato) e
+    // permette di smettere di pagare la manutenzione di ciò che non rende più.
+    // Si recupera un quarto scarso del prezzo (GameRules.DEMOLISH): mai il pieno
     // valore, o conquistare varrebbe più che costruire da zero.
-    //   Mercato → 2 uomini + 100 monete.  Nave → 1 uomo + 1 Legno.
-    // SOLO la Nave (barca): il Vascello (4000 monete, rotte lunghe §9.2) non si
-    // demolisce — recuperarne un decimo svaluterebbe l'investimento (regola
-    // dell'utente).
-    // Un bottone semplice (`actionButton`, lo stesso di "Schiera"/"Ritira"), non
-    // una tessera-icona: qui non c'è niente da confrontare o da tenere d'occhio
-    // per affordabilità, solo un'azione da un click.
+    // Bottoni semplici (`actionButton`, gli stessi di "Schiera"/"Ritira"), non
+    // tessere-icona: qui non c'è niente da confrontare o da tenere d'occhio per
+    // affordabilità, solo un'azione da un click. Conferma solo su quelli che
+    // costano caro (Fortezza, Veliero, Città) e sulle strade, che possono
+    // staccare la provincia dalla Capitale.
     function demolitionGroup(player, path) {
-        const mercato = R.countPiece(path, 'mercato') > 0;
-        const navi = R.engine.ships(path).filter(s => s.tipo === 'barca');
-        if (!mercato && !navi.length) return null;
+        const navi = R.engine.ships(path);
+        const strade = R.engine.roads().filter(r => r.a === path.id || r.b === path.id)
+            .map(r => (r.a === path.id ? r.b : r.a))
+            .map(id => R.engine.path(id))
+            .filter(p => p && R.engine.owner(p) === player.name);
+        const voci = [];
+        if (R.countPiece(path, 'mercato') > 0) voci.push({ tipo: 'mercato' });
+        if (R.countPiece(path, 'fortezza') > 0) voci.push({ tipo: 'fortezza', chiedi: true });
+        if (R.countPiece(path, 'citta') > 0) voci.push({ tipo: 'citta', chiedi: true });
+        navi.forEach(s => voci.push({ tipo: s.tipo, chiedi: s.tipo === 'vascello' }));
+        if (!voci.length && !strade.length) return null;
 
-        const g = group('Demolisci');
-        if (mercato) {
-            g.appendChild(actionButton('🔨 Demolisci il Mercato', '+2 uomini, +100 monete', null,
-                () => run(GA().destroyMarket(player, path.id))));
-        }
-        navi.forEach(s => {
-            g.appendChild(actionButton('🔨 Demolisci la Nave', '+1 uomo, +1 Legno', null,
-                () => run(GA().destroyShip(player, path.id, s.tipo))));
+        const g = group('Smantella');
+        voci.forEach(v => {
+            const nome = (GR().ITEM_THE && GR().ITEM_THE[v.tipo]) || v.tipo;
+            const reso = GR().demolishText(v.tipo);
+            g.appendChild(actionButton('🔨 Smantella ' + nome, reso, null, () => {
+                if (!v.chiedi) { run(GA().demolish(player, path.id, v.tipo)); return; }
+                R.confirm({
+                    title: 'Smantellare ' + nome + '?',
+                    text: nome.charAt(0).toUpperCase() + nome.slice(1) + ' di ' +
+                        R.provinceLabel(path) + ' sparisce per sempre. Recuperi ' + reso + '.',
+                    ok: '🔨 Smantella', tone: 'danger'
+                }, () => run(GA().demolish(player, path.id, v.tipo)));
+            }));
+        });
+        strade.forEach(p2 => {
+            g.appendChild(actionButton('🔨 Smantella la strada per ' + R.provinceLabel(p2),
+                GR().demolishText('strada'), null, () => {
+                    R.confirm({
+                        title: 'Smantellare la strada?',
+                        text: 'La strada fra ' + R.provinceLabel(path) + ' e ' + R.provinceLabel(p2) +
+                            ' sparisce.\nSenza di lei una provincia può restare staccata dalla Capitale e smettere di produrre.',
+                        ok: '🔨 Smantella', tone: 'danger'
+                    }, () => run(GA().destroyRoad(player, path.id, p2.id)));
+                }));
         });
         return g;
     }
@@ -7723,7 +7752,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const PAPA_CHAN = 'priv:' + PAPA;
 
     // Un regno MUSULMANO non si rivolge al Papa di sua iniziativa (regola
-    // dell'utente: Mori, Abbasidi, Selgiuchidi): il filo gli compare solo quando
+    // dell'utente: Mori, Persiani, Selgiuchidi): il filo gli compare solo quando
     // il Papa gli ha scritto, e da lì può rispondere. La fede è quella che pesa
     // sui patti (Bot.faithFamilyOf), così vale anche prima della Capitale.
     function papaReachable(me) {
@@ -8300,15 +8329,15 @@ document.addEventListener('DOMContentLoaded', () => {
     // Il motore scrive i fatti che l'IA può usare: le merci vere in magazzino, chi
     // ha attaccato chi. L'IA li dice con parole sue, non li inventa.
     const POPOLI = {
-        "Kievan Ru's": ['russ', 'rus', 'kiev', 'rutên', 'ruten'],
+        "Gran Ducato di Mosca": ['mosc', 'russ', 'rus', 'kiev', 'rutên', 'ruten'],
         'Regno di Francia': ['franc', 'franch'],
         'Regno di Inghilterra': ['ingles', 'inghil', 'angl'],
-        'Regno di Castiglia': ['castigl', 'spagn'],
+        'Impero di Spagna': ['castigl', 'spagn'],
         'Ducato di Polonia': ['polac', 'polon'],
         'Impero Bizantino': ['bizant', 'greci', 'costantinop'],
         'Ducato di Ungheria': ['ungher', 'magiar'],
         'Emirato dei Mori': ['mori', 'moro', 'saracen'],
-        'Califfato Abbaside': ['abbasid', 'arab', 'califf', 'bagdad', 'baghdad'],
+        'Impero Persiano': ['persian', 'persia', 'abbasid', 'arab', 'califf', 'bagdad', 'baghdad'],
         "Impero d'Etiopia": ['etiop', 'abissin'],
         'Sacro Romano Impero': ['tedesc', 'imperial', 'germani'],
         'Sultanato Selgiuchide': ['selgiuchid', 'turch'],

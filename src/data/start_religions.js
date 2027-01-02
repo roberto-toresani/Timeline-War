@@ -90,12 +90,24 @@ const RELIGIONS_START = {
     'Moscow': 'cristiani',
     'Volhynia': 'cristiani',
 
-    // --- Birmania/Yunnan: il blocco regionale dell'Asia centrale musulmana
-    // (Turkestan) sborda su queste coordinate. Sono le province di partenza
-    // del Regno di Ayutthaya (turno 35, js/events.js): buddhiste, non musulmane. ---
+    // --- Indocina: il Regno di Ayutthaya è BUDDHISTA (regola dell'utente,
+    // 2027-01-02). I blocchi regionali sbagliano due volte su queste coordinate:
+    // il Turkestan musulmano sborda su Birmania e Yunnan, l'India induista sul
+    // Siam. Qui stanno le province di partenza del regno (turno 35,
+    // js/events.js) e le sue mete (js/doctrines.js), così la sua Capitale — e
+    // quindi la fede di stato del regno — nasce e resta buddhista.
+    // ATTENZIONE: la chiave è l'ETICHETTA della mappa, non l'id SVG: 'Shan' (non
+    // 'Shan_States'), 'Chiang Mai' e 'Nakhon Ratchasima' con lo spazio. ---
     'Kachin': 'buddhisti',
     'Yunnan': 'buddhisti',
-    'Shan_States': 'buddhisti'
+    'Shan': 'buddhisti',
+    'Chiang Mai': 'buddhisti',
+    'Bangkok': 'buddhisti',
+    'Nakhon Ratchasima': 'buddhisti',
+    'Tenasserim': 'buddhisti',
+    'Burma': 'buddhisti',
+    'Pegu': 'buddhisti',
+    'Laos': 'buddhisti'
 };
 
 if (typeof window !== 'undefined') window.RELIGIONS_START = RELIGIONS_START;

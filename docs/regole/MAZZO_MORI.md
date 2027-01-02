@@ -1,6 +1,6 @@
 # Mazzo del single player — Emirato dei Mori (bozza 2026-12-09)
 
-Secondo mazzo, stesso stile della [Castiglia](MAZZO_CASTIGLIA.md). Regole in
+Secondo mazzo, stesso stile della [Spagna](MAZZO_SPAGNA.md). Regole in
 [OBIETTIVI_SOLO.md](OBIETTIVI_SOLO.md). Soglie **indicative**.
 
 - **Partenza**: Tunisia, Costantina, Orano. Tutt'intorno province **sunnite neutrali**

@@ -1,6 +1,6 @@
 # Mazzo del single player — Sacro Romano Impero (bozza 2026-12-09)
 
-Stile della [Castiglia](MAZZO_CASTIGLIA.md), regole in [OBIETTIVI_SOLO.md](OBIETTIVI_SOLO.md).
+Stile della [Spagna](MAZZO_SPAGNA.md), regole in [OBIETTIVI_SOLO.md](OBIETTIVI_SOLO.md).
 Cicli I–II scritti per intero; dal III Primario con soglie **ancora**, Secondario e Terziario generati.
 
 - **Partenza**: Anhalt, Sassonia, Franconia, nel cuore di una Germania cristiana e neutrale

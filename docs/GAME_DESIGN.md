@@ -371,12 +371,40 @@ dove indicato.
 - Capitale/Città/Fortezza si costruiscono su una **provincia controllata**; Strada/Nave
   collegano **due** province controllate.
 
+### 6.0 Smantellare un edificio **[REGOLA, utente 2027-01-02]**
+
+**Ogni** edificio si può smantellare, e **solo in fase Costruzioni**, nelle proprie province: è
+amministrazione, non un atto di guerra. Si recupera **un quarto scarso** del prezzo — mai il
+pieno valore, o conquistare (o disfare e rifare) varrebbe più che costruire.
+
+| Edificio | Recuperi |
+|---|---|
+| **Strada** | +1 uomo |
+| **Nave** | +1 uomo, +1 Legno |
+| **Mercato** | +2 uomini, +100 monete |
+| **Città** | +300 monete, +2 Argille |
+| **Fortezza** | +400 monete, +2 Pietre, +1 Legno |
+| **Veliero** | +500 monete, +3 Legni |
+
+- Gli **uomini** tornano sulla provincia fino al presidio massimo (§5): quelli che non ci
+  stanno si perdono.
+- La **Capitale** non si smantella: si **trasloca** (500 monete).
+- Serve anche a smettere di pagare la **manutenzione** di ciò che non rende più, a liberarsi
+  di un Mercato doppio preso al nemico e a togliere una Fortezza conquistata.
+- Una **strada** in meno può staccare una provincia dalla Capitale e fermarne la raccolta (§4).
+- Un **Mercato** che sparisce scioglie subito le rotte che vi facevano capolinea.
+
 ### 6.1 Migliorie civiche — Salute e Svago **[REGOLA]**
 
 Migliorie **una tantum** (non ripetibili) che alzano il **Benessere** (§8). Ogni categoria ha
 **5 migliorie, una per tipo di risorsa**; ognuna completata dà **+1 punto** al suo indice
-(max 5). Costo: **3 unità** della risorsa indicata (nient'altro). Si costruiscono **SULLA
-Capitale** — sono opere della città-capitale, non del regno: spostare la Capitale le **annulla**
+(max 5). Costo: una sola risorsa, **3 unità sulla Capitale** e **2 su una Città**
+(**[REGOLA, utente 2027-01-02]**: l'opera della capitale è la vetrina del regno, in provincia si
+fa con meno); nient'altro. La **manutenzione** (1 unità ogni 5 turni) e la **riattivazione** di
+una dormiente (1 unità) restano uguali ovunque, e le migliorie **non si smantellano** (§6.0).
+Si costruiscono **SULLA
+Capitale** — e, dal ciclo V (modello città), su ogni **Città** propria, dalla scheda del polo;
+sono opere della città, non del regno: spostare la Capitale le **annulla**
 (non è più la stessa città); conquistare una Capitale nemica le **eredita** (restano sulla
 provincia, come le altre costruzioni). Vivono in `data-welfare` sulla provincia; le costruisce
 `GameActions.buildWelfare`, le conta `popularityFactors` (app.js) leggendo la Capitale.
@@ -399,11 +427,14 @@ provincia, come le altre costruzioni). Vivono in `data-welfare` sulla provincia;
 | Sagra del grano | 3 Grano |
 | Fiera del bestiame | 3 Bestiame |
 
+I costi in tabella sono quelli della **Capitale**. Su una **Città** ognuna costa **2 unità**
+della stessa risorsa (`GameRules.welfareCost(key, suCitta)`).
+
 **Manutenzione [REGOLA, utente].** Ogni **5 turni globali** (sincronizzati: turni multipli di 5)
 ogni miglioria reclama un **contributo di 1 unità** della sua risorsa. È **auto-pagato dal
 magazzino** — nessuna micro-gestione: se la risorsa c'è, si scala. Se manca:
 - miglioria **attiva → dormiente**: smette di contare per il Benessere (§8) ma **resta in piedi**;
-- miglioria **dormiente → crollo**: viene rimossa, e per riaverla si **ricostruisce a prezzo pieno** (3).
+- miglioria **dormiente → crollo**: viene rimossa, e per riaverla si **ricostruisce a prezzo pieno** (3 sulla Capitale, 2 su una Città).
 
 Fra un prelievo e l'altro il giocatore ha i **5 turni** per procurare la risorsa (raccolta o
 commercio); una miglioria dormiente si **riattiva** pagando subito 1 unità (dalla sottosezione

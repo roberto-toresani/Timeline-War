@@ -1,6 +1,6 @@
 # Mazzo del single player — Regno di Inghilterra (bozza 2026-12-09)
 
-Stile della [Castiglia](MAZZO_CASTIGLIA.md), regole in [OBIETTIVI_SOLO.md](OBIETTIVI_SOLO.md).
+Stile della [Spagna](MAZZO_SPAGNA.md), regole in [OBIETTIVI_SOLO.md](OBIETTIVI_SOLO.md).
 Cicli I–II scritti per intero; dal III il Primario segue la traccia con soglie dallo stato
 (**ancore**), Secondario e Terziario si generano man mano e qui hanno solo i titoli.
 

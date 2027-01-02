@@ -67,7 +67,7 @@
     // "franco-spagnola", "unghero-germanica". Per ogni regno: la forma che fa
     // da PRIMO pezzo del composto e l'aggettivo femminile che lo CHIUDE.
     const ETNONIMI = {
-        'Califfato Abbaside':    ['arabo', 'araba'],
+        'Impero Persiano':       ['persiano', 'persiana'],
         'Ducato di Polonia':     ['polacco', 'polacca'],
         'Ducato di Ungheria':    ['unghero', 'ungherese'],
         'Emirato dei Mori':      ['moro', 'moresca'],
@@ -85,7 +85,7 @@
         'Regno di Ayutthaya':    ['siamo', 'siamese'],
         'Impero Cinese':         ['sino', 'cinese'],
         'Regno di Bulgaria':     ['bulgaro', 'bulgara'],
-        'Regno di Castiglia':    ['ispano', 'spagnola'],
+        'Impero di Spagna':      ['ispano', 'spagnola'],
         'Regno di Danimarca':    ['danese', 'danese'],
         'Regno di Francia':      ['franco', 'francese'],
         'Regno di Inghilterra':  ['anglo', 'inglese'],
@@ -95,7 +95,7 @@
         'Sacro Romano Impero':   ['germano', 'germanica'],
         'Sultanato Selgiuchide': ['turco', 'turca'],
         'Sultanato di Delhi':    ['indo', 'indiana'],
-        "Kievan Ru's":           ['russo', 'russa']
+        "Gran Ducato di Mosca":  ['russo', 'russa']
     };
     // Regno sconosciuto: l'ultima parola del nome, minuscola, per entrambi i pezzi.
     function etnonimo(nome) {

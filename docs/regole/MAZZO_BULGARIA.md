@@ -1,6 +1,6 @@
 # Mazzo del single player — Regno di Bulgaria (bozza 2026-12-09)
 
-Stile della [Castiglia](MAZZO_CASTIGLIA.md), regole in [OBIETTIVI_SOLO.md](OBIETTIVI_SOLO.md).
+Stile della [Spagna](MAZZO_SPAGNA.md), regole in [OBIETTIVI_SOLO.md](OBIETTIVI_SOLO.md).
 Dal XV secolo il mazzo è **storia possibile**: la Bulgaria che non cade sotto i Turchi.
 
 - **Nasce** al turno ~11 (data mobile): Moldavia, Bessarabia, Dobrugia, Valacchia. Il mazzo parte

@@ -2,7 +2,7 @@
 // arranca, uno che crolla — per dieci cicli, e stampa a ogni giro capitolo,
 // epoca, intensità e le tre soglie generate. Serve a tarare le curve senza
 // giocare cento turni. Riproduce le stesse regole di GameActions.closeCycle.
-// Uso:  node scripts/binari-sim.js "Regno di Castiglia"
+// Uso:  node scripts/binari-sim.js "Impero di Spagna"
 const O = require("../src/js/objectives.js");
 
 // L'ordine in cui un regno conquista: prima le regioni dei suoi capitoli, poi

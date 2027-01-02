@@ -9,7 +9,7 @@ Oggi la Popolarità è un numero per regno, misurato quasi tutto sulla Capitale 
 ## 1. Popolarità per città
 - **Sicurezza, Benessere e Tassa** si calcolano per ogni città (Capitale compresa), con la formula §8 di oggi: `(Difesa + Benessere + Tassa)/3 + grazia`, clamp 1-5, `roundRule`.
   - Difesa: nemici confinanti con *quella* città, soldati oltre i 5 *lì*, generale *lì*.
-  - Benessere: Sanità e Felicità (§6.1) costruite *su quella città*; **Migliorie civiche per città** (Sanità/Felicità, 3 unità di una risorsa, manutenzione 1 unità ogni 5 turni): si costruiscono su ogni polo — Capitale o Città — dalla scheda del polo; contano solo per il Benessere di quel polo (sconti/malcontento della Felicità restano della sola Capitale). Il bot costruisce la Felicità solo sulla Capitale, la Sanità anche nelle altre città. Varietà e cibo **locali**: contano le province collegate entro 3 passi dalla città (`cityZones`); **la Capitale è esclusa dal limite** (regola dell'utente 2026-12-24) e conta tutta la rete collegata del regno; una Concessione di Grano/Bestiame vale una provincia di cibo in più per la durata del donativo.
+  - Benessere: Sanità e Felicità (§6.1) costruite *su quella città*; **Migliorie civiche per città** (Sanità/Felicità, **2 unità** di una risorsa su una Città contro le **3** della Capitale — regola dell'utente 2027-01-02, `GameRules.WELFARE_COST_CITY`; manutenzione 1 unità ogni 5 turni ovunque, riattivazione 1, e non si smantellano): si costruiscono su ogni polo — Capitale o Città — dalla scheda del polo; contano solo per il Benessere di quel polo (sconti/malcontento della Felicità restano della sola Capitale). Il bot costruisce la Felicità solo sulla Capitale, la Sanità anche nelle altre città. Varietà e cibo **locali**: contano le province collegate entro 3 passi dalla città (`cityZones`); **la Capitale è esclusa dal limite** (regola dell'utente 2026-12-24) e conta tutta la rete collegata del regno; una Concessione di Grano/Bestiame vale una provincia di cibo in più per la durata del donativo.
   - Tassa: Leggera/Normale/Dura **per città**, parte da **Normale**.
 - **Popolarità del regno** = media delle città con la **Capitale ×2**, arrotondata con `roundRule`. Decide reclute e risorse come oggi.
 - **Grazia di insediamento** per ogni città nuova: stessa dei regni nuovi (`graceBonus`, `nato` = turno di fondazione): +2 turni 1-3, +1 turni 4-5, poi 0.
@@ -58,8 +58,10 @@ Quanto una città si sente parte del regno. Distinta dalla Popolarità (benesser
 - La Popolarità non fa ribellare direttamente: alimenta la Fedeltà (−1/+1).
 - Casi: Capitale spostata → grazia 2-3 turni; città conquistata → Fedeltà 1 per 2 turni poi base.
 
-## 4. Demolizione
-Si demolisce una Città (non la Capitale) e si ricevono **300 monete + 2 Argille** (la Città costa 800 monete, 3 Pietra, 2 Argille, 2 Bestiame: nessun exploit costruisci-demolisci). La provincia resta propria, gli uomini restano. Edifici sulla città persi.
+## 4. Smantellamento
+Si smantella una Città (non la Capitale) e si ricevono **300 monete + 2 Argille** (la Città costa 800 monete, 3 Pietra, 2 Argille, 2 Bestiame: nessun exploit costruisci-smantella). La provincia resta propria, gli uomini restano. Edifici sulla città persi.
+
+**Solo in fase `costruisci`** (regola dell'utente 2027-01-02), come ogni altro edificio: `demolishCity` passa da `GameActions.demolish(player, provId, 'citta')` e il rimborso sta nella tabella unica `GameRules.DEMOLISH.citta` (`Cities.DEMOLISH_REFUND` la rilegge). Non dipende più dal modello città: vale anche prima del turno 31. Nella plancia il comando sta sia nel piede della scheda città sia nel gruppo «Smantella» della cartella Costruisci. Il bot non demolisce più a inizio turno: lo fa `cityDemolish()` in fase costruzioni, sulle città che tasse e donativi non hanno salvato. Vedi `docs/regole/ATTACCHI_TRUPPE.md` § Smantellamento.
 
 ## 5. Produzione e specializzazione
 - **Raccolto invariato**: una provincia è collegata se una strada la unisce a Capitale o Città (`GameRules.connected`).

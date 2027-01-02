@@ -106,7 +106,7 @@
     ];
 
     // LA MARCIA SELGIUCHIDE (1080) — la missione dei Turchi, in tappe ordinate
-    // (regola dell'utente): sostenere gli Abbasidi nelle crociate, LIBERARE LA
+    // (regola dell'utente): sostenere i Persiani nelle crociate, LIBERARE LA
     // TERRA SANTA dai cristiani, poi puntare su COSTANTINOPOLI e di lì entrare in
     // Europa. I pesi dicono la priorità quando due strade sono aperte insieme: la
     // Terra Santa (8) viene prima della strada d'Anatolia (5), e Costantinopoli
@@ -215,7 +215,7 @@
             }
         },
         // 1080 — l'onda turca da oriente. Musulmani convinti: con cristiani e
-        // ortodossi non si tratta, si combatte. Con gli Abbasidi, che sono della
+        // ortodossi non si tratta, si combatte. Coi Persiani, che sono della
         // loro fede, ci si allea e si combatte al loro fianco nelle crociate —
         // l'alleanza vale anche come corridoio militare, quindi gli mandano uomini
         // al fronte come ogni alleato (§Diplomazia, sendReinforcements).
@@ -225,7 +225,7 @@
             bot: 'espansione',
             fede: 'musulmani',
             vietaFede: ['cristiani'],
-            amici: ['Califfato Abbaside'],
+            amici: ['Impero Persiano'],
             pattoAmico: 'alleanza',
             nemici: ['Impero Bizantino'],
             pesoNemici: 1.8,
@@ -282,13 +282,13 @@
             }
         },
 
-        // 1150 — nasce in mezzo alla lotta fra Castiglia e i Mori, e ne resta
+        // 1150 — nasce in mezzo alla lotta fra la Spagna e i Mori, e ne resta
         // fuori: non si espande via terra, si difende, commercia, e quando ha
         // scafi salpa per l'Africa e per l'oceano.
         'Regno di Portogallo': {
             bot: 'opportunista',     // carattere MERCANTE: scambi con tutti, nessuna guerra
             fede: 'cristiani',
-            amici: ['Regno di Castiglia'],
+            amici: ['Impero di Spagna'],
             pattoAmico: 'alleanza',
             // Coi Mori mai: la barriera di fede lo direbbe già, ma per il
             // Portogallo è dottrina, non prudenza.
@@ -301,8 +301,8 @@
                     'Le nostre caravelle andranno dove le carte finiscono.'
                 ],
                 generico: [
-                    'Castiglia, che la pace fra noi duri: c\'è oceano a sufficienza per entrambi.',
-                    'Il Portogallo onora i suoi debiti, Castiglia. Il mare ci renderà ricchi entrambi.'
+                    'Spagna, che la pace fra noi duri: c\'è oceano a sufficienza per entrambi.',
+                    'Il Portogallo onora i suoi debiti, Spagna. Il mare ci renderà ricchi entrambi.'
                 ],
                 conquista: ['Una nuova terra si apre a occidente. Dio lo vuole.'],
                 risposte: {
@@ -339,8 +339,8 @@
             mete: ['Bulgaria'],
             pesoMete: 5,
             soloMete: true,
-            amici: ['Impero Bizantino', "Kievan Ru's"],
-            pattiAmici: { "Kievan Ru's": 'alleanza', 'Impero Bizantino': 'nonBelligeranza' },
+            amici: ['Impero Bizantino', "Gran Ducato di Mosca"],
+            pattiAmici: { "Gran Ducato di Mosca": 'alleanza', 'Impero Bizantino': 'nonBelligeranza' },
             levaCiclo: 5,
             chat: {
                 nemico: [
@@ -520,7 +520,7 @@
             // è quella della MAGGIORANZA delle sue province, che cambia da sé man
             // mano che l'impero cambia forma (app.js, stateReligionOf).
             senzaFede: true,
-            nemici: ['Kievan Ru\'s', 'Ducato di Ungheria', 'Ducato di Polonia'],
+            nemici: ['Gran Ducato di Mosca', 'Ducato di Ungheria', 'Ducato di Polonia'],
             pesoNemici: 1.8,
             marcia: MARCIA_MONGOLA,
             // L'Orda NON ha voci proattive (né `nemico` né `meta`): resta il

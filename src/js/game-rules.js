@@ -61,13 +61,18 @@
     };
 
     // MIGLIORIE CIVICHE (§6.1): Sanità e Felicità. Una tantum, si costruiscono
-    // SULLA CAPITALE e alzano il Benessere (§8): ogni miglioria completata vale
-    // +1 punto al suo indice (max 5, uno per tipo di risorsa). Costano 3 unità
-    // della risorsa indicata e nient'altro. Sono legate alla CITTÀ-capitale, non
-    // al regno: spostare la Capitale le annulla (non è più la stessa città),
-    // conquistarla le regala al vincitore (restano sulla provincia, come le
-    // costruzioni). Vivono in data-welfare sulla provincia, un posto solo.
-    const WELFARE_COST = 3;
+    // sulla CAPITALE e (dal ciclo V) sulle CITTÀ, e alzano il Benessere (§8): ogni
+    // miglioria completata vale +1 punto al suo indice (max 5, uno per tipo di
+    // risorsa). Costano una sola risorsa e nient'altro: **3 unità sulla Capitale,
+    // 2 su una Città** (regola dell'utente 2027-01-02) — la Capitale è la vetrina
+    // del regno e la sua opera pubblica costa di più; in provincia si fa con meno.
+    // La manutenzione resta 1 unità ogni 5 turni per tutte, e riattivarne una
+    // dormiente costa sempre 1. Sono legate alla CITTÀ, non al regno: spostare la
+    // Capitale le annulla (non è più la stessa città), conquistarla le regala al
+    // vincitore (restano sulla provincia, come le costruzioni). Vivono in
+    // data-welfare sulla provincia, un posto solo.
+    const WELFARE_COST = 3;           // sulla Capitale
+    const WELFARE_COST_CITY = 2;      // su una Città
     const WELFARE = {
         sanita: {
             label: 'Sanità', icon: '⚕',
@@ -106,10 +111,11 @@
 
     function welfareInfo(key) { return WELFARE_INDEX[key] || null; }
     function welfareCategory(key) { const i = WELFARE_INDEX[key]; return i ? i.cat : null; }
-    function welfareCost(key) {
+    // `suCitta`: la miglioria sorge su una Città e non sulla Capitale — 2 invece di 3.
+    function welfareCost(key, suCitta) {
         const i = WELFARE_INDEX[key];
         if (!i) return null;
-        const c = {}; c[i.res] = WELFARE_COST; return c;
+        const c = {}; c[i.res] = suCitta ? WELFARE_COST_CITY : WELFARE_COST; return c;
     }
     function welfareLabel(key) { const i = WELFARE_INDEX[key]; return i ? i.label : key; }
     // Quante migliorie di una categoria sono nella lista di chiavi costruite.
@@ -322,7 +328,7 @@
         return Math.min(NEUTRAL_MAX, n);
     }
 
-    // LA CATENA DI BLOCCO DEL SINGLE PLAYER (regola dell'utente). Mori, Abbasidi
+    // LA CATENA DI BLOCCO DEL SINGLE PLAYER (regola dell'utente). Mori, Persiani
     // e Rus' hanno davanti Africa, Asia centrale e Siberia vuote: senza un argine
     // si allargano senza limiti e vincono quasi tutte le partite simulate. Una
     // catena di terre di nessuno parte con 5 uomini invece di 2 e frena la prima
@@ -630,6 +636,50 @@
         generale: 'Generale', mercenario: 'Mercenario', guarnigione: 'Guarnigione',
         cavaliere: 'Cavaliere', spia: 'Spia'
     };
+
+    // Articolo e genere, per le frasi dello smantellamento ("il Mercato", "la Nave").
+    const ITEM_THE = {
+        strada: 'la Strada', barca: 'la Nave', capitale: 'la Capitale', citta: 'la Città',
+        fortezza: 'la Fortezza', vascello: 'il Veliero', mercato: 'il Mercato'
+    };
+
+    // SMANTELLAMENTO (regola dell'utente 2027-01-02): OGNI edificio si può
+    // smantellare, e SOLO in fase Costruzioni. Si recupera un quarto scarso del
+    // prezzo — mai il pieno valore, o conquistare (o disfare e rifare) varrebbe
+    // più che costruire da zero. `uomini` sono soldati che tornano sulla
+    // provincia, fino al presidio massimo (§5).
+    // La CAPITALE non c'è: non è un edificio fra gli altri, è il regno stesso
+    // (raccolta, Popolarità, tasse). Si SPOSTA, non si butta giù.
+    const DEMOLISH = {
+        strada:   { uomini: 1 },
+        barca:    { uomini: 1, legno: 1 },
+        mercato:  { uomini: 2, monete: 100 },
+        citta:    { monete: 300, argilla: 2 },
+        fortezza: { monete: 400, pietra: 2, legno: 1 },
+        vascello: { monete: 500, legno: 3 }
+    };
+    // Plurale delle risorse nei rimborsi: "+2 Pietre", "+2 Argille".
+    const RES_PLURAL = { pietra: 'Pietre', legno: 'Legni', argilla: 'Argille', grano: 'Grano', bestiame: 'Bestiame' };
+
+    function demolishRefund(tipo) {
+        const r = DEMOLISH[tipo];
+        return r ? Object.assign({}, r) : null;
+    }
+    // "+1 uomo, +1 Legno" — la stessa riga sul bottone e nel messaggio d'esito.
+    // Accetta il tipo (il rimborso di listino) o un rimborso già fatto, perché
+    // gli uomini davvero recuperati possono essere meno (provincia al completo).
+    function demolishText(tipo) {
+        const r = (tipo && typeof tipo === 'object') ? tipo : DEMOLISH[tipo];
+        if (!r) return '';
+        const out = [];
+        if (r.uomini) out.push('+' + r.uomini + (r.uomini === 1 ? ' uomo' : ' uomini'));
+        if (r.monete) out.push('+' + r.monete + ' monete');
+        RES.forEach(k => {
+            if (!r[k]) return;
+            out.push('+' + r[k] + ' ' + (r[k] === 1 ? (RES_LABEL[k] || k) : (RES_PLURAL[k] || RES_LABEL[k] || k)));
+        });
+        return out.join(', ');
+    }
 
     // Testo leggibile di un costo: "500 monete + 5 soldati", "1 Pietra + 1 soldato".
     function formatCost(cost) {
@@ -1193,9 +1243,10 @@
         CEDI_MS, turnUsedMs,
         TURN_DEADLINE_MS, TURN_TZ, turnActiveMs, turnTimeLeft, isTurnQuietTime, turnClockStart, turnDelivered,
         RES, RES_LABEL, ITEM_LABEL, COSTS, EFFECTS, TAX_INCOME,
+        ITEM_THE, DEMOLISH, demolishRefund, demolishText,
         BUILDABLE_ON_PROVINCE, RECRUITABLE, TEMPORARY, MIN_GARRISON, mercShare, troopsLeaving, casualtySplit,
         UNLOCK_TURN, unlockTurn, isUnlocked, unlockLabel,
-        WELFARE, WELFARE_COST, WELFARE_INDEX,
+        WELFARE, WELFARE_COST, WELFARE_COST_CITY, WELFARE_INDEX,
         welfareInfo, welfareCategory, welfareCost, welfareLabel, welfareCount,
         NEUTRAL_START, NEUTRAL_EVERY, NEUTRAL_STEP, NEUTRAL_MAX, neutralGarrison, CONQUEST_BOUNTY, PRESTIGE_CAPITAL, PRESTIGE_CITY, PRESTIGE_CAPITAL_LOST,
         FAR_UNTIL_TURN, FAR_GARRISON_LATE, ORIENT_FROM_TURN, ORIENT_GARRISON_FROM, isFarProvince, farZone,

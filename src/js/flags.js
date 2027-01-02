@@ -188,7 +188,7 @@
         'Regno di Francia': function () {        // d'azzurro, tre gigli d'oro
             return field(T.azure) + fleur(9, 9, 0.8, T.orCh) + fleur(15, 9, 0.8, T.orCh) + fleur(12, 18.5, 0.8, T.orCh);
         },
-        'Regno di Castiglia': function () {      // di rosso, castello d'oro
+        'Impero di Spagna': function () {      // di rosso, castello d'oro
             return field(T.gules) + castle(12, 15, 1.08, T.orCh);
         },
         "Impero d'Etiopia": function () {        // tricolore verde, oro, rosso; stella d'azzurro
@@ -206,7 +206,7 @@
         'Ducato di Polonia': function () {       // di rosso, aquila d'argento
             return field(T.gules) + eagleDisplayed(T.argent, 1);
         },
-        "Kievan Ru's": function () {             // d'azzurro, tridente d'oro
+        "Gran Ducato di Mosca": function () {             // d'azzurro, tridente d'oro
             return field(T.azure) + trident(12, 13.5, 1.15, T.orCh);
         },
         'Impero Bizantino': function () {        // di rosso, croce d'oro accantonata da 4 "B"
@@ -225,7 +225,7 @@
             }
             return bars;
         },
-        'Califfato Abbaside': function () {      // vessillo nero (al-Musawwada), bordo e tratto d'oro
+        'Impero Persiano': function () {      // vessillo nero (al-Musawwada), bordo e tratto d'oro
             return field(T.sable) +
                 '<rect x="3.4" y="3.4" width="17.2" height="21" fill="none" stroke="' + T.orCh + '" stroke-width="0.9"/>' +
                 '<rect x="10.9" y="7" width="2.2" height="13" fill="' + T.orCh + '"/>' +

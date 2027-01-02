@@ -3,7 +3,7 @@
 ## Costruzione Mercato
 - Sblocca la banca 2:1 e le carovane verso altri regni.
 - **Incompatibilità**: Mercato e Fortezza non possono coesistere nella stessa provincia.
-- Demolizione Mercato: rimane con 2 uomini + 100 monete rimborso.
+- Smantellamento Mercato (fase `costruisci`): rimane con 2 uomini + 100 monete di rimborso. Ogni edificio si smantella → `docs/regole/ATTACCHI_TRUPPE.md` § Smantellamento.
 
 ## Quando si commercia [REGOLA, utente 2026-11-26]
 - Banca e proposte ai regni si usano in **tutto il proprio turno, in qualunque fase** (schiera, costruisci,

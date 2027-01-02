@@ -61,10 +61,26 @@
 - **Conquista in superiorità** (regola dell'utente 2026-12-08): razzia vinta → la neutrale di partenza resta intatta, la provincia presa riceve attaccanti − 1 (= `spendableTroops`), a prescindere dalle perdite. Razzia respinta → gli attaccanti partiti cadono.
 - **Lazio e Umbria** (terre del Papa, `GameRules.isPapalNeutral`) non razziano mai.
 
-## Demolizione
-- Mercato → rimane con 2 uomini + 100 monete di rimborso.
-- Nave → rimane con 1 uomo + 1 Legno.
-- **Mai demolire il Vascello** (non è implementato, non ha path di demolizione).
+## Smantellamento
+**Ogni edificio si smantella, e SOLO in fase `costruisci`** (regola dell'utente 2027-01-02), nelle proprie province. Unico mutatore: `GameActions.demolish(player, provId, tipo)`; la strada ha il suo, `GameActions.destroyRoad(player, aId, bId)` (due capi). `destroyMarket`, `destroyShip` e `demolishCity` restano come alias e passano di lì.
+
+Rimborsi — tabella unica `GameRules.DEMOLISH`, testo pronto con `GameRules.demolishText(tipo)`:
+
+| Edificio | Recupero |
+|---|---|
+| Strada | +1 uomo |
+| Nave (`barca`) | +1 uomo, +1 Legno |
+| Mercato | +2 uomini, +100 monete |
+| Città (`citta`) | +300 monete, +2 Argille |
+| Fortezza | +400 monete, +2 Pietre, +1 Legno |
+| Veliero (`vascello`) | +500 monete, +3 Legni |
+
+- Circa un quarto del prezzo: mai il pieno valore, o conquistare (o disfare e rifare) varrebbe più che costruire.
+- Gli **uomini** tornano sulla provincia fino al presidio massimo (`roomFor`): quelli che non ci stanno si perdono.
+- **La Capitale non si smantella**: si trasloca (`moveCapital`).
+- La Città non dipende più dal modello città: si smantella anche prima del turno 31. `clearCityTraces` porta via migliorie civiche, voce dormiente della città e scheda (`player.citta[id]`).
+- Ogni smantellamento chiama `pruneDeadRoutes()`: un Mercato o una nave in meno può aver tolto un capolinea.
+- Le strutture **dormienti** non vanno ripulite a mano: `dormantList()` conta quante ne restano di quel tipo e butta le voci in più.
 
 ## Schieramento libere / obbligatorie
 - Reclute libere: distribuite a piacere nelle province del regno.

@@ -243,7 +243,7 @@
     //  `titoli` (dal ciclo III): i nomi per Secondario e Terziario generati.
     // ============================================================
     const MAZZI = {
-        'Regno di Castiglia': {
+        'Impero di Spagna': {
             1: {
                 tema: 'Le taifas',
                 primari: [
@@ -692,15 +692,15 @@
     const CASA = {
         'Regno di Inghilterra': ['BRITISH'],
         'Regno di Francia': ['FRANCIA', 'MED_FR', 'NORMANDY_FR'],
-        'Regno di Castiglia': ['IBERIA'],
+        'Impero di Spagna': ['IBERIA'],
         'Regno di Portogallo': ['IBERIA'],
         'Emirato dei Mori': ['MAGHREB', 'NORDAFRICA', 'ANDALUS', 'SAHEL'],
         'Sacro Romano Impero': ['GERMANIA', 'AUSTRIA_EST', 'RENO'],
         'Ducato di Polonia': ['POLONIA', 'BALTICO'],
-        "Kievan Ru's": ['RUTENIA', 'RUS_NORD', 'EST_RUSSO'],
+        "Gran Ducato di Mosca": ['RUTENIA', 'RUS_NORD', 'EST_RUSSO'],
         'Ducato di Ungheria': ['PANNONIA', 'DALMAZIA_HU'],
         'Impero Bizantino': ['GREECE', 'ANATOLIA', 'BALCANI'],
-        'Califfato Abbaside': ['MESOPOTAMIA', 'PERSIA_OVEST', 'ARABIA_INTERA', 'LEVANT', 'HOLY_LAND'],
+        'Impero Persiano': ['MESOPOTAMIA', 'PERSIA_OVEST', 'ARABIA_INTERA', 'LEVANT', 'HOLY_LAND'],
         'Sultanato Selgiuchide': ['PERSIA', 'MESOPOTAMIA', 'CAUCASO', 'ANATOLIA'],
         'Regno di Bulgaria': ['BALCANI']
     };

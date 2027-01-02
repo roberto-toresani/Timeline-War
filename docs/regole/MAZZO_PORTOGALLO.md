@@ -1,6 +1,6 @@
 # Mazzo del single player — Regno di Portogallo (bozza 2026-12-09)
 
-Stile della [Castiglia](MAZZO_CASTIGLIA.md), regole in [OBIETTIVI_SOLO.md](OBIETTIVI_SOLO.md).
+Stile della [Spagna](MAZZO_SPAGNA.md), regole in [OBIETTIVI_SOLO.md](OBIETTIVI_SOLO.md).
 
 - **Nasce** al turno ~11 (data mobile): Beira, Estremadura, Alentejo (sunnita), con 2.000
   monete e 3 Legno in magazzino. Il mazzo parte dal **secolo XII (ciclo II)**; cicli II–III

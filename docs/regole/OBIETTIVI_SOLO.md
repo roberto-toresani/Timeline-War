@@ -207,10 +207,10 @@ fisse per mappa). **Vicina** = a 0–2 passi e non nel cuore di un altro regno; 
 | Francia | Legno, Pietra, Bestiame | Argilla (Lorena), Grano (Toledo) | — |
 | Sacro Romano Impero | Legno, Grano, Bestiame, Pietra | Argilla (Lorena) | — |
 | Polonia | Legno, Pietra, Bestiame, Argilla | Grano (Valacchia) | — |
-| Kievan Rus' | Pietra, Bestiame, Grano, Legno | Argilla (Kiev) | — |
+| Gran Ducato di Mosca | Pietra, Bestiame, Grano, Legno | Argilla (Kiev) | — |
 | Ungheria | tutte e 5 | — | — |
 | Bisanzio | Bestiame, Legno, Pietra | Grano (Valacchia, Libano), Argilla (Urmia) | — |
-| Califfato Abbaside | Argilla, Pietra, Grano, Bestiame | — | **Legno** |
+| Impero Persiano | Argilla, Pietra, Grano, Bestiame | — | **Legno** |
 | Selgiuchidi | Argilla, Bestiame, Pietra, Grano | — | **Legno** |
 | Portogallo | Argilla | Pietra (è la Castiglia), Grano (Toledo), Bestiame | **Legno** (parte con 3 in magazzino) |
 | Bulgaria | tutte e 5 | — | — |
@@ -238,7 +238,7 @@ fisse per mappa). **Vicina** = a 0–2 passi e non nel cuore di un altro regno; 
 
 ## Esempi di mazzi (bozza 2026-12-09, rev. coi tre gradini)
 
-**Mazzi completi (8 secoli): [Castiglia](MAZZO_CASTIGLIA.md) (stile approvato), [Mori](MAZZO_MORI.md), [Inghilterra](MAZZO_INGHILTERRA.md), [Francia](MAZZO_FRANCIA.md), [Sacro Romano Impero](MAZZO_SRI.md), [Polonia](MAZZO_POLONIA.md), [Kievan Rus'](MAZZO_RUS.md), [Ungheria](MAZZO_UNGHERIA.md), [Bisanzio](MAZZO_BISANZIO.md), [Abbasidi](MAZZO_ABBASIDI.md), [Selgiuchidi](MAZZO_SELGIUCHIDI.md), [Portogallo](MAZZO_PORTOGALLO.md), [Bulgaria](MAZZO_BULGARIA.md). Tutti e 13 scritti (bozza).**
+**Mazzi completi (8 secoli): [Spagna](MAZZO_SPAGNA.md) (stile approvato), [Mori](MAZZO_MORI.md), [Inghilterra](MAZZO_INGHILTERRA.md), [Francia](MAZZO_FRANCIA.md), [Sacro Romano Impero](MAZZO_SRI.md), [Polonia](MAZZO_POLONIA.md), [Gran Ducato di Mosca](MAZZO_MOSCA.md), [Ungheria](MAZZO_UNGHERIA.md), [Bisanzio](MAZZO_BISANZIO.md), [Persia](MAZZO_PERSIA.md), [Selgiuchidi](MAZZO_SELGIUCHIDI.md), [Portogallo](MAZZO_PORTOGALLO.md), [Bulgaria](MAZZO_BULGARIA.md). Tutti e 13 scritti (bozza).**
 
 Le soglie sono **indicative**: in partita le regola il calibratore sulla fatica.
 Fra parentesi i template di `objectives.js`; **NUOVO** = template da scrivere.
@@ -268,7 +268,7 @@ Terziari: *Il Danegeld* (800 monete in cassa), *Il mercato di Londra* (un Mercat
 Secondari: *La macchina del fisco* (Popolarità 3 con tassa normale), *Le vie imperiali* (N uomini su N province di confine).
 Terziari: *La Crisobolla* (un Mercato in una provincia costiera), *Il solido d'oro* (tesoro in cassa).
 
-### Regno di Castiglia — secolo XIII (1200–1299), ciclo III
+### Impero di Spagna — secolo XIII (1200–1299), ciclo III
 
 | mira (Primario) | storia | richiesta | sfida |
 |---|---|---|---|

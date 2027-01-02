@@ -56,7 +56,7 @@
     // Coste mediterranee, per regione (raggiungibili dal regno interessato).
     const MED_FR = new Set(['Provence', 'Languedoc', 'Rhone']);        // Francia → crociata
     const ADRIATIC = new Set(['Croatia', 'Dalmatia', 'Istria']);      // Ungheria → Adriatico
-    const LEVANT = new Set(['Lebanon', 'Syria', 'Palestine']);         // Abbasidi → Levante
+    const LEVANT = new Set(['Lebanon', 'Syria', 'Palestine']);         // Persia → Levante
     // Ciclo II: la costa francese dove sbarca l'Inghilterra (Impero angioino).
     // I Bassi Paesi francesi (Artois, la Fiandra rimasta alla corona) stanno qui
     // fra Piccardia e Fiandre: sono suolo di Francia sia per l'attacco inglese
@@ -66,7 +66,7 @@
     const GREECE = new Set(['Thessalia', 'Attica', 'Peloponnese', 'Crete', 'Albania', 'Northern_Thrace']);
     // Ciclo II: l'Egitto, meta dell'espansione dei Mori verso est.
     const EGYPT = new Set(['Matruh', 'Lower_Egypt', 'Upper_Egypt', 'Middle_Egypt', 'Egyptian_Desert']);
-    // Ciclo II: le isole del Mediterraneo occidentale, meta navale di Castiglia.
+    // Ciclo II: le isole del Mediterraneo occidentale, meta navale di Spagna.
     const ISLANDS = new Set(['Sicily', 'Sardinia']);
     // Ciclo II: le province di Terra Santa prese dai crociati (Francia/Bisanzio), da riconquistare.
     const HOLY_LAND = new Set(['Palestine', 'Aleppo', 'Lebanon', 'Syria']);
@@ -139,38 +139,38 @@
     const RUS_NORD = new Set(['Novgorod', 'Moscow', 'Tver', 'Pskov', 'Smolensk', 'Ryazan']);
     // La Rutenia contesa fra Polonia e Rus' (Bielorussia + Ucraina): le terre che
     // le due corone si strappano a vicenda. La usano Polonia C7 ("Verso la Russia",
-    // trabocca a est in RUS_NORD) e Kievan Rus' C6 ("L'invasione d'Europa",
+    // trabocca a est in RUS_NORD) e Gran Ducato di Mosca C6 ("L'invasione d'Europa",
     // trabocca a ovest in POLONIA). Scalabile: un elenco fisso Kiev/Mogilev nasceva
     // già compiuto per chi le teneva.
     const RUTENIA = new Set(['Kiev', 'Chernihiv', 'Mogilev', 'Minsk', 'Brest', 'Volhynia']);
-    // La finestra sul Baltico di Pietro il Grande (Kievan Rus' C8): Ingria e
+    // La finestra sul Baltico di Pietro il Grande (Gran Ducato di Mosca C8): Ingria e
     // Carelia più le province baltiche estoni-livoni. Trabocca verso il Baltico
     // prussiano (BALTICO).
     const BALTICO_NORD = new Set(['Ingria', 'East_Karelia', 'Talinn', 'Tartu', 'Riga']);
     const EST_RUSSO = new Set(['Kazan', 'Astrakhan', 'Ural', 'Uralsk', 'Perm', 'Tartaria']);
-    // Il Caucaso (Kievan Rus' C5, "Le terre orientali armate"): la discesa verso il
+    // Il Caucaso (Gran Ducato di Mosca C5, "Le terre orientali armate"): la discesa verso il
     // Caucaso e la Transcaucasia. Scalabile, non l'elenco fisso Stavropol/Dagestan;
     // trabocca in Persia (le guerre russo-persiane) per chi lo tiene tutto.
     const CAUCASO = new Set(['Stavropol', 'Dagestan', 'Kuban', 'Georgia', 'Azerbaijan', 'Armenia']);
-    // La Siberia (Kievan Rus', capitolo VII): non è nel foglio delle regioni
+    // La Siberia (Gran Ducato di Mosca, capitolo VII): non è nel foglio delle regioni
     // originali — la marcia di Yermak, id verificati sulla mappa.
     const SIBERIA = new Set(['Krasnoyarsk', 'Buryatia', 'Irkutsk', 'Tomsk', 'Trans_Baikal',
         'Sakhalin', 'Chukotka', 'Kamchatka', 'Amur']);
     const MESOPOTAMIA = new Set(['Baghdad', 'Basra', 'Mosul']);
     const PERSIA = new Set(['Isfahan', 'Fars', 'Khorasan', 'Persian_Kurdistan', 'Irakajemi', 'Tabriz', 'Urmia']);
-    // La Persia spezzata in due frontiere per i secondari abbasidi (C2/C3), così
+    // La Persia spezzata in due frontiere per i secondari persiani (C2/C3), così
     // non sono l'elenco fisso Isfahan/Irakajemi e Semnan/Khorasan che nasceva già
     // compiuto. OVEST (le marche occidentali, C2) trabocca a EST; EST (l'altopiano
     // orientale, C3) è l'ultima frontiera. Il full PERSIA resta al C4 (ab4-2).
     const PERSIA_OVEST = new Set(['Isfahan', 'Irakajemi', 'Persian_Kurdistan', 'Tabriz', 'Urmia']);
     const PERSIA_EST = new Set(['Semnan', 'Khorasan', 'Kerman', 'Mazandaran', 'Fars']);
     // La penisola arabica: le tre province della penisola sulla mappa (Nejd,
-    // Yemen, Oman). Usata da Abbasidi (C4/C5) e Mori (C5).
+    // Yemen, Oman). Usata da Persia (C4/C5) e Mori (C5).
     const ARABIA = new Set(['Nejd', 'Yemen', 'Oman']);
     // Baltico orientale (Sacro Romano Impero C4): «una provincia baltica tra
     // Tallin, Tartu, Riga e Courland» — possederne almeno una.
     const BALTICO_EST = new Set(['Talinn', 'Tartu', 'Riga', 'Courland']);
-    // La via del Baltico (Kievan Rus' C3, obiettivo terziario — regola dell'utente):
+    // La via del Baltico (Gran Ducato di Mosca C3, obiettivo terziario — regola dell'utente):
     // sul Baltico vale QUALSIASI delle cinque, non solo la costa prussiana. Set a
     // sé per non toccare BALTICO, usato da altri obiettivi.
     const BALTICO_RUS = new Set(['Talinn', 'Tartu', 'Riga', 'Courland', 'East_Prussia']);
@@ -189,7 +189,7 @@
     // Hudavendigar, il cui ormeggio sta a nord del Bosforo.
     const MED_BIZ = new Set(['Western_Thrace', 'Macedonia', 'Thessalia', 'Attica', 'Peloponnese',
         'Crete', 'Albania', 'Aydin', 'Konya', 'Adana']);
-    // Africa centro-orientale (Abbasidi C5, richiesta dell'utente): il Corno
+    // Africa centro-orientale (Persia C5, richiesta dell'utente): il Corno
     // d'Africa e la costa swahili — Eritrea, Somalia, Kenya e dintorni.
     const AFRICA_CE = new Set(['Eritrea', 'Somaliland', 'Kenya', 'Zanzibar', 'Tanganyika', 'Mocambique', 'Uganda']);
     // Africa sub-sahariana, Maghreb ESCLUSO (Francia C8, richiesta dell'utente:
@@ -243,7 +243,7 @@
     const GIAPPONE_ISOLE = new Set(['Kyushu', 'Chubu', 'Kanto', 'Tohoku']);
     const COREA_SUD = new Set(['Busan', 'Yangho', 'Seoul']);
     const CINA_NORD = new Set(['Henan', 'Shandong', 'Xian', 'Nanjing']);
-    // Ciclo V (docs/CICLO5_RICERCA.md): le steppe del Caspio degli Abbasidi e
+    // Ciclo V (docs/CICLO5_RICERCA.md): le steppe del Caspio della Persia e
     // «il continente» della guerra dei Cent'Anni — Francia, Paesi Bassi, Germania.
     const STEPPE_CASPIO = new Set(['Turkmenia', 'Khiva', 'Uralsk', 'Merz']);
     const CONTINENTE = new Set(['Picardy', 'Normandy', 'Orleans', 'French_Low_Countries', 'Champagne',
@@ -518,7 +518,7 @@
         },
         // Nessuna provincia di una REGIONE è della famiglia di fede indicata,
         // chiunque la tenga (terre di nessuno comprese): «non ci devono essere
-        // province musulmane in Iberia» (Castiglia C2, regola dell'utente).
+        // province musulmane in Iberia» (Spagna C2, regola dell'utente).
         // Booleano come `mercato`: 1 = regione libera, 0 = no.
         // Nessuna provincia di una REGIONE è di un REGNO preciso, chiunque altro
         // la tenga: «scaccia l'inglese dal continente» (Francia C5). Booleano.
@@ -684,7 +684,7 @@
     //  non mette sulla mappa (Ottomani, Ilkhanato, Timuridi): al più danno il
     //  NOME a un capitolo, mai la sua condizione di vittoria.
     const BINARI = {
-        'Regno di Castiglia': [
+        'Impero di Spagna': [
             { ciclo: 1, epoca: '1000-1099', tema: 'La Reconquista comincia', voci: [
                 { id: 'ca1', tipo: 'espansione', titolo: 'Reconquista',
                   tmpl: 'regione', arg: { set: 'ANDALUS' },
@@ -724,7 +724,7 @@
             ] },
             // Ciclo III — Las Navas de Tolosa (1212) e la grande avanzata di
             // Ferdinando III: Córdoba 1236, Siviglia 1248. Le città riconquistate
-            // si ripopolano; la frontiera con Granada si presidia; la Castiglia
+            // si ripopolano; la frontiera con Granada si presidia; la Spagna
             // affaccia sull'Atlantico (Cádiz, 1262). Obiettivi FISSI (utente).
             { ciclo: 3, epoca: '1200-1299', tema: 'Las Navas de Tolosa', voci: [
                 { id: 'ca3-1', tipo: 'crescita', titolo: 'Castiglia e Aragona', fisso: true,
@@ -1003,7 +1003,7 @@
                   check: n => `province ≥ ${n}` }
             ] },
             // Ciclo VIII — le colonie: la Nuova Francia e le Antille, la stessa
-            // corsa al Nuovo Mondo dell'Inghilterra e della Castiglia.
+            // corsa al Nuovo Mondo dell'Inghilterra e della Spagna.
             { ciclo: 8, epoca: '1700-1799', tema: 'Le colonie', voci: [
                 // Richiesta dell'utente: la parte "Africa" è il set AFRICA
                 // subsahariano (Maghreb ESCLUSO), non più INDIE.
@@ -1724,7 +1724,7 @@
                   check: n => `Popolarità ≥ ${n}` }
             ] }
         ],
-        'Kievan Ru\'s': [
+        'Gran Ducato di Mosca': [
             { ciclo: 1, epoca: '1000-1099', tema: 'Le terre della Rus’', voci: [
                 { id: 'ru1', tipo: 'espansione', titolo: 'Le terre della Rus’',
                   tmpl: 'provCount', arg: {},
@@ -2248,7 +2248,7 @@
                   check: n => `turni a tassazione dura ≥ ${n}` }
             ] }
         ],
-        'Califfato Abbaside': [
+        'Impero Persiano': [
             { ciclo: 1, epoca: '1000-1099', tema: 'Sbocco sul Mediterraneo', voci: [
                 { id: 'ab1', tipo: 'espansione', titolo: 'Sbocco sul Mediterraneo',
                   tmpl: 'provincia', arg: { id: 'Syria' },
@@ -2582,7 +2582,7 @@
                   check: n => `migliorie di Sanità sulla Capitale ≥ ${n}` }
             ] },
             // Ciclo V — l'avanzata in Anatolia: dai beylik all'impero (scelta dell'utente 2026-12-14).
-            // Oggi ne tiene 3 su 9 (Trabzon, Erzurum, Diyarbakir); il resto è bizantino e abbaside.
+            // Oggi ne tiene 3 su 9 (Trabzon, Erzurum, Diyarbakir); il resto è bizantino e persiano.
             // Voci FISSE (docs/CICLO5_RICERCA.md).
             { ciclo: 5, epoca: '1400-1499', tema: 'La conquista dell’Anatolia', voci: [
                 { id: 'se5-1', tipo: 'espansione', titolo: 'I beylik d’Anatolia', fisso: true,
@@ -3096,7 +3096,7 @@
         if (!cap) return null;
         const intensita = INTENSITA.indexOf(opts.intensita) >= 0 ? opts.intensita : 'avanzare';
         // `nDa(ctx)` (facoltativa): le ancore di una voce che dipendono da com'è
-        // andato il ciclo PRIMA (Abbasidi C2: 4 tipi, 3 se il Terziario del ciclo
+        // andato il ciclo PRIMA (Persia C2: 4 tipi, 3 se il Terziario del ciclo
         // I è mancato). Si risolve qui, con lo stesso ctx della calibrazione.
         const voci = voicesOf(cap, ctx).map(v => withOverflow(v, ctx)).map(v => {
             if (typeof v.nDa !== 'function' || !ctx) return v;

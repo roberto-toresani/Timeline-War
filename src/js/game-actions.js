@@ -2445,63 +2445,103 @@
             Object.assign({ prov: provId }, fondazione ? { fondazione } : null));
     }
 
-    // ---------- DEMOLIZIONE (regola dell'utente) ----------
-    // Giustifica l'invasione di una provincia con un Mercato o una nave quando ne
-    // hai già uno tuo: altrimenti l'insediamento preso è morto (Mercato duplicato,
-    // §Mercato) o inutile. Si demolisce e si recupera QUALCOSA — mai il pieno
-    // valore, altrimenti conquistare varrebbe più che costruire da zero:
-    //   Mercato → 2 uomini + 100 monete.  Nave/Vascello → 1 uomo + 1 Legno.
-    // Solo in fase 'costruisci' (come ogni altra voce di questa fase) e solo
-    // sulle proprie province — non è un atto di guerra, è amministrazione.
-    function destroyMarket(player, provId) {
+    // ---------- SMANTELLAMENTO (regola dell'utente) ----------
+    // OGNI edificio si smantella — Strada, Nave, Veliero, Mercato, Città,
+    // Fortezza — e SOLO in fase Costruzioni (regola dell'utente 2027-01-02):
+    // non è un atto di guerra, è amministrazione, e si decide nel momento in cui
+    // si decide cosa costruire.
+    // Giustifica prendere una provincia con un Mercato o una nave che già hai:
+    // invece di restare un insediamento morto (duplicato, §Mercato) lo si disfa e
+    // si recupera QUALCOSA — un quarto scarso del prezzo (GameRules.DEMOLISH),
+    // mai il pieno valore, o conquistare varrebbe più che costruire da zero.
+    // Serve anche a smettere di pagare la manutenzione (§Manutenzione) di una
+    // struttura che non rende più e a liberarsi di una Fortezza presa al nemico.
+    // La CAPITALE no: non è un edificio fra gli altri, è il regno (raccolta,
+    // Popolarità, tasse). Si SPOSTA (moveCapital), non si butta giù.
+    function demolish(player, provId, tipo) {
         const turnErr = requirePhase(player, 'costruisci'); if (turnErr) return turnErr;
+        if (tipo === 'capitale') {
+            return fail('La Capitale non si smantella: è il cuore del regno. Semmai si trasloca.');
+        }
+        if (tipo === 'strada') return fail('La strada si smantella dai suoi due capi: indica le due province.');
+        const rimborso = GR().demolishRefund(tipo);
+        if (!rimborso) return fail('Non è un edificio che si possa smantellare.');
         const path = E().path(provId);
         if (!path) return fail('Provincia sconosciuta.');
-        if (E().owner(path) !== player.name) return fail('Puoi demolire solo nelle tue province.');
-        if (E().countPiece(path, 'mercato') <= 0) return fail('Qui non c\'è nessun Mercato da demolire.');
+        if (E().owner(path) !== player.name) return fail('Puoi smantellare solo nelle tue province.');
 
-        // Il presidio massimo (§5/pieceMax) non si scavalca: se la provincia è già
-        // al completo di soldati, gli uomini recuperati che non ci stanno si perdono.
-        const n = Math.min(2, roomFor(path));
-        E().addPiece(path, 'mercato', -1);
+        // La Capitale è un pezzo a sé: su quella provincia non c'è nessuna Città
+        // da buttare giù, e il giocatore che ci prova merita di sentirselo dire.
+        if (tipo === 'citta' && E().countPiece(path, 'capitale') > 0) {
+            return fail('Qui c\'è la Capitale, non una Città: la Capitale non si smantella, si trasloca.');
+        }
+        const ilTipo = (GR().ITEM_THE && GR().ITEM_THE[tipo]) || structureLabel(tipo);
+        const nave = (tipo === 'barca' || tipo === 'vascello');
+        if (nave) {
+            if (!E().ships(path).some(s => s.tipo === tipo)) {
+                return fail('Qui non c\'è ' + ilTipo + ' da smantellare.');
+            }
+        } else if (E().countPiece(path, tipo) <= 0) {
+            return fail('Qui non c\'è ' + ilTipo + ' da smantellare.');
+        }
+
+        // Via la struttura, poi il rimborso. Il presidio massimo (§5/pieceMax) non
+        // si scavalca: se la provincia è già al completo di soldati, gli uomini
+        // recuperati che non ci stanno si perdono. Le strutture DORMIENTI non
+        // hanno bisogno di pulizia a mano: dormantList() conta quante ce ne sono
+        // ancora di quel tipo e butta le voci in più.
+        if (nave) E().removeShip(path, tipo);
+        else E().addPiece(path, tipo, -1);
+        if (tipo === 'citta') clearCityTraces(player, path, provId);
+
+        const n = Math.min(rimborso.uomini || 0, roomFor(path));
         if (n > 0) { E().addPiece(path, 'soldato', n); E().setArmyColor(path, player.color); }
-        player.monete = (player.monete || 0) + 100;
+        player.monete = (player.monete || 0) + (rimborso.monete || 0);
+        GR().RES.forEach(k => { if (rimborso[k]) player.scorte[k] = (player.scorte[k] || 0) + rimborso[k]; });
+        // Un Mercato o una nave in meno può aver tolto il capolinea a una rotta
+        // (commerciale o navale): si sciolgono subito, non a fine giro.
         pruneDeadRoutes();
 
         E().redrawProvince(path);
         E().refresh();
         E().save();
-        return done('Mercato demolito in ' + R().provinceLabel(path) + ': +100 monete' +
-            (n > 0 ? ' e +' + n + (n === 1 ? ' uomo.' : ' uomini.')
-                   : ' (nessun uomo: la provincia è già al completo).'),
+        const o = /^il /.test(ilTipo) ? 'o' : 'a';
+        const reso = GR().demolishText(Object.assign({}, rimborso, { uomini: n }));
+        return done('Smantellat' + o + ' ' + ilTipo + ' in ' + R().provinceLabel(path) + ': ' + reso +
+            ((rimborso.uomini || 0) > n ? ' (gli uomini non ci stanno: la provincia è al completo).' : '.'),
             { prov: provId });
     }
 
-    // Solo la Nave (barca): il Vascello costa 4000 monete e serve alle rotte
-    // lunghe (§9.2) — recuperarne un decimo con la stessa leva della Nave
-    // svaluterebbe l'investimento. Non si demolisce.
-    function destroyShip(player, provId, tipo) {
+    // La STRADA si smantella dai due capi, come si costruisce (§6): torna l'uomo
+    // che l'ha aperta, la Pietra resta nel fondo stradale. Si fa soprattutto per
+    // smettere di pagarne la manutenzione (1 Pietra ogni 4 strade) — attenzione:
+    // una strada in meno può staccare una provincia dalla Capitale e fermarne la
+    // raccolta (§4).
+    function destroyRoad(player, aId, bId) {
         const turnErr = requirePhase(player, 'costruisci'); if (turnErr) return turnErr;
-        if (tipo !== 'barca') return fail('Solo la Nave si demolisce, non il Vascello.');
-        const path = E().path(provId);
-        if (!path) return fail('Provincia sconosciuta.');
-        if (E().owner(path) !== player.name) return fail('Puoi demolire solo nelle tue province.');
-        if (!E().ships(path).some(s => s.tipo === tipo)) {
-            return fail('Qui non c\'è nessuna nave da demolire.');
+        const A = E().path(aId), B = E().path(bId);
+        if (!A || !B) return fail('Provincia sconosciuta.');
+        if (E().owner(A) !== player.name || E().owner(B) !== player.name) {
+            return fail('Puoi smantellare solo le strade fra due province che possiedi.');
         }
+        if (!E().hasRoad(aId, bId)) return fail('Fra queste due province non c\'è nessuna strada.');
 
-        const n = Math.min(1, roomFor(path));
-        E().removeShip(path, tipo);
-        if (n > 0) { E().addPiece(path, 'soldato', n); E().setArmyColor(path, player.color); }
-        player.scorte.legno = (player.scorte.legno || 0) + 1;
+        E().removeRoad(aId, bId);
+        const n = Math.min((GR().demolishRefund('strada') || {}).uomini || 0, roomFor(A));
+        if (n > 0) { E().addPiece(A, 'soldato', n); E().setArmyColor(A, player.color); }
 
-        E().redrawProvince(path);
+        E().redrawRoads();
+        E().redrawProvince(A);
         E().refresh();
         E().save();
-        return done('Nave demolita in ' + R().provinceLabel(path) +
-            ': +1 Legno' + (n > 0 ? ' e +1 uomo.' : ' (nessun uomo: la provincia è già al completo).'),
-            { prov: provId });
+        return done('Smantellata la strada fra ' + R().provinceLabel(A) + ' e ' + R().provinceLabel(B) +
+            (n > 0 ? ': +1 uomo.' : '.'), { prov: aId, prov2: bId });
     }
+
+    // Vecchi nomi, tenuti per la console e per i salvataggi dei comandi: passano
+    // tutti da demolish(), unico posto dove un edificio viene giù.
+    function destroyMarket(player, provId) { return demolish(player, provId, 'mercato'); }
+    function destroyShip(player, provId, tipo) { return demolish(player, provId, tipo); }
 
     // MIGLIORIE CIVICHE (§6.1): Sanità/Felicità. Si costruiscono SULLA Capitale,
     // costano 3 unità di una risorsa e alzano il Benessere (§8). Vivono in
@@ -2512,16 +2552,21 @@
     // Dal ciclo V (modello città) si costruiscono anche su una CITTÀ: `provId` indica il
     // polo (Capitale o Città propria); senza, resta la Capitale. Ogni polo ha le sue
     // migliorie e la sua manutenzione; i prezzi della Felicità seguono solo la Capitale.
+    // Su una Città costano 2 unità invece di 3 (regola dell'utente 2027-01-02): la
+    // Capitale è la vetrina del regno, in provincia si fa con meno. Manutenzione e
+    // riattivazione restano 1 ovunque.
     function buildWelfare(player, key, provId) {
         const turnErr = requirePhase(player, 'costruisci'); if (turnErr) return turnErr;
         const info = GR().welfareInfo(key);
         if (!info) return fail('Miglioria sconosciuta.');
         let cap = R().getCapitalPathFor(player);
         if (!cap) return fail('Le migliorie civiche si costruiscono sulla Capitale: prima costruiscine una.');
+        let suCitta = false;
         if (provId && provId !== cap.id) {
             if (!cityModelOn()) return fail('Le migliorie civiche, per ora, si costruiscono solo sulla Capitale.');
             const c = cityOf(player, provId); if (c.err) return c.err;
             cap = c.path;
+            suCitta = true;
         }
         const esistente = E().welfare(cap).find(e => e.key === key);
 
@@ -2544,7 +2589,7 @@
         // Festa — né sconto né malus (passano da welfareCost, non da costFor):
         // scontare l'unico tipo lo azzererebbe, e rincararle creerebbe un
         // circolo vizioso (per uscire dallo scontento costruisci Felicità).
-        const cost = GR().welfareCost(key);
+        const cost = GR().welfareCost(key, suCitta);
         // Non costano soldati: il presidio minimo non c'entra (soldiersHere = 0).
         const afford = GR().canAfford(player, cost, 0);
         if (!afford.ok) return fail('Non puoi permettertelo: ' + GR().missingText(afford.missing) + '.');
@@ -3899,24 +3944,24 @@
             R().provinceLabel(path) + '.', { prov: provId, tassazione: livello });
     }
 
-    function demolishCity(player, provId) {
-        const turnErr = requireTurn(player); if (turnErr) return turnErr;
-        if (!cityModelOn()) return fail('La demolizione non è attiva in questa partita.');
-        const { path, err } = cityOf(player, provId); if (err) return err;
-        const ok = CT().demolish({ capitale: E().countPiece(path, 'capitale') > 0 });
-        if (!ok.ok) return fail(ok.motivo);
-        E().addPiece(path, 'citta', -1);
-        // Gli edifici della città (migliorie civiche, dormienti) se ne vanno con lei.
+    // Quel che la Città si porta dietro quando viene giù: le migliorie civiche
+    // costruite su di lei, la sua voce di struttura dormiente e la sua scheda
+    // (tassa, donativi, specializzazione). Le dormienti di ALTRO tipo nella stessa
+    // provincia restano: un Mercato che non ha pagato non si sveglia da sé.
+    function clearCityTraces(player, path, provId) {
         if (E().welfare(path).length) E().setWelfare(path, []);
-        if (Array.isArray(player.dormienti)) player.dormienti = player.dormienti.filter(d => !d || d.prov !== provId);
-        player.monete += ok.rimborso.monete || 0;
-        Object.keys(ok.rimborso).forEach(k => { if (k !== 'monete') player.scorte[k] = (player.scorte[k] || 0) + ok.rimborso[k]; });
+        if (Array.isArray(player.dormienti)) {
+            player.dormienti = player.dormienti.filter(d => !d || d.prov !== provId || d.tipo !== 'citta');
+        }
         if (player.citta) delete player.citta[provId];
-        E().redrawProvince(path);
-        E().refresh();
-        E().save();
-        return done('Città demolita in ' + R().provinceLabel(path) + ': +' + ok.rimborso.monete +
-            ' monete e +' + ok.rimborso.argilla + ' Argille.', { prov: provId });
+    }
+
+    // La Città è un edificio come gli altri: la demolizione passa da demolish(),
+    // che la fa SOLO in fase Costruzioni (regola dell'utente 2027-01-02) e la
+    // paga dalla tabella unica (GameRules.DEMOLISH.citta). Non dipende più dal
+    // modello città: anche prima del turno di partenza una Città si può disfare.
+    function demolishCity(player, provId) {
+        return demolish(player, provId, 'citta');
     }
 
     function specializeCity(player, provId, risorsa) {
@@ -7734,7 +7779,7 @@
         // alleato su un fronte che lui ti ha APERTO (mostra fronte), raggiungibili
         // per catena di terra attraverso territorio AMICO (tuo + alleati), anche se
         // NON confinano con la partenza. Es.: Bulgaria da Banat fino ad Aktobe sul
-        // fronte mongolo di Kievan Rus. A distanza si manda SOLO il corpo (resta
+        // fronte mongolo di Gran Ducato di Mosca. A distanza si manda SOLO il corpo (resta
         // tuo, lo comandi tu), non il rinforzo-che-fonde.
         corpsFrontTargets(player, fromId).forEach(id => {
             if (recs.has(id)) return;              // adiacente: già gestito sopra
@@ -8978,7 +9023,7 @@
         applyDecree,
         deploy, deployBound, deployAllBound, undeploy, deployKnight,
         build, buildWelfare, maintainWelfare, welfareHubs, buildRoad, moveCapital, resolveCapital, recruit, attack, attackTargets,
-        destroyMarket, destroyShip,
+        demolish, destroyRoad, destroyMarket, destroyShip,
         // MAGAZZINO E MANUTENZIONE (docs/regole/RISORSE_ECONOMIA.md)
         giftsFor, claimGift,
         upgradeWarehouse, payUpkeep, payTroopGrain, upkeepPreview, upkeepForecast, warehouseCapOf, applyWarehouseCap,
@@ -9103,8 +9148,11 @@
         buildWelfare:  (a) => ({ az: 'felicita', cosa: a[1] }),
         buildRoad:     (a) => ({ az: 'strada', p: a[1], p2: a[2] }),
         recruit:       (a) => ({ az: 'recluta', p: a[1], cosa: a[2] }),
+        demolish:      (a) => ({ az: 'demolisci', p: a[1], cosa: a[2] }),
+        destroyRoad:   (a) => ({ az: 'demolisci-strada', p: a[1], p2: a[2] }),
         destroyMarket: (a) => ({ az: 'demolisci', p: a[1], cosa: 'mercato' }),
         destroyShip:   (a) => ({ az: 'demolisci', p: a[1], cosa: a[2] }),
+        demolishCity:  (a) => ({ az: 'demolisci', p: a[1], cosa: 'citta' }),
         moveCapital:   (a) => ({ az: 'sposta-capitale', p: a[1] }),
         upgradeWarehouse: () => ({ az: 'magazzino' }),
         payUpkeep:     () => ({ az: 'manutenzione' }),

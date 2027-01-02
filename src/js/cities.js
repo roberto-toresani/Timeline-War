@@ -30,7 +30,11 @@
     const DONATIVO_BONUS = 1;
     const DONATIVO_CAP = 2;              // non si impila oltre +2
 
-    const DEMOLISH_REFUND = { monete: 300, argilla: 2 };   // la Città ne costa 800 + 3P + 2A + 2B
+    // Il rimborso vero sta nella tabella unica dello smantellamento
+    // (GameRules.DEMOLISH.citta): qui si rilegge, così i due non divergono.
+    // Il valore in coda serve solo ai test che caricano cities.js da solo.
+    const DEMOLISH_REFUND = (root.GameRules && root.GameRules.DEMOLISH && root.GameRules.DEMOLISH.citta) ||
+        { monete: 300, argilla: 2 };   // la Città ne costa 800 + 3P + 2A + 2B
     const SPEC_RADIUS = 3;               // passi dalla città alla risorsa
     const SPEC_YIELD = 1;                // +1 a turno
     const CYCLE_TURNS = 10;              // un ciclo = 10 turni (1 turno = 1 decennio)

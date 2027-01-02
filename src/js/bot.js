@@ -163,7 +163,7 @@
     // Mercanti giocano da Equilibrati. Si decide alla LETTURA, non alla partenza:
     // così vale anche per le partite già cominciate. Online non cambia niente, e
     // restano com'erano i regni di contorno e i popoli d'America.
-    const SUPER = ['Regno di Francia', 'Sacro Romano Impero', "Kievan Ru's", 'Sultanato Selgiuchide'];
+    const SUPER = ['Regno di Francia', 'Sacro Romano Impero', "Gran Ducato di Mosca", 'Sultanato Selgiuchide'];
     const MERCANTI = ['Regno di Portogallo'];
     function inSolitaria() { return !!(R().solo && R().solo()) && !root.__simBotVecchi; }
     function isSuper(player) { return !!player && SUPER.indexOf(player.name) >= 0 && inSolitaria(); }
@@ -286,7 +286,7 @@
     const DEFENSE_CAP = 12;     // nessuna provincia pretende più uomini di così
     const BETRAY_RELUCTANCE = 0.6;  // §Diplomazia: pedaggio fisso sullo score di un tradimento
     // DOTTRINA: quanto si sconta l'attacco a un AMICO storico (Selgiuchidi e
-    // Abbasidi, i due regni nordici). Più caro di un tradimento: un patto si
+    // Persiani, i due regni nordici). Più caro di un tradimento: un patto si
     // rompe per un buon bottino, un'amicizia di sangue no.
     const FRIEND_DISCOUNT = 0.25;
     const FRIEND_TOLL = 0.8;
@@ -1239,7 +1239,7 @@
         // Il costo in uomini si paga con quelli OLTRE il presidio della provincia
         // (`mobili`: oltre il minimo del §5 E oltre quel che il confine richiede,
         // holdFloor), non oltre il solo minimo. Bug dei Mongoli (turno 32): il
-        // Mercato a Merz, 5 uomini davanti ai 7 degli Abbasidi, ne pagò 3 e lasciò
+        // Mercato a Merz, 5 uomini davanti ai 7 dei Persiani, ne pagò 3 e lasciò
         // quel confine a 2.
         if (serve) {
             const paganti = prov.filter(p => p.mobili >= serve);
@@ -1832,7 +1832,7 @@
     // I TRE STADI del rapporto fra un popolo d'America e un regno d'oltremare
     // (regola dell'utente, 2027-01-02): prima ospiti, poi sospetti, poi nemici.
     // A deciderlo è quello che si vede sulla mappa — quanta America tiene e
-    // quanti colpi ha dato ai popoli — non un umore sorteggiato. Così Castiglia,
+    // quanti colpi ha dato ai popoli — non un umore sorteggiato. Così la Spagna,
     // che in pochi turni si prende il Centro America, se li ritrova contro per
     // quello che ha fatto, non perché era scritto da qualche parte.
     function quadroAmerica(player, e) {
@@ -1850,7 +1850,7 @@
         // un'offesa, prendere le nostre lo è. Così l'arco resta quello vero —
         // prima ospiti (e li si adula, e gli si chiede aiuto contro il rivale),
         // poi sospetti, nemici quando allungano le mani su di noi. La soglia di
-        // 14 province in America è alta apposta: al turno 47 Castiglia ne aveva
+        // 14 province in America è alta apposta: al turno 47 la Spagna ne aveva
         // una decina e i Maya dovevano ancora corteggiarla.
         const stadio = (suNoi || nostre || colpi >= 3) ? 'ostile'
             : (colpi >= 1 || sue >= 14) ? 'diffidente' : 'amichevole';
@@ -2130,7 +2130,8 @@
     }
     // Le migliorie di Sanità per le ALTRE città, con le sole eccedenze: prima la
     // città più vicina alla soglia, che è quella che smette prima di sanguinare.
-    // Una dormiente si riattiva (costa 1). Ritorna [{ key, prov }].
+    // Una dormiente si riattiva (costa 1). Fuori dalla Capitale una miglioria nuova
+    // costa 2 e non 3 (WELFARE_COST_CITY, utente 2027-01-02). Ritorna [{ key, prov }].
     function cityHealthPlan(player, st) {
         if (!st || !st.cap || !GA().cityModelOn || !GA().cityModelOn()) return [];
         const idx = GR().WELFARE_INDEX;
@@ -2145,7 +2146,7 @@
                 const stato = {};
                 E().welfare(x.p).forEach(e => { stato[e.key] = e; });
                 Object.keys(idx).filter(k => idx[k].cat === 'sanita' && !(stato[k] && !stato[k].dormant))
-                    .map(k => ({ k, res: idx[k].res, costo: stato[k] ? 1 : GR().WELFARE_COST }))
+                    .map(k => ({ k, res: idx[k].res, costo: stato[k] ? 1 : GR().WELFARE_COST_CITY }))
                     .sort((a, b) => a.costo - b.costo || (scorte[b.res] || 0) - (scorte[a.res] || 0))
                     .forEach(c => {
                         if (x.n >= GR().HEALTH_SAFE || out.length >= WELFARE_PER_TURN) return;
@@ -3049,7 +3050,7 @@
                 // meccanismo del tradimento, ma con un pedaggio più caro, così
                 // solo un bottino enorme lo giustifica. L'eccezione è una META:
                 // è per la Finlandia che Norvegia e Svezia si guarderanno male,
-                // e per Aleppo che i Selgiuchidi passeranno sugli Abbasidi.
+                // e per Aleppo che i Selgiuchidi passeranno sui Persiani.
                 if (doc && DOC().isFriend(doc, t.owner) && !DOC().isMeta(doc, t.id)) {
                     score = score * FRIEND_DISCOUNT - FRIEND_TOLL;
                     if (score <= 0) return;
@@ -3617,9 +3618,9 @@
         return (!a || !b) ? true : a === b;
     }
     // Un'amicizia di dottrina basta che la dichiari UNA delle due parti: la
-    // Castiglia non ha dottrina, ma il Portogallo la nomina amica, e deve poter
-    // firmare con lei anche se agli occhi di Castiglia è solo un vicino debole
-    // (regola dell'utente: "i portoghesi accetteranno patti con la Castiglia").
+    // La Spagna non ha dottrina, ma il Portogallo la nomina amica, e deve poter
+    // firmare con lei anche se agli occhi della Spagna è solo un vicino debole
+    // (regola dell'utente: "i portoghesi accetteranno patti con la Spagna").
     function isDoctrineFriend(player, other) {
         if (!DOC() || !player || !other) return false;
         return DOC().isFriend(doctrineOf(player), other.name) ||
@@ -3709,8 +3710,8 @@
 
     // Un solo araldo per turno, e solo per due ragioni.
     //   L'AMICO DI DOTTRINA: l'unico patto che un regno cerca senza esservi
-    //   costretto (i Selgiuchidi si alleano con gli Abbasidi, il Portogallo firma
-    //   la non belligeranza con la Castiglia).
+    //   costretto (i Selgiuchidi si alleano coi Persiani, il Portogallo firma
+    //   la non belligeranza con la Spagna).
     //   LA PAURA: un fronte dove il vicino è nettamente più forte di noi. Non "un
     //   vicino armato" — uno che ci schiaccia: la pace si compra quando serve, se
     //   no si combatte.
@@ -4691,6 +4692,21 @@
         return best;
     }
 
+    // Le città che nemmeno tasse e donativi hanno salvato: la rivolta scatta al
+    // prossimo inizio turno e si porta via la provincia e gli uomini. Smantellarle
+    // salva almeno quelli (+300 monete, +2 Argille). Gira in FASE COSTRUZIONI,
+    // l'unica in cui un edificio si può smantellare.
+    function* cityDemolish(player) {
+        const rep = GA().cityReport(player);
+        if (!rep) return;
+        const perse = rep.list.filter(c => !c.capitale && c.fedelta.totale <= 2 &&
+            !c.fedelta.assestamento && c.basso >= 2);
+        for (const c of perse) {
+            const r = GA().demolishCity(player, c.id);
+            if (r && r.ok) yield r;
+        }
+    }
+
     function* cityPlan(player, s, st, og) {
         let rep = GA().cityReport(player);
         if (!rep) return;
@@ -4725,11 +4741,11 @@
                 rep = GA().cityReport(player) || rep;
                 c = rep.list.find(x => x.id === c0.id);
             }
-            // Ultima spiaggia: la rivolta scatta al prossimo inizio turno e nulla la ferma.
-            if (c && c.fedelta.totale <= 2 && c.basso >= 2) {
-                const r = GA().demolishCity(player, c.id);
-                if (r && r.ok) { yield r; rep = GA().cityReport(player) || rep; }
-            }
+            // Ultima spiaggia: la rivolta scatta al prossimo inizio turno e nulla la
+            // ferma. Ma lo smantellamento è una voce di FASE COSTRUZIONI (regola
+            // dell'utente 2027-01-02) e qui siamo ancora prima dello schieramento:
+            // se ne occupa cityDemolish(), più avanti nel turno, sulle città che
+            // tasse e donativi non hanno salvato.
         }
         // 3. Specializzazione: se la città non ne ha, prende la risorsa di cui il
         //    regno è più scarso fra quelle collegate a lei.
@@ -4804,6 +4820,12 @@
         yield* advanceTo(player, 'costruisci');
 
         // --- FASE 2 · costruzioni ---
+        // Le città spacciate vengono giù per prime: il rimborso entra in cassa
+        // prima che il resto della fase decida cosa comprare.
+        if (GA().phaseOf(player) === 'costruisci' && GA().cityModelOn && GA().cityModelOn()) {
+            yield* cityDemolish(player);
+            st = popState(player, s, og);
+        }
         // ROTTE NAVALI per prime: dopo la banca (2:1) e i cantieri non resterebbe
         // merce da vendere, e la rotta paga meglio della banca.
         if (GA().phaseOf(player) === 'costruisci') {

@@ -93,7 +93,7 @@ Regola dell'utente: «tutti i regni devono essere agguerriti, espandersi e conqu
 
 **Caratteri** (`strategyKey` in `bot.js`, a entrambi i livelli, anche nelle partite già iniziate):
 - Portogallo: Mercante, l'unico.
-- Francia, Sacro Romano Impero, Kievan Ru's, Selgiuchidi: super espansivi. Base Equilibrata; al Difficile soglia 67%, 8 attacchi, 6 mercenari a turno, 1 patto.
+- Francia, Sacro Romano Impero, Gran Ducato di Mosca, Selgiuchidi: super espansivi. Base Equilibrata; al Difficile soglia 67%, 8 attacchi, 6 mercenari a turno, 1 patto.
 - Gli altri: Equilibrato o Guerrafondaio. Nessun Chiuso.
 - Fuori dalla regola: Etiopia, Mali, popoli d'America.
 

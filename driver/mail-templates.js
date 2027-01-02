@@ -3,7 +3,7 @@
 // ------------------------------------------------------------
 // Regola dell'utente ("uno per regno, curato a mano"). L'oggetto e il corpo
 // della mail cambiano col regno: gli inglesi non ricevono la stessa formula
-// degli Abbasidi. Un regno che non è in tabella riceve `_default` — succede
+// dei persiani. Un regno che non è in tabella riceve `_default` — succede
 // per i regni d'evento (Selgiuchidi, Portogallo, Bulgaria, Norvegia, Svezia,
 // Orda) e per una mappa iniziale col regno rinominato.
 //
@@ -207,10 +207,10 @@ const TEMPLATES = {
 'È il vostro turno (' + ctx.turnLabel + ').'
     },
 
-    'Regno di Castiglia': {
+    'Impero di Spagna': {
         subject: (ctx) => 'Vostra Grazia, la Reconquista non aspetta — turno ' + ctx.turnLabel,
         body: (ctx) =>
-'Vostra Grazia di Castiglia,\n\n' +
+'Vostra Grazia di Spagna,\n\n' +
 'A sud brilla Al-Andalus; a est cavalca l’Aragona; il Portogallo si affaccia\n' +
 'sull’oceano. La Reconquista è un’opera di generazioni, ma comincia adesso,\n' +
 'un feudo per volta. Granada cadrà — quando l’avrete circondata.\n' +
@@ -218,10 +218,10 @@ const TEMPLATES = {
 'È il vostro turno (' + ctx.turnLabel + ').'
     },
 
-    'Kievan Ru\'s': {
-        subject: (ctx) => 'Principe, la Rus\' vi chiama — turno ' + ctx.turnLabel,
+    'Gran Ducato di Mosca': {
+        subject: (ctx) => 'Gran Principe, la Rus\' vi chiama — turno ' + ctx.turnLabel,
         body: (ctx) =>
-'Principe di Kiev,\n\n' +
+'Gran Principe di Mosca,\n\n' +
 'Le foreste stanno mute, ma dalla steppa a oriente si leva sempre polvere.\n' +
 'Volga, Dnepr, Don: tre fiumi, tre fronti. Fortificate le vie, tenetevi\n' +
 'stretti i boiari, e non guardate mai una sola direzione per troppo tempo.\n' +
@@ -263,10 +263,10 @@ const TEMPLATES = {
 'È il vostro turno (' + ctx.turnLabel + ').'
     },
 
-    'Califfato Abbaside': {
-        subject: (ctx) => 'Califfo, la casa dell\'Islam vi ascolta — turno ' + ctx.turnLabel,
+    'Impero Persiano': {
+        subject: (ctx) => 'Sovrano di Persia, la casa dell\'Islam vi ascolta — turno ' + ctx.turnLabel,
         body: (ctx) =>
-'O Califfo di Baghdad,\n\n' +
+'O Sovrano di Persia,\n\n' +
 'Alla Casa della Sapienza si accende ancora la lampada. Ma dai monti dell\'Iran\n' +
 'i Turchi Selgiuchidi si affacciano sulla Mesopotamia, e a occidente i Franchi\n' +
 'preparano la loro guerra santa. Che la vostra spada sia salda quanto la\n' +

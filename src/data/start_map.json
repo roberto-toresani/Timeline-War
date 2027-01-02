@@ -7,7 +7,7 @@
     },
     {
       "id": 2,
-      "name": "Califfato Abbaside",
+      "name": "Impero Persiano",
       "color": "#3cb44b"
     },
     {
@@ -22,12 +22,12 @@
     },
     {
       "id": 5,
-      "name": "Regno di Castiglia",
+      "name": "Impero di Spagna",
       "color": "#f58231"
     },
     {
       "id": 6,
-      "name": "Kievan Ru's",
+      "name": "Gran Ducato di Mosca",
       "color": "#911eb4"
     },
     {
@@ -57,14 +57,14 @@
     }
   ],
   "provinces": {
-    "Ryazan": "Kievan Ru's",
+    "Ryazan": "Gran Ducato di Mosca",
     "Home_Counties": "Regno di Inghilterra",
     "East_Anglia": "Regno di Inghilterra",
     "Maine_Anjou": "Regno di Francia",
     "Eastern_Thrace": "Impero Bizantino",
     "Western_Thrace": "Impero Bizantino",
     "Hudavendigar": "Impero Bizantino",
-    "Baghdad": "Califfato Abbaside",
+    "Baghdad": "Impero Persiano",
     "Tunisia": "Emirato dei Mori",
     "Midlands": "Regno di Inghilterra",
     "Anhalt": "Sacro Romano Impero",
@@ -74,15 +74,15 @@
     "Central_Hungary": "Ducato di Ungheria",
     "Auvergne_Limousin": "Regno di Francia",
     "Delvidek": "Ducato di Ungheria",
-    "Asturias": "Regno di Castiglia",
-    "Navarra": "Regno di Castiglia",
-    "Castile": "Regno di Castiglia",
+    "Asturias": "Impero di Spagna",
+    "Navarra": "Impero di Spagna",
+    "Castile": "Impero di Spagna",
     "Constantine": "Emirato dei Mori",
     "Oran": "Emirato dei Mori",
-    "Luristan": "Califfato Abbaside",
-    "Basra": "Califfato Abbaside",
-    "Tver": "Kievan Ru's",
-    "Moscow": "Kievan Ru's",
+    "Luristan": "Impero Persiano",
+    "Basra": "Impero Persiano",
+    "Tver": "Gran Ducato di Mosca",
+    "Moscow": "Gran Ducato di Mosca",
     "Mazovia": "Ducato di Polonia",
     "Greater_Poland": "Ducato di Polonia",
     "Lesser_Poland": "Ducato di Polonia",

@@ -106,23 +106,23 @@
             nota: 'Il regno si fa di pietra.'
         },
 
-        // LA CASA DELLA SAPIENZA. La prima Città degli Abbasidi: Baghdad, la
+        // LA CASA DELLA SAPIENZA. La prima Città dell'Impero Persiano: Baghdad, la
         // capitale del sapere. Gruppo 'citta' (condiviso con la generica).
         {
-            id: 'casa-sapienza', regni: ['Califfato Abbaside'], gruppo: 'citta',
+            id: 'casa-sapienza', regni: ['Impero Persiano'], gruppo: 'citta',
             quando: c => c.cityCount() >= 1,
             titolo: 'La Casa della Sapienza',
             testo: 'Fra i mercati e le moschee della prima grande città sorge la Casa della Sapienza: astronomi, medici e traduttori vi raccolgono il sapere del mondo antico.',
             nota: 'L\'oro del Califfato si spende in inchiostro.'
         },
 
-        // LA RECONQUISTA. La Castiglia che cresce: il dominio cristiano che
+        // LA RECONQUISTA. La Spagna che cresce: il dominio cristiano che
         // riguadagna la penisola.
         {
-            id: 'reconquista', regni: ['Regno di Castiglia'], gruppo: 'reconquista', min: 4,
+            id: 'reconquista', regni: ['Impero di Spagna'], gruppo: 'reconquista', min: 4,
             quando: c => c.provCount() >= 9,
             titolo: 'La Reconquista avanza',
-            testo: 'Città dopo città, la croce riguadagna terreno sulla mezzaluna: la corona di Castiglia allarga il suo dominio verso il sud, e i cronisti già cantano la riconquista.',
+            testo: 'Città dopo città, la croce riguadagna terreno sulla mezzaluna: la corona di Spagna allarga il suo dominio verso il sud, e i cronisti già cantano la riconquista.',
             nota: 'Il confine scende verso mezzogiorno.'
         },
 
@@ -139,7 +139,7 @@
         // LA RUS\' DI KIEV. La prima città del principato, sul cammino "dai
         // Variaghi ai Greci".
         {
-            id: 'rus-di-kiev', regni: ['Kievan Ru\'s'], gruppo: 'citta', min: 3,
+            id: 'rus-di-kiev', regni: ['Gran Ducato di Mosca'], gruppo: 'citta', min: 3,
             quando: c => c.cityCount() >= 1,
             titolo: 'La Rus\' di Kiev',
             testo: 'Sulle rive del Dnepr cresce la prima grande città della Rus\': sul cammino che dai Variaghi porta ai Greci, mercanti e principi vi fondano il cuore di un popolo nuovo.',

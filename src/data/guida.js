@@ -343,6 +343,26 @@ const GUIDA = [
 </ul>`,
   vedi: ['banca', 'rotte'] },
 
+{ id: 'smantellare', cat: 'Costruzioni', titolo: 'Smantellare un edificio',
+  tag: 'smantellare demolire demolizione abbattere rimborso manutenzione',
+  testo: `<p><b>Ogni</b> edificio si può smantellare, e <b>solo in fase Costruzioni</b>, nelle tue province: è amministrazione, non un atto di guerra. Si recupera <b>un quarto scarso</b> del prezzo — mai tutto, o conquistare (o disfare e rifare) varrebbe più che costruire.</p>
+<table><tr><th>Edificio</th><th>Recuperi</th></tr>
+<tr><td>Strada</td><td>+1 uomo</td></tr>
+<tr><td>Nave</td><td>+1 uomo, +1 Legno</td></tr>
+<tr><td>Mercato</td><td>+2 uomini, +100 monete</td></tr>
+<tr><td>Città</td><td>+300 monete, +2 Argille</td></tr>
+<tr><td>Fortezza</td><td>+400 monete, +2 Pietre, +1 Legno</td></tr>
+<tr><td>Veliero</td><td>+500 monete, +3 Legni</td></tr></table>
+<ul>
+<li>Gli <b>uomini</b> tornano sulla provincia, fino al presidio massimo: se è già al completo si perdono.</li>
+<li>La <b>Capitale</b> non si smantella: si <b>trasloca</b> (500 monete).</li>
+<li>Serve anche a smettere di pagare la <b>manutenzione</b> di ciò che non rende più, e a liberarsi di un Mercato doppio o di una Fortezza presa al nemico.</li>
+<li>Una <b>strada</b> in meno può staccare una provincia dalla Capitale e fermarne la raccolta. Le strade si smantellano dalla provincia, una per vicino.</li>
+<li>Un Mercato che sparisce <b>scioglie subito</b> le rotte che vi facevano capolinea.</li>
+<li>Le <b>migliorie civiche</b> (Sanità e Felicità) non si smantellano: una volta costruite restano.</li>
+</ul>`,
+  vedi: ['costi', 'manutenzione', 'collegamento'] },
+
 { id: 'spie', cat: 'Costruzioni', titolo: 'Spie',
   tag: 'spia spionaggio vedere nebbia perlustrare',
   testo: `<p>Costo: <b>200 monete</b>. Si manda in fase Costruisci.</p>
@@ -362,7 +382,7 @@ const GUIDA = [
 
 { id: 'migliorie', cat: 'Costruzioni', titolo: 'Migliorie civiche: Sanità e Felicità',
   tag: 'acquedotto lebbrosario ospedale erboristeria macelleria teatro arene taverna sagra fiera benessere',
-  testo: `<p>Si costruiscono <b>sulla Capitale</b> (dal turno 31 anche nelle altre città), una volta sola ciascuna. Costano <b>3 unità</b> della risorsa indicata.</p>
+  testo: `<p>Si costruiscono <b>sulla Capitale</b> (dal turno 31 anche nelle altre città), una volta sola ciascuna. Costano una sola risorsa: <b>3 unità sulla Capitale</b>, <b>2 in una Città</b> — l'opera della capitale è la vetrina del regno, in provincia si fa con meno.</p>
 <table><tr><th>Risorsa</th><th>Sanità</th><th>Felicità</th></tr>
 <tr><td>Pietra</td><td>Acquedotto</td><td>Teatro</td></tr>
 <tr><td>Legno</td><td>Lebbrosario</td><td>Palchi e arene</td></tr>
@@ -380,8 +400,8 @@ const GUIDA = [
 <tr><td>4</td><td>niente</td></tr>
 <tr><td>5</td><td>+1 uomo in una provincia attorno a caso e +1 Fedeltà alla città</td></tr></table>
 «Attorno» = le tue province confinanti via terra. Chi si ammala è perso. Si parte dalle più popolose; si ammalano solo i fanti e non si scende mai sotto il presidio minimo.</li>
-<li>Ogni <b>5 turni</b> ognuna chiede 1 unità della sua risorsa. Se manca diventa <b>dormiente</b>; se manca ancora <b>crolla</b>.</li>
-<li>Spostare la Capitale le annulla.</li>
+<li>Ogni <b>5 turni</b> ognuna chiede 1 unità della sua risorsa, ovunque sia. Se manca diventa <b>dormiente</b>; se manca ancora <b>crolla</b>. Riattivarne una dormiente costa sempre <b>1</b>.</li>
+<li>Spostare la Capitale le annulla. <b>Non si smantellano</b>: una miglioria costruita è per sempre.</li>
 </ul>`,
   vedi: ['festa', 'peste', 'popolarita'] },
 
@@ -475,7 +495,7 @@ const GUIDA = [
 <li><b>Rivolta</b>: Fedeltà 1 o 2 per <b>3 turni di fila</b> e la città diventa neutrale, con uomini e migliorie dentro. La Capitale non si ribella.</li>
 <li><b>Donativi</b>: Sussidio (monete, costa di più con la distanza) o Concessione (sempre 2 unità di una risorsa, anche verso un'isola) danno <b>+1 Fedeltà per 5 turni</b>, al massimo +2.</li>
 <li><b>Specializzazione</b>: una città può dare <b>+1</b> a turno di una risorsa della sua zona (province proprie collegate alla città entro 3 passi: più le navi che arrivano o arriverebbero in portata; non serve il collegamento alla Capitale, anche su un'isola). Un cambio a ciclo.</li>
-<li><b>Demolizione</b>: una Città (non la Capitale) si demolisce per <b>+300 monete e +2 Argille</b>; la provincia e gli uomini restano.</li>
+<li><b>Smantellamento</b>: una Città (non la Capitale) si smantella <b>in fase Costruzioni</b> per <b>+300 monete e +2 Argille</b>; la provincia e gli uomini restano (vedi <i>Smantellare un edificio</i>).</li>
 </ul>`,
   vedi: ['popolarita', 'tasse', 'migliorie'] },
 
