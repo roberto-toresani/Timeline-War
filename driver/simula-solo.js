@@ -25,8 +25,8 @@ const VECCHI = process.argv[5] === 'vecchi';
 const URL = (process.env.SIM_URL || 'http://localhost:5500/_dev-sim-solo.html?local=1') + (VECCHI ? '&vecchi=1' : '');
 const PRESTIGIO_VITTORIA = 50;
 const ULTIMO = 80;
-const REGNI = ['Regno di Inghilterra', 'Califfato Abbaside', 'Sacro Romano Impero', 'Regno di Francia',
-    'Regno di Castiglia', "Kievan Ru's", 'Ducato di Polonia', 'Impero Bizantino', 'Ducato di Ungheria',
+const REGNI = ['Regno di Inghilterra', 'Impero Persiano', 'Sacro Romano Impero', 'Regno di Francia',
+    'Impero di Spagna', "Gran Ducato di Mosca", 'Ducato di Polonia', 'Impero Bizantino', 'Ducato di Ungheria',
     'Emirato dei Mori', 'Sultanato Selgiuchide', 'Regno di Portogallo', 'Regno di Bulgaria'];
 
 // Un Chrome per partita: più pagine nello stesso Chrome condividono il processo

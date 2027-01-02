@@ -5,7 +5,7 @@
 const puppeteer = require('puppeteer');
 const SEMI = (process.argv[2] || '1,2,3,4').split(',').map(Number), UOMINI = Number(process.argv[3]) || 1;
 const CHI = 'Regno di Inghilterra', INIZIO = 6, FINE = 11, AVVIO = Date.now();
-const ALTRI = ['Califfato Abbaside', 'Impero Bizantino', "Kievan Ru's", 'Ducato di Ungheria'];
+const ALTRI = ['Impero Persiano', 'Impero Bizantino', "Gran Ducato di Mosca", 'Ducato di Ungheria'];
 const URL = 'http://localhost:5500/_dev-sim-solo.html?local=1&difficile=1&spavaldo=' + encodeURIComponent(CHI) + (process.env.SIM_EXTRA || '');
 async function una(seme) {
     const b = await puppeteer.launch({ headless: true, args: ['--disable-background-timer-throttling', '--disable-renderer-backgrounding'] });
