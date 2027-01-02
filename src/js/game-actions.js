@@ -1371,6 +1371,10 @@
                 turno: R().turn(), calibra: true,
                 // Single player: obiettivi dai mazzi (js/objectives-solo.js).
                 solo: R().solo ? R().solo() : null,
+                // Com'è andato il ciclo appena chiuso: nel single player la
+                // difficoltà del prossimo parte da qui (gradoDi).
+                esito: snap ? { punti: snap.punti, puntiMax: snap.puntiMax,
+                    province: prof.province, provincePrec: prec ? prec.province : null } : null,
                 eventi: (R().eventi && R().eventi() && R().eventi().fatti) || []
             });
             // I contatori per-ciclo (Popolarità/tassazione turno per turno) hanno
@@ -3582,12 +3586,12 @@
     // ---------- CITTÀ (docs/regole/CITTA.md, js/cities.js) ----------
     // Popolarità per città, Fedeltà, rivolta, demolizione, specializzazione. Le
     // REGOLE stanno in cities.js (puro); qui si misura e si muta lo stato.
-    // Il modello vale in ogni partita (online e single player) dal ciclo V.
+    // Il modello vale in ogni partita (online e single player) dal ciclo IV.
     // Stato per città, sul giocatore: player.citta[idProvincia] =
     //   { tassa, fondata, conquistata, donativi:[{dal,fino}], spec, basso }
     // La Capitale non ha voce: la sua tassa è player.tassazione, la Fedeltà è 5.
     function CT() { return (typeof Cities !== 'undefined') ? Cities : null; }
-    // Attivo in OGNI partita (online e single player) dal ciclo V (turno 41,
+    // Attivo in OGNI partita (online e single player) dal ciclo IV (turno 31,
     // Cities.FROM_TURN). Prima di allora vale il conto unico sulla Capitale.
     function cityModelOn() {
         return !!(CT() && R().turn() >= CT().FROM_TURN);
@@ -3596,7 +3600,7 @@
     function cityState(player, id) {
         if (!player.citta || typeof player.citta !== 'object') player.citta = {};
         if (!player.citta[id]) {
-            // Una città che c'era già quando il modello parte (turno 41) eredita la
+            // Una città che c'era già quando il modello parte (turno 31) eredita la
             // tassa che il regno pagava finora; le nuove fondazioni partono Normale.
             player.citta[id] = { tassa: player.tassazione || 'normale', fondata: null, conquistata: null, donativi: [], spec: null, basso: 0 };
         }

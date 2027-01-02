@@ -60,7 +60,7 @@ const GUIDA = [
   testo: `<p>Nella partita in solitaria scegli all'inizio come giocano i regni guidati dall'IA:</p>
 <ul>
 <li><b>🛡 Normale</b>: ogni regno segue il suo carattere.</li>
-<li><b>🔥 Difficile</b>: l'IA ragiona come un giocatore esperto. Attacca solo a colpo sicuro, tiene la Popolarità alta, cerca la pace con i vicini prima di aprire un fronte, si vendica di chi la colpisce e tradisce solo per un colpo grosso.</li>
+<li><b>🔥 Difficile</b>: l'IA ragiona come un giocatore esperto. Attacca solo a colpo sicuro, tiene la Popolarità alta, si espande in fretta cominciando dalle terre di nessuno, fa pochi patti e solo per bisogno, si vendica di chi la colpisce e tradisce solo per un colpo grosso. Chi perde una provincia cerca di <b>riprendersela</b>, e per la Capitale non si dà pace. Una provincia con 1 o 2 uomini è un invito per ogni vicino senza un patto con te, e un regno che cresce troppo diventa un bersaglio.</li>
 </ul>
 <p>In entrambi i livelli l'IA rispetta le stesse regole tue: niente risorse in più, niente sguardo oltre la nebbia.</p>
 <p>L'<b>Impero d'Etiopia</b> è sulla mappa dall'anno 1000 ma lo guida sempre l'IA: non si può scegliere e non conta per la vittoria, né a obiettivi né a conquista.</p>`,
@@ -362,7 +362,7 @@ const GUIDA = [
 
 { id: 'migliorie', cat: 'Costruzioni', titolo: 'Migliorie civiche: Sanità e Felicità',
   tag: 'acquedotto lebbrosario ospedale erboristeria macelleria teatro arene taverna sagra fiera benessere',
-  testo: `<p>Si costruiscono <b>sulla Capitale</b> (dal turno 41 anche nelle altre città), una volta sola ciascuna. Costano <b>3 unità</b> della risorsa indicata.</p>
+  testo: `<p>Si costruiscono <b>sulla Capitale</b> (dal turno 31 anche nelle altre città), una volta sola ciascuna. Costano <b>3 unità</b> della risorsa indicata.</p>
 <table><tr><th>Risorsa</th><th>Sanità</th><th>Felicità</th></tr>
 <tr><td>Pietra</td><td>Acquedotto</td><td>Teatro</td></tr>
 <tr><td>Legno</td><td>Lebbrosario</td><td>Palchi e arene</td></tr>
@@ -457,15 +457,15 @@ const GUIDA = [
 <tr><td>5</td><td>+2</td><td>+2</td></tr></table>
 <ul>
 <li><b>Difesa</b>: poche province non tue attorno alla Capitale (le terre di un <b>alleato</b> con alleanza piena o a tempo non contano come nemiche; neutrali e altri regni sì), molti soldati in Capitale (ogni uomo oltre il 5° conta, fino a 10), Generale in Capitale.</li>
-<li><b>Benessere</b>: tipi diversi di risorse collegate, province di Grano e Bestiame, Sanità, Felicità. Dal ciclo V (turno 41) si conta <b>per città</b>: la Capitale conta tutta la rete collegata, le altre città solo risorse e cibo entro 3 passi (vedi <i>Città</i>).</li>
+<li><b>Benessere</b>: tipi diversi di risorse collegate, province di Grano e Bestiame, Sanità, Felicità. Dal ciclo IV (turno 31) si conta <b>per città</b>: la Capitale conta tutta la rete collegata, le altre città solo risorse e cibo entro 3 passi (vedi <i>Città</i>).</li>
 <li><b>Tassa</b>: leggera 5, normale 3, dura 1.</li>
 </ul>
 <p>Nei primi 5 turni c'è un bonus d'avvio (+2 fino al turno 3, +1 fino al 5).</p>`,
   vedi: ['tasse', 'migliorie', 'generale'] },
 
-{ id: 'citta', cat: 'Popolarità e politica', titolo: 'Città: Popolarità e Fedeltà (dal ciclo V)',
+{ id: 'citta', cat: 'Popolarità e politica', titolo: 'Città: Popolarità e Fedeltà (dal ciclo IV)',
   tag: 'citta fedelta rivolta donativi sussidio concessione specializzazione demolire benessere cibo',
-  testo: `<p>Dal <b>ciclo V (turno 41)</b> ogni Città ha la <b>sua</b> Popolarità e la sua <b>Fedeltà</b>. La Popolarità del regno è la media delle città, la <b>Capitale vale doppio</b>. Clicca l'icona di una città sulla mappa per la sua scheda.</p>
+  testo: `<p>Dal <b>ciclo IV (turno 31)</b> ogni Città ha la <b>sua</b> Popolarità e la sua <b>Fedeltà</b>. La Popolarità del regno è la media delle città, la <b>Capitale vale doppio</b>. Clicca l'icona di una città sulla mappa per la sua scheda.</p>
 <ul>
 <li><b>Benessere locale</b>: varietà di risorse e cibo si contano solo entro <b>3 passi</b> dalla città (strada 1, nave 2, Veliero 4). La <b>Capitale</b> non ha questo limite: conta tutte le province collegate del regno. Una <b>Concessione</b> (2 unità di una risorsa) vale, per 5 turni, come una provincia di quella risorsa nel Benessere della città (se è Grano o Bestiame, anche come cibo).</li>
 <li><b>Scheda della città</b>: cliccando l'icona (o la sua riga nella Corona) si apre la sua Popolarità con il dettaglio di Sicurezza, Benessere e Tassa. La Corona mostra solo il livello del regno e una riga per città.</li>
@@ -793,7 +793,9 @@ const GUIDA = [
 <tr><td>Secondario</td><td>3</td><td>3</td></tr>
 <tr><td>Terziario</td><td>2</td><td>2</td></tr>
 <tr><td>Bonus (solo regni nati nel Trecento)</td><td>5</td><td>—</td></tr></table>
-<p>Il quarto obiettivo <b>Bonus</b> dei regni nati tardi dà solo prestigio, nessun soldato. I soldati bonus arrivano come reclute libere <b>all'inizio del ciclo dopo</b>. Gli obiettivi si vedono dal pulsante 🎯.</p>`,
+<p>Il quarto obiettivo <b>Bonus</b> dei regni nati tardi dà solo prestigio, nessun soldato. I soldati bonus arrivano come reclute libere <b>all'inizio del ciclo dopo</b>. Gli obiettivi si vedono dal pulsante 🎯.</p>
+<p>Nel <b>single player</b>, dal secondo ciclo, la difficoltà segue i tuoi risultati: dopo un ciclo perfetto gli obiettivi chiedono più uomini e più province (al livello Difficile il Secondario può chiedere due cose insieme); dopo un ciclo andato male sono più morbidi.</p>
+<p><b>Chi corre avanti alla storia</b>: se tieni 3 o più province che il tuo regno a quel secolo non aveva ancora, il Primario resta quello storico ma chiede anche di <b>governare le conquiste</b>: presidiarle, fondarvi una Città e, se sono tante, tenere alta la Popolarità. Il Secondario chiede di collegarle alla Capitale. In cambio non ti si chiede di allargarti ancora.</p>`,
   vedi: ['prestigio'] }
 
 ];

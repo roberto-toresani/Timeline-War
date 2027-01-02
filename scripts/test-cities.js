@@ -95,9 +95,9 @@ assert.strictEqual(C.specializationYield({ risorsa: 'grano' }, 1, opt), null);
 assert.strictEqual(C.specializationYield({ risorsa: 'sale' }, 3, opt), null);
 assert.strictEqual(C.specializationYield(null, 3, opt), null);
 
-// Il modello parte dal ciclo V (turno 41)
-assert.strictEqual(C.FROM_TURN, 41);
-assert.strictEqual(C.cycleOf(C.FROM_TURN), 5, 'turno 41 = ciclo V');
+// Il modello parte dal ciclo IV (turno 31)
+assert.strictEqual(C.FROM_TURN, 31);
+assert.strictEqual(C.cycleOf(C.FROM_TURN), 4, 'turno 31 = ciclo IV');
 
 // Sanità 5: +1 Fedeltà
 assert.strictEqual(C.loyalty({ steps: 6, popolarita: 3, sanita: 1, turn: 45 }).totale, C.loyalty({ steps: 6, popolarita: 3, turn: 45 }).totale + 1);

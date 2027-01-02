@@ -171,6 +171,8 @@ document.addEventListener('DOMContentLoaded', () => {
     // letto per canale, così il pallino sul dock conta solo il non letto — sta nel
     // localStorage del browser (è una comodità di chi guarda, non stato di partita).
     let chatMessages = [];
+    // Per i messaggi spontanei dei regni IA (bot.js): cosa si è già detto.
+    window.ChatStoria = () => chatMessages;
     let chatChannel = 'all';
     let chatSeen = {};
     try { chatSeen = JSON.parse(localStorage.getItem('risiko_chat_seen') || '{}') || {}; } catch (e) { chatSeen = {}; }

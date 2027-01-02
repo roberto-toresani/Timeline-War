@@ -4,6 +4,22 @@ Stato: **bozza 2026-12-09**, da rivedere con l'utente prima di scrivere codice.
 Vale solo per il single player (`SoloMode`). La partita online continua coi binari
 storici di `docs/BINARI_STORICI.md`, scritti ciclo per ciclo.
 
+## La difficoltà segue i risultati (2027-01-02, in vigore)
+
+Recensione dell'utente: dal ciclo II gli obiettivi erano banali anche dopo un 10/10. Ora dal **ciclo II** contano i punti del ciclo prima (`gradoDi` in `objectives-solo.js`; i punti arrivano da `closeCycle`):
+
+| punti ciclo prima | grado | Primario | Secondario | Terziario |
+|---|---|---|---|---|
+| 0-4 | 0 | presidi da almeno 2 leve | passo minimo | passo minimo |
+| 5-7 | 1 | 3,5 leve + **crescita** | +1 | passo minimo |
+| 8-9 | 2 | 5 leve + crescita | +2 | un po' di più |
+| 10 | 3 | 6 leve + crescita | +3, e **due richieste insieme** (solo Difficile) | un po' di più |
+
+- **Leva** = reclute per turno stimate. Un obiettivo «N uomini in N province» deve costare quel numero di leve intere, con un tetto di 20 uomini per provincia.
+- **Crescita**: se il Primario non chiede già abbastanza conquiste, si aggiunge «…e porta il regno a N province». Il passo segue le province prese nel ciclo prima, fra 3 e 10.
+- Il Terziario resta il più facile. Al livello Normale il grado si ferma a 2.
+- Le mire obbligatorie degli eventi restano, con la soglia alzata.
+
 ## Perché
 
 1. **Segretezza**: chi gioca da solo non deve imparare gli obiettivi della partita online.
@@ -370,3 +386,20 @@ esistono**. Nessun altro regno d'evento entra nel single player.
 4. Fasce di fatica: vanno bene 5–7 / 3–4 / 1–2 turni?
 5. Chi scrive i 13 mazzi: io una bozza per regno da correggere insieme (come per i
    cicli online), un regno alla volta?
+
+## Chi anticipa la storia (2027-01-02, in vigore)
+Regola dell'utente: se un regno conquista prima del tempo terre che la storia non gli dà ancora, il Primario continua a seguire la storia, ma gli obiettivi devono tenerne conto: inerenti e molto complessi, per frenare l'espansione fuori controllo.
+
+`anticipo()` in `objectives-solo.js`, dal **ciclo II**. Una provincia è **in anticipo** se non sta fra le terre di casa (`CASA`), né fra quelle chieste dai capitoli del regno fino al secolo in corso. Di una regione il secolo concede quante province ne chiede, non di più.
+
+| province in anticipo | grado | Primario = mira del secolo **e insieme** | Secondario |
+|---|---|---|---|
+| 3-5 | 1 | presidio su tutte le terre di quel teatro (fino a 6) + una Città laggiù | province collegate alla Capitale + un livello di governo |
+| 6-9 | 2 | come sopra + Popolarità 4 | come sopra, più strade |
+| 10 o più | 3 | come sopra, con due Città | come sopra + un secondo livello |
+
+- Il **teatro** è la regione con più terre in anticipo (`TEATRI`) e dà il titolo al Secondario («I grandi vassalli di Francia»). Se le terre sono sparse, si chiede solo il presidio.
+- Chi è in anticipo **non** riceve la richiesta di crescere («…e porta il regno a N province»).
+- Gli uomini chiesti si misurano in leve, come gli altri presidi.
+- Vale per tutti i regni, IA compresa. Si decide a inizio ciclo: quel che si prende durante il ciclo conta dal successivo.
+- Prova: `node driver/prova-anticipo.js`.

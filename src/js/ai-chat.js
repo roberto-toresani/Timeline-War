@@ -67,13 +67,22 @@
         try { return (root.Bot && root.Bot.faithFamilyOf) ? root.Bot.faithFamilyOf(p) : null; } catch (e) { return null; }
     }
 
+    // Di chi è ADESSO una provincia che ci è stata presa: senza, l'IA parlava di
+    // terre già riprese come se fossero ancora perdute.
+    function oraDi(id, bot, mitt) {
+        try {
+            const E = R().engine, o = E.owner(E.path(id));
+            return o === bot.name ? ', ma ora è di nuovo nostra' : o === mitt.name ? ', e la tiene ancora' : ', ma oggi non è più sua';
+        } catch (e) { return ''; }
+    }
+
     // I fatti fra i due regni, scritti dal motore: chi ha attaccato chi, dove,
     // quando; chi tiene ancora una provincia dell'altro; i patti in vigore.
     function diario(bot, mitt) {
         const fatti = [];
         (bot.aggressioni || []).filter(a => a && a.chi === mitt.name).forEach(a => {
             fatti.push({ t: a.turno || 0, f: 'Nel ' + annoDi(a.turno) + ' ' + mitt.name + ' ci ha attaccati a ' + labelOf(a.prov) +
-                (a.esito === 'presa' ? ' e ce l\'ha presa.' : ', ma l\'abbiamo respinto.') });
+                (a.esito === 'presa' ? ' e ce l\'ha presa' + oraDi(a.prov, bot, mitt) + '.' : ', ma l\'abbiamo respinto.') });
         });
         (mitt.aggressioni || []).filter(a => a && a.chi === bot.name).forEach(a => {
             fatti.push({ t: a.turno || 0, f: 'Nel ' + annoDi(a.turno) + ' abbiamo attaccato ' + mitt.name + ' a ' + labelOf(a.prov) +
@@ -95,6 +104,26 @@
         try { return D.pactsWith(bot, mitt.id).map(p => p.tipo); } catch (e) { return []; }
     }
 
+    // LA PENNA del regno: ogni cancelleria scrive a modo suo, sempre la stessa per
+    // tutta la partita (recensione dell'utente, 2027-01-02: «tutti mi scrivevano
+    // le stesse identiche cose nello stesso modo»).
+    const PENNE = [
+        'asciutta: frasi cortissime, verbi concreti, nessun aggettivo',
+        'ironica: punge con garbo, lascia intendere più di quel che dice',
+        'solenne: chiama in causa Dio, i santi o gli avi, ma con misura',
+        'pratica: parla di raccolti, strade, mercati, uomini da sfamare',
+        'orgogliosa: ricorda chi siamo e da quanto stiamo qui',
+        'inquieta: domande, sospetti, voci riferite da mercanti e pellegrini',
+        'franca: dice le cose come stanno, quasi brusca, senza cerimonie',
+        'cortese: toni morbidi anche quando la sostanza è dura'
+    ];
+    function pennaDi(bot) {
+        // I regni in ordine, così due vicini d'elenco non hanno mai la stessa.
+        const i = Math.max(0, R().players().findIndex(p => p.id === bot.id));
+        const so = R().solo && R().solo();
+        return PENNE[(i + ((so && so.seme) | 0 || 0) % PENNE.length + PENNE.length) % PENNE.length];
+    }
+
     // `decisione` = { testo, promesse, intento } dalla plancia; `storia` = i
     // messaggi del filo privato fra i due regni (già in ordine).
     function buildScheda(bot, mitt, m, decisione, storia, canale) {
@@ -110,6 +139,7 @@
                 nome: bot.name,
                 carattere: (((window.Doctrines && Doctrines.of(bot.name)) || {}).indole) || (S ? S.nome : 'Equilibrato'),
                 motto: S ? S.motto : '',
+                penna: pennaDi(bot),
                 fede: fedeDi(bot),
                 province: pb,
                 livello: so && so.livello === 'difficile' ? 'difficile' : 'normale'
@@ -134,8 +164,11 @@
             registro_del_giocatore: rit ? rit.registro
                 : registroDi(m.iniziativa ? (decisione.voce || []) : (decisione.voce || []).concat([String(m.testo || '')])),
             profilo_voce: rit ? { messaggi: rit.messaggi, tratti: rit.tratti } : undefined,
+            lettere_di_altri_regni: (decisione.altriMessaggi || []).map(t => String(t || '').slice(0, 200)).slice(-5),
             decisione: {
-                sostanza: decisione.testo,
+                taglio: decisione.taglio || undefined,
+                // Per l'IA una consegna neutra, non la frase di ripiego: se la vede, la ricopia.
+                sostanza: decisione.sostanza || decisione.testo,
                 // Vincolante = c'è un fatto o un impegno vero (mercato, patti,
                 // rinforzi, iniziative). Se no la sostanza è solo l'umore del bot.
                 vincolante: !!((decisione.promesse && decisione.promesse.length) || (decisione.fatti && decisione.fatti.length) ||

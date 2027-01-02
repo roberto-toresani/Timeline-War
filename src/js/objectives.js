@@ -621,6 +621,16 @@
                 return ok ? TEMPLATES[a.capo.tmpl].misura(c, a.capo.arg || {}) : -1;
             },
             misuraCal: (c, a) => TEMPLATES[a.capo.tmpl].misura(c, a.capo.arg || {}),
+            // Single player (`passi`): a che punto è OGNI richiesta. Senza, la
+            // barra spariva finché la seconda non era compiuta.
+            dettaglio: (c, a, n) => {
+                if (!a.passi) return null;
+                const q = [Object.assign({ soglia: n }, a.capo)].concat(a.altri).map(p => {
+                    const m = Math.max(0, TEMPLATES[p.tmpl].misura(c, p.arg || {}));
+                    return { ok: m >= p.soglia, t: Math.min(m, p.soglia) + '/' + p.soglia };
+                });
+                return { tot: q.length, ok: q.filter(x => x.ok).length, etichetta: 'richieste (' + q.map(x => x.t).join(' e ') + ')' };
+            },
             tetto: a => { const t = TEMPLATES[a.capo.tmpl]; return t.tetto ? t.tetto(a.capo.arg || {}) : Infinity; },
             hint: (a, n) => [TEMPLATES[a.capo.tmpl].hint(a.capo.arg || {}, n)]
                 .concat(a.altri.map(p => TEMPLATES[p.tmpl].hint(p.arg || {}, p.soglia)))

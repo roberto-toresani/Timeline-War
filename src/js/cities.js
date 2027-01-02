@@ -3,7 +3,7 @@
 // demolizione, specializzazione. PURO: niente DOM, niente stato.
 //
 // Chi chiama misura (distanze, fattori) e passa i numeri; qui si decide.
-// Vale in ogni partita (online e single player) dal ciclo V (FROM_TURN): è chi
+// Vale in ogni partita (online e single player) dal ciclo IV (FROM_TURN): è chi
 // lo collega a deciderlo, questo file non sa nulla di partite.
 //
 // Distanze in "passi" sulla rete strade+rotte: strada = 1, arco di mare con una
@@ -34,9 +34,10 @@
     const SPEC_RADIUS = 3;               // passi dalla città alla risorsa
     const SPEC_YIELD = 1;                // +1 a turno
     const CYCLE_TURNS = 10;              // un ciclo = 10 turni (1 turno = 1 decennio)
-    // Il modello città parte dal CICLO V (turno 41, anno 1400): prima di allora la
-    // Popolarità resta quella unica sulla Capitale e la tassa è una sola.
-    const FROM_TURN = 41;
+    // Il modello città parte dal CICLO IV (turno 31, anno 1300 — regola dell'utente,
+    // 2027-01-02: prima era il ciclo V): fino al turno 30 la Popolarità resta quella
+    // unica sulla Capitale e la tassa è una sola.
+    const FROM_TURN = 31;
     const CONCESSIONE_UNITA = 2;         // unità di risorsa di una Concessione
 
     function clamp(n, lo, hi) { return Math.max(lo, Math.min(hi, n)); }

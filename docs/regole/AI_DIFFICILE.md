@@ -66,3 +66,51 @@ Banco `_dev-sim-solo.html`, seme 11, 40 turni, metà dei regni Difficili. Stessa
 | **Totale** | **165 / 80** | **114 / 33** |
 
 Un seme solo: indicativo. Prossimo passo: partita vera con l'utente.
+
+## Reattività (recensione dell'utente, 2027-01-02)
+Prima partita vera (Inghilterra, obiettivi): "come se tutti stessero dormendo". Presa la Capitale, la Francia non reagiva; in Oriente nessuno toccava province con 1 uomo. Queste regole **correggono** la tabella qui sopra dove dicono altro (righe 5, 7, 9, 18, 20).
+
+| Cosa | Numero (`HARD` in `bot.js`) |
+|---|---|
+| **Riconquista**: gli uomini nuovi vanno prima di tutto accanto alla provincia perduta; nessun veto "la terrò?" | soglia 60%, Capitale 52%, via mare +5% |
+| Quanto dura la memoria | Capitale, Città, risorse: sempre. Altre: 15 turni |
+| Uomini che restano quando si va a riprendere il proprio | 1, in Capitale 3 |
+| **Provincia sguarnita** (fino a 2 uomini) di un regno senza patto: attaccabile da ogni carattere, anche Chiuso e Mercante, anche via mare | peso ×1,6 |
+| **Vicino che dilaga** (almeno 12 province e 1,5× le nostre): attaccabile da ogni carattere. Vale per chiunque, non solo per l'umano | peso ×1,4 |
+| Presidi più leggeri ai confini (prima 12-16 uomini fermi) | tetto 5, risorse e Città 7 |
+| Attacchi per turno | almeno 5; 6 con terre da riprendere |
+| Niente pace universale | chi ha già 3 patti non ne ottiene altri dall'IA |
+| Niente patti con chi tiene la nostra Capitale o una Città | sempre |
+| Regni solo IA (Etiopia, Mali): vecchio passo, e 1 attacco a turno oltre 25 province | — |
+
+Restano valide: nessun vantaggio nascosto, nessuna coalizione automatica contro il giocatore, patti rispettati.
+
+**Misura**, 4 partite di circa 27 turni con un'Inghilterra che conquista e lascia 1 uomo (`driver/simula-reazione.js`): province perse dall'Inghilterra da 12 a 25, riprese dal vecchio padrone da 6 a 16. Campione piccolo: indicativo.
+**Il caso della recensione** (`driver/simula-colpo.js`: Capitale di Francia e due province a testa ad altri 4 regni, con 1 uomo), 3 partite: Capitale ripresa 3 volte su 3 al primo turno, 19 delle altre 24 province riprese entro 5 turni.
+
+## Regni agguerriti (2027-01-02, solo single player)
+Regola dell'utente: «tutti i regni devono essere agguerriti, espandersi e conquistare velocemente ma saggiamente. L'unico approccio mercante che tollero è il Portogallo». Dove dice altro, questa sezione **corregge** le tabelle sopra.
+
+**Caratteri** (`strategyKey` in `bot.js`, a entrambi i livelli, anche nelle partite già iniziate):
+- Portogallo: Mercante, l'unico.
+- Francia, Sacro Romano Impero, Kievan Ru's, Selgiuchidi: super espansivi. Base Equilibrata; al Difficile soglia 67%, 8 attacchi, 6 mercenari a turno, 1 patto.
+- Gli altri: Equilibrato o Guerrafondaio. Nessun Chiuso.
+- Fuori dalla regola: Etiopia, Mali, popoli d'America.
+
+**Solo al Difficile** (Portogallo ed Etiopia/Mali esclusi):
+
+| Cosa | Come |
+|---|---|
+| Terre di nessuno | prima dei regni finché ce n'è al confine; soglia −5% |
+| Guardia in Capitale | segue la minaccia: 3 lontano dai nemici, 5 vicino, 4-10 se confina |
+| Sortita dalla Capitale contro terre di nessuno | permessa se il vicino più forte ha al massimo 2 uomini; ne restano 2 |
+| Mercato | se mancano i 3 uomini li assolda quando l'oro basta a tutto; altrimenti non congela le 600 monete |
+| Oro che avanza | mercenari sulla punta |
+| Prima Pietra e primo Legno | collegati prima di tutto; la banca può dare fondo alla scorta |
+| Regno con davanti solo il mare | il Legno per la nave passa davanti a tutto |
+| Patti | 2 al massimo (1 i super espansivi, 3 il Portogallo), chiesti solo per bisogno |
+| Guerra dichiarata | rapporto di forze 1,5 (1,25 i super espansivi; 1,1 per riavere una Capitale o una Città) |
+
+**Errore corretto**: `warPlan` confrontava il carattere con l'oggetto sbagliato, quindi nessuno dichiarava mai guerra per carattere. Corretto nel single player; **online è rimasto com'era** (da decidere).
+
+**Misura**: `driver/simula-crescita.js` (`NORMALE=1` per il livello Normale).

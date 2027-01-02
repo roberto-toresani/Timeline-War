@@ -48,7 +48,15 @@ Richiesta dell'utente, 2026-12-18: i bot "possono, non devono sempre" aprire lor
 | Patto | confinano, nessun patto, il bot firmerebbe una non belligeranza; l'araldo parte al suo turno | 25% |
 | Circostanza | nessun altro motivo | 12% |
 
-Si prende il motivo più forte e si tira il dado. Al più **un** messaggio spontaneo per giro di turni, e lo stesso bot non riscrive prima di 3 turni. La scheda ha `iniziativa: true`: la Worker apre la conversazione invece di rispondere.
+Si prende il motivo più forte e si tira il dado. Al più **un** messaggio spontaneo per giro di turni, e lo stesso bot non riscrive prima di 3 turni.
+
+**Dal 2027-01-02** (recensione: «tutti mi scrivevano le stesse identiche cose», e la Francia muta dopo aver perso la Capitale):
+- motivi nuovi: Capitale perduta (sempre, subito), province ancora in mano sua, provincia ripresa, Capitale altrui caduta, confine lasciato vuoto, regno troppo grande. Tolta la frase di circostanza senza un fatto dietro;
+- un torto fresco passa davanti alla regola «uno per giro»; la Capitale perduta accorcia la pausa a 2 turni. Gli altri motivi non si ripetono due volte di fila;
+- ogni regno ha la sua **penna** (`regno.penna`: asciutta, ironica, solenne, pratica…), stabile per tutta la partita; ogni lettera ha un **taglio** (come attacca) e una **consegna** estratta a caso. La consegna è un atteggiamento, mai una frase: se è una frase, l'IA la ricopia;
+- la scheda porta la conversazione vera e le ultime lettere degli altri regni, da non imitare;
+- la Worker usa `effort: medium` quando apre il discorso il bot (circa 5-6 s), `low` nelle risposte.
+ La scheda ha `iniziativa: true`: la Worker apre la conversazione invece di rispondere.
 
 I messaggi dei bot si leggono come quelli del giocatore: testo dritto, non corsivo.
 

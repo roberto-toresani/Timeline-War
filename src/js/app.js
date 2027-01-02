@@ -6190,7 +6190,7 @@ const OFF_MAP = '#board-rail, #map-leaderboard, #map-order-hud, #map-deploy-hud,
     }
 
     // MODELLO CITTÀ (docs/regole/CITTA.md): vale in ogni partita (online e single
-    // player) dal ciclo V, turno 41 (Cities.FROM_TURN); prima, conto unico sulla Capitale.
+    // player) dal ciclo IV, turno 31 (Cities.FROM_TURN); prima, conto unico sulla Capitale.
     // Popolarità di OGNI città (Capitale compresa): stessa formula §8, ma con i
     // fattori della città (confini, guardia, generale, migliorie lì) e la sua tassa.
     // La città fondata di recente porta la sua grazia (`fondata`).
@@ -6216,7 +6216,7 @@ const OFF_MAP = '#board-rail, #map-leaderboard, #map-order-hud, #map-deploy-hud,
     // componenti restano quelli della Capitale, e `citta` porta il dettaglio.
     function computePopularity(player, capitalPath, connectedSet) {
         const base = Popularity.score(popularityFactors(player, capitalPath, connectedSet));
-        // Dal ciclo V (turno 41), online e single player; prima, conto unico.
+        // Dal ciclo IV (turno 31), online e single player; prima, conto unico.
         if (typeof Cities === 'undefined' || currentTurn < Cities.FROM_TURN) return base;
         const list = computeCityPopularities(player, capitalPath, connectedSet);
         const tot = Cities.kingdomPopularity(list);
@@ -6464,9 +6464,18 @@ const OFF_MAP = '#board-rail, #map-leaderboard, #map-order-hud, #map-deploy-hud,
         player.obiettiviCiclo = O.generate(player.name, objectiveContext(player), {
             ciclo: cyc, capitolo: player.capitolo,
             intensita: player.intensita, turno: currentTurn, calibra: true,
-            solo: solo, eventi: eventi.fatti
+            solo: solo, eventi: eventi.fatti,
+            esito: solo ? ultimoEsito(player, cyc) : null
         });
         return player.obiettiviCiclo;
+    }
+
+    // Punti e province del ciclo prima di `cyc` (single player: la difficoltà).
+    function ultimoEsito(player, cyc) {
+        const h = (player.obiettiviStorico || []).find(x => x && x.ciclo === cyc - 1);
+        if (!h || h.backfill) return null;
+        const st = player.cicliStorico || [], p = st[st.length - 1], q = st[st.length - 2];
+        return { punti: h.punti, puntiMax: h.puntiMax, province: p ? p.province : null, provincePrec: q ? q.province : null };
     }
 
     // MIGRAZIONE dei salvataggi anteriori al binario: i cicli già chiusi che

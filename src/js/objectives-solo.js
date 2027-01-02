@@ -128,7 +128,8 @@
             return Object.assign({
                 tipo: 'difesa', titolo, tmpl: 'regioneGuarnigioni', arg: { set, soglia }, n,
                 testo: k => `Tieni ${k} province ${luogo} con almeno ${soglia} uomini ciascuna.`,
-                check: k => `province ${luogo} con ≥ ${soglia} soldati ≥ ${k}`
+                check: k => `province ${luogo} con ≥ ${soglia} soldati ≥ ${k}`,
+                rifai: (k, s) => B.regioneArmata(titolo, set, k, s, luogo, extra)
             }, extra || {});
         },
         // Strappa N province a un'altra fede (anche terre di nessuno). `fede`:
@@ -166,13 +167,14 @@
             return Object.assign({
                 tipo: 'difesa', titolo, tmpl: 'guarnigioniCostiere', arg: { soglia }, n,
                 testo: k => `Tieni ${k} province costiere con almeno ${soglia} uomini ciascuna.`,
-                check: k => `province costiere con ≥ ${soglia} soldati ≥ ${k}`
+                check: k => `province costiere con ≥ ${soglia} soldati ≥ ${k}`,
+                rifai: (k, s) => B.coste(titolo, k, s, extra)
             }, extra || {});
         },
         // Combinato: la parte scalabile `capo` più parti fisse `altri`.
         tutti(titolo, tipo, capo, altri, n, testo, check, extra) {
             return Object.assign({
-                tipo, titolo, tmpl: 'tutti', arg: { capo, altri }, n, testo, check
+                tipo, titolo, tmpl: 'tutti', arg: { capo, altri, passi: true }, n, testo, check
             }, extra || {});
         },
 
@@ -191,7 +193,8 @@
             testo: k => `Collega alla Capitale ${k} tipi di risorse diversi.`, check: k => `tipi di risorse collegati ≥ ${k}` }),
         guarnigioni: (titolo, n, soglia) => ({ tipo: 'difesa', titolo, tmpl: 'guarnigioni', arg: { soglia }, n,
             testo: k => `Tieni ${k} province con almeno ${soglia} uomini ciascuna.`,
-            check: k => `province con ≥ ${soglia} soldati ≥ ${k}` }),
+            check: k => `province con ≥ ${soglia} soldati ≥ ${k}`,
+            rifai: (k, s) => B.guarnigioni(titolo, k, s) }),
         mercato: titolo => ({ tipo: 'economia', titolo, tmpl: 'mercato', arg: {}, n: 1,
             testo: () => 'Costruisci un Mercato.', check: () => 'un Mercato nel regno' }),
         oro: (titolo, n) => ({ tipo: 'economia', titolo, tmpl: 'oro', arg: {}, n,
@@ -524,7 +527,108 @@
     // Il Secondario è GOVERNO e chiede più passi: un livello di Sicurezza,
     // Benessere o Popolarità due gradini sopra (o il massimo), strade, province
     // collegate, presidi. Mai una cosa che si fa in un turno.
-    function secondarioGenerato(ctx, ciclo, r) {
+    // ---------- LA DIFFICOLTÀ SEGUE I RISULTATI ----------
+    // (recensione dell'utente, 2027-01-02: 10 punti su 10 al ciclo I e al II gli
+    // obiettivi erano «N uomini in N province», una cosa da niente per un regno
+    // che leva quegli uomini in due turni.) Dal ciclo II ogni soglia si misura su
+    // due cose: com'è andato il ciclo prima e quanto il regno produce adesso.
+    //   grado 0 = meno di 5 punti · 1 = 5-7 · 2 = 8-9 · 3 = 10 (tutti e tre)
+    function gradoDi(esito) {
+        if (!esito || typeof esito.punti !== 'number') return 1;
+        const q = esito.punti / (esito.puntiMax || 10);
+        return q >= 0.99 ? 3 : q >= 0.8 ? 2 : q >= 0.5 ? 1 : 0;
+    }
+    // Reclute per turno, stima (§5.1): una ogni tre province, più i centri.
+    function recluteDi(ctx) {
+        return Math.max(2, Math.floor(ctx.provCount() / 3) + ctx.cityCount() + (ctx.capitalId && ctx.capitalId() ? 1 : 0));
+    }
+    // Quante leve intere deve costare un presidio: il ciclo ne ha dieci.
+    const LEVE = [2, 3.5, 5, 6];
+    const TETTO_PRESIDIO = 20;      // uomini per provincia che si possono chiedere
+    function mancanti(ctx, ids, soglia) {
+        return ids.reduce((s, id) => s + Math.max(0, soglia - (ctx.owns(id) ? ctx.soldiersOn(id) : 0)), 0);
+    }
+    // Un presidio vale la fatica se gli uomini che mancano sono almeno `leve`
+    // leve del regno: si alzano soglia e numero di province finché è così.
+    function rincaraPresidio(v, ctx, leve) {
+        const meta = recluteDi(ctx) * leve, a = v.arg || {};
+        if (v.tmpl === 'guarnigioni' || v.tmpl === 'guarnigioniCostiere' || v.tmpl === 'regioneGuarnigioni') {
+            if (!v.rifai) return v;
+            const set = a.set && O().SETS[a.set];
+            const mie = ctx.ownedIds().filter(id => v.tmpl === 'guarnigioni' ||
+                (v.tmpl === 'guarnigioniCostiere' ? ctx.isCoastal(id) : set.has(id)))
+                .sort((x, y) => ctx.soldiersOn(y) - ctx.soldiersOn(x));
+            const nMax = Math.max(v.n, Math.ceil(mie.length * 0.6));
+            let n = v.n, s = a.soglia;
+            const costo = () => mancanti(ctx, mie.slice(0, n), s) + Math.max(0, n - mie.length) * s;
+            for (let k = 0; costo() < meta && k < 60; k++) {
+                if (n < nMax && (k % 2 || s >= TETTO_PRESIDIO)) n++;
+                else if (s < TETTO_PRESIDIO) s++;
+                else break;
+            }
+            return n === v.n && s === a.soglia ? v : v.rifai(n, s);
+        }
+        let ids = null;
+        if (v.n > 0 && v.tmpl === 'province') ids = a.ids;
+        else if (v.n > 0 && v.tmpl === 'provincia') ids = [a.id];
+        else if (v.tmpl === 'guarnigioniConfine') ids = ctx.borderIds(false);
+        if (!ids || !ids.length) return v;
+        let n = v.n;
+        while (n < TETTO_PRESIDIO && mancanti(ctx, ids, n) < meta) n++;
+        return Object.assign({}, v, { n });
+    }
+    // Le province che il Primario chiede già di conquistare.
+    function daConquistare(it, ctx) {
+        const a = it.arg || {};
+        if (it.tmpl === 'conquisteFede') return it.soglia;
+        if (it.tmpl === 'regione' || it.tmpl === 'elenco') return Math.max(0, it.soglia - (it.base || 0));
+        if (it.tmpl === 'provCount') return Math.max(0, it.soglia - ctx.provCount());
+        if (it.tmpl === 'province') return a.ids.filter(id => !ctx.owns(id)).length;
+        if (it.tmpl === 'provincia') return ctx.owns(a.id) ? 0 : 1;
+        if (it.tmpl === 'tutti') return daConquistare(Object.assign({ soglia: it.soglia, base: it.base }, a.capo), ctx);
+        return 0;
+    }
+    // Chi è cresciuto deve crescere ancora: se la mira chiede meno terre di
+    // quante il regno può prenderne, le si aggiunge «…e arriva a N province».
+    // Il passo è la crescita del ciclo scorso, fra 3 e 10 province.
+    const PASSO = [0, 0.5, 0.75, 1];
+    function esigiCrescita(it, ctx, grado, esito) {
+        if (grado < 1 || it.tipo === 'navale' || it.tmpl === 'provCount') return it;
+        const prese = esito && typeof esito.province === 'number' ? esito.province - (esito.provincePrec || 3) : 0;
+        const passo = Math.max(2 + grado, Math.min(10, Math.round(prese * PASSO[grado])));
+        if (daConquistare(it, ctx) >= passo) return it;
+        const n = ctx.provCount() + passo;
+        const altro = { tmpl: 'provCount', arg: {}, soglia: n };
+        const capo = it.tmpl === 'tutti' ? it.arg.capo : { tmpl: it.tmpl, arg: it.arg };
+        const altri = (it.tmpl === 'tutti' ? it.arg.altri : []).concat([altro]);
+        return Object.assign({}, it, {
+            tmpl: 'tutti', arg: { capo, altri, passi: true },
+            descrizione: it.descrizione.replace(/\.$/, '') + `, e porta il regno a ${n} province.`,
+            check: it.check + ` · province ≥ ${n}`
+        });
+    }
+    // I Secondari scritti a mano (ciclo II) partono da dove il regno è arrivato.
+    function rincaraSecondario(v, ctx, grado) {
+        const cur = misuraDi(v, ctx) || 0;
+        if (v.tmpl === 'guarnigioni') return rincaraPresidio(v, ctx, LEVE[grado] * 0.6);
+        if (v.tmpl === 'strade') return Object.assign({}, v, { n: Math.max(v.n, cur + 3 + grado) });
+        if (v.tmpl === 'collegate') return Object.assign({}, v, { n: Math.max(v.n, cur + 3 + grado) });
+        if (v.tmpl === 'tipiCollegati') return Object.assign({}, v, { n: Math.min(5, Math.max(v.n, cur + 1)) });
+        if (v.tmpl === 'sicurezza' || v.tmpl === 'benessere' || v.tmpl === 'popolarita') {
+            return Object.assign({}, v, { n: Math.min(5, Math.max(v.n, cur + (grado >= 2 ? 2 : 1))) });
+        }
+        return v;
+    }
+    // Chi ha fatto l'en plein governa su due fronti: il Secondario ne chiede due.
+    function unisci(a, b) {
+        return Object.assign({}, a, {
+            tmpl: 'tutti', arg: { capo: { tmpl: a.tmpl, arg: a.arg }, altri: [{ tmpl: b.tmpl, arg: b.arg, soglia: b.soglia }], passi: true },
+            descrizione: a.descrizione.replace(/\.$/, '') + ', e ' + b.descrizione.charAt(0).toLowerCase() + b.descrizione.slice(1),
+            check: a.check + ' · ' + b.check
+        });
+    }
+
+    function secondarioGenerato(ctx, ciclo, r, grado, escluso) {
         const opz = [];
         const livello = (tmpl, nomeLiv) => {
             const cur = misuraDi({ tmpl, arg: {} }, ctx) || 0;
@@ -537,20 +641,20 @@
         livello('benessere', 'il Benessere');
         livello('popolarita', 'la Popolarità');
         const strade = misuraDi({ tmpl: 'strade', arg: {} }, ctx) || 0;
-        opz.push(Object.assign(B.strade('', strade + 3 + Math.floor(ciclo / 2)), {}));
+        opz.push(Object.assign(B.strade('', strade + 3 + Math.floor(ciclo / 2) + grado), {}));
         const coll = misuraDi({ tmpl: 'collegate', arg: {} }, ctx) || 0;
-        opz.push(B.collegate('', coll + 3));
+        opz.push(B.collegate('', coll + 3 + grado));
         const soglia = 3 + ciclo;
         const presidi = misuraDi({ tmpl: 'guarnigioni', arg: { soglia } }, ctx) || 0;
-        opz.push(B.guarnigioni('', presidi + 3, soglia));
+        opz.push(rincaraPresidio(B.guarnigioni('', presidi + 3, soglia), ctx, LEVE[grado] * 0.6));
         // La POLITICA DEL REGNO (§8-bis): pendere verso un ceto.
         const lato = r() < 0.5 ? 'nobili' : 'popolo';
-        const grado = misuraDi({ tmpl: 'politica', arg: { lato } }, ctx);
-        if (typeof grado === 'number' && grado < 2) opz.push(B.politica('', lato, Math.max(1, grado + 1)));
+        const pol = misuraDi({ tmpl: 'politica', arg: { lato } }, ctx);
+        if (typeof pol === 'number' && pol < 2) opz.push(B.politica('', lato, Math.max(1, pol + 1)));
         // Gli SCAMBI con gli altri regni (§7): serve un Mercato.
         if (ctx.hasMercato()) opz.push(B.commerci('', 2 + Math.floor(ciclo / 3)));
-        const v = opz[Math.floor(r() * opz.length)];
-        return v;
+        const buone = opz.filter(o => o.tmpl !== escluso);
+        return buone[Math.floor(r() * buone.length)];
     }
 
     // Il Terziario è una SPESA alta ma alla portata: 4–7 turni delle entrate di
@@ -559,7 +663,7 @@
     // Il Terziario è il PIÙ FACILE dei tre (regola dell'utente): una spesa che
     // sta in ~4 turni di entrate, o un passo piccolo. Fortezze e Velieri non sono
     // Terziari: li prepara il ciclo prima (PREP) e li chiede il Primario.
-    function terziarioGenerato(ctx, ciclo, r) {
+    function terziarioGenerato(ctx, ciclo, r, grado) {
         const entrate = Math.max(100, ctx.entrate ? ctx.entrate() : 100);
         const hi = entrate * 4;
         const opz = [];
@@ -567,13 +671,168 @@
         if (!ctx.hasMercato() && dentro(COSTO.mercato)) opz.push(B.mercato(''));
         if (dentro(COSTO.citta)) opz.push(B.citta('', ctx.cityCount() + 1));
         const migl = misuraDi({ tmpl: 'migliorie', arg: {} }, ctx) || 0;
-        if (migl < 10) opz.push(B.migliorie('', migl + 1));
-        opz.push(B.collegate('', ctx.connectedCount() + 2));
+        if (migl < 10) opz.push(B.migliorie('', Math.min(10, migl + (grado >= 2 ? 2 : 1))));
+        opz.push(B.collegate('', ctx.connectedCount() + 2 + (grado >= 2 ? 1 : 0)));
         if (r() < 0.25) {
             const k = Math.round((ctx.monete + entrate * 3) / 100) * 100;
             opz.push(B.oro('', k));
         }
         return opz[Math.floor(r() * opz.length)];
+    }
+
+    // ---------- CHI ANTICIPA LA STORIA ----------
+    // (regola dell'utente, 2027-01-02: «se l'Inghilterra conquista 4/5 regioni in
+    // Europa prima del tempo, da una parte bisogna farle seguire la storia,
+    // dall'altra non si può ignorare questa cosa: obiettivi inerenti ma molto
+    // complessi, per frenare un'espansione non controllata e ante tempore».)
+    // Il Primario resta quello del secolo; in più il regno deve GOVERNARE quel che
+    // ha preso in anticipo, e non gli si chiede altra espansione.
+    //
+    // CASA: le terre che un regno può tenere in ogni secolo.
+    const CASA = {
+        'Regno di Inghilterra': ['BRITISH'],
+        'Regno di Francia': ['FRANCIA', 'MED_FR', 'NORMANDY_FR'],
+        'Regno di Castiglia': ['IBERIA'],
+        'Regno di Portogallo': ['IBERIA'],
+        'Emirato dei Mori': ['MAGHREB', 'NORDAFRICA', 'ANDALUS', 'SAHEL'],
+        'Sacro Romano Impero': ['GERMANIA', 'AUSTRIA_EST', 'RENO'],
+        'Ducato di Polonia': ['POLONIA', 'BALTICO'],
+        "Kievan Ru's": ['RUTENIA', 'RUS_NORD', 'EST_RUSSO'],
+        'Ducato di Ungheria': ['PANNONIA', 'DALMAZIA_HU'],
+        'Impero Bizantino': ['GREECE', 'ANATOLIA', 'BALCANI'],
+        'Califfato Abbaside': ['MESOPOTAMIA', 'PERSIA_OVEST', 'ARABIA_INTERA', 'LEVANT', 'HOLY_LAND'],
+        'Sultanato Selgiuchide': ['PERSIA', 'MESOPOTAMIA', 'CAUCASO', 'ANATOLIA'],
+        'Regno di Bulgaria': ['BALCANI']
+    };
+    // I TEATRI, dal più preciso: [insieme, luogo, titolo del governo]. Una
+    // provincia conta nel primo che la contiene.
+    const TEATRI = [
+        ['IRELAND', "d'Irlanda", 'I clan d’Irlanda'],
+        ['BRITISH', 'delle isole britanniche', 'I baroni dell’isola'],
+        ['MED_FR', 'della Francia del Sud', 'I conti del Mezzogiorno'],
+        ['FRANCIA', 'di Francia', 'I grandi vassalli di Francia'],
+        ['FIANDRE', 'delle Fiandre', 'I comuni delle Fiandre'],
+        ['IBERIA', 'in Iberia', 'I fueros d’Iberia'],
+        ['ITALIA_NORD', "dell'Italia del Nord", 'I comuni d’Italia'],
+        ['ITALIA_SUD', "dell'Italia del Sud", 'I baroni del Mezzogiorno'],
+        ['ISOLE_MED', 'delle isole del Mediterraneo', 'Le isole lontane'],
+        ['AUSTRIA_EST', "d'Austria e Boemia", 'I signori di Boemia'],
+        ['GERMANIA', 'di Germania', 'I principi tedeschi'],
+        ['POLONIA', 'di Polonia', 'La szlachta'],
+        ['PANNONIA', "d'Ungheria", 'I magnati d’Ungheria'],
+        ['GREECE', 'di Grecia', 'Gli arconti di Grecia'],
+        ['BALCANI', 'dei Balcani', 'I voivodi dei Balcani'],
+        ['BALCANI_HU', 'dei Balcani occidentali', 'I signori di Bosnia e Croazia'],
+        ['BALTICO_NORD', 'del Baltico del Nord', 'Le tribù del Baltico'],
+        ['BALTICO', 'del Baltico', 'Le tribù prussiane'],
+        ['RUTENIA', 'di Rutenia', 'I boiardi di Rutenia'],
+        ['RUS_NORD', 'del Nord russo', 'I boiardi del Nord'],
+        ['EST_RUSSO', "dell'Est russo", 'I khan del Volga'],
+        ['NORVEGIA', 'di Norvegia', 'Gli jarl di Norvegia'],
+        ['FINLANDIA', 'di Finlandia', 'Le foreste di Finlandia'],
+        ['ANATOLIA', "d'Anatolia", 'I bey d’Anatolia'],
+        ['HOLY_LAND', 'di Terrasanta', 'Gli emiri di Siria'],
+        ['CAUCASO', 'del Caucaso', 'I principi del Caucaso'],
+        ['MESOPOTAMIA', 'di Mesopotamia', 'Gli emiri di Mesopotamia'],
+        ['PERSIA', 'di Persia', 'Gli atabeg di Persia'],
+        ['PERSIA_EST', 'della Persia orientale', 'I signori del Khorasan'],
+        ['ARABIA_INTERA', "d'Arabia", 'Le tribù d’Arabia'],
+        ['EGYPT', "d'Egitto", 'I notabili d’Egitto'],
+        ['MAGHREB', 'del Maghreb', 'Le tribù berbere'],
+        ['SAHEL', 'del Sahel', 'I re del Sahel'],
+        ['AFRICA', "d'Africa", 'I re d’Africa'],
+        ['SIBERIA', 'della Siberia', 'I popoli della Siberia'],
+        ['INDIE', 'delle Indie', 'I principi delle Indie'],
+        ['CARAIBI', 'dei Caraibi', 'Le isole dei Caraibi'],
+        ['AMERICA_CENTRO', "dell'America centrale", 'I popoli del Centro America'],
+        ['AMERICA_SUD', 'del Sudamerica', 'I popoli delle Ande'],
+        ['AMERICA', 'del Nord America', 'I popoli del Nord America']
+    ];
+    // Le province che i capitoli fino a `c` nominano: la storia le ha già chieste.
+    // Un insieme intero vale tante province quante la mira ne chiede.
+    function storiaFino(name, c) {
+        const ids = new Set(), quote = [];
+        const leggi = (tmpl, a, n) => {
+            if (!a) return;
+            if (tmpl === 'tutti') { leggi(a.capo.tmpl, a.capo.arg, n); (a.altri || []).forEach(x => leggi(x.tmpl, x.arg, x.soglia)); return; }
+            (a.ids || []).forEach(id => ids.add(id));
+            if (a.id) ids.add(a.id);
+            const set = Array.isArray(a.set) ? new Set(a.set) : a.set && O().SETS[a.set];
+            if (set && set.has) quote.push({ set, n: typeof n === 'number' ? n : 1 });
+        };
+        const m = MAZZI[name] || {};
+        for (let k = 1; k <= c; k++) ((m[k] && m[k].primari) || []).forEach(v => leggi(v.tmpl, v.arg, v.n));
+        return { ids, quote };
+    }
+    // { n, grado 0-3, teatro: { set, luogo, titolo, ids } | null, ids }.
+    //   1 = da 3 province in anticipo · 2 = da 6 · 3 = da 10
+    function anticipo(name, ctx, c) {
+        const casa = (CASA[name] || []).map(k => O().SETS[k]).filter(Boolean);
+        if (!casa.length) return { n: 0, grado: 0, teatro: null, ids: [] };
+        const st = storiaFino(name, c);
+        let fuori = ctx.ownedIds().filter(id => !st.ids.has(id) && !casa.some(s => s.has(id)));
+        // Di ogni regione il secolo ne concede quante ne chiede, non una di più.
+        const concesse = new Set();
+        st.quote.forEach(q => fuori.filter(id => q.set.has(id)).slice(0, q.n).forEach(id => concesse.add(id)));
+        fuori = fuori.filter(id => !concesse.has(id));
+        const n = fuori.length, per = {};
+        fuori.forEach(id => {
+            const t = TEATRI.find(x => O().SETS[x[0]] && O().SETS[x[0]].has(id));
+            if (t) (per[t[0]] = per[t[0]] || { set: t[0], luogo: t[1], titolo: t[2], ids: [] }).ids.push(id);
+        });
+        const teatro = Object.values(per).sort((a, b) => b.ids.length - a.ids.length)[0] || null;
+        return { n, grado: n >= 10 ? 3 : n >= 6 ? 2 : n >= 3 ? 1 : 0, teatro: teatro && teatro.ids.length >= 2 ? teatro : null, ids: fuori };
+    }
+    // Aggiunge a un obiettivo altre condizioni, tutte da avere insieme.
+    function aggiungi(it, voci, coda) {
+        const capo = it.tmpl === 'tutti' ? it.arg.capo : { tmpl: it.tmpl, arg: it.arg };
+        const altri = (it.tmpl === 'tutti' ? it.arg.altri : []).concat(voci.map(v => ({ tmpl: v.tmpl, arg: v.arg || {}, soglia: v.n })));
+        return Object.assign({}, it, {
+            tmpl: 'tutti', arg: { capo, altri, passi: true },
+            descrizione: it.descrizione.replace(/\.$/, '') + '. ' + coda,
+            check: [it.check].concat(voci.map(v => v.check(v.n))).join(' · ')
+        });
+    }
+    const minuscola = s => s.charAt(0).toLowerCase() + s.slice(1).replace(/\.$/, '');
+    // IL PESO DELLE CONQUISTE, sul Primario: presidiare le terre prese in
+    // anticipo e fondarvi una Città; dal grado 2 anche un popolo contento, al 3 due Città.
+    function pesoConquiste(it, ctx, ant, ciclo, grado) {
+        const t = ant.teatro, voci = [];
+        const base = Math.min(8, 3 + ciclo), leve = 1.5 + ant.grado * 0.75;
+        // Se il secolo chiede già un presidio, questo costa la metà.
+        const quota = it.tipo === 'difesa' ? leve / 2 : leve;
+        // Nel teatro si presidia tutto quel che si tiene, non solo l'eccesso.
+        const k = Math.min(6, t ? ctx.ownedIds().filter(id => O().SETS[t.set].has(id)).length : ant.ids.length);
+        voci.push(rincaraPresidio(t ? B.regioneArmata('', t.set, k, base, t.luogo)
+            : B.guarnigioni('', Math.min(ctx.provCount(), presidiate(ctx, base) + k), base), ctx, quota));
+        if (t) {
+            const c = ctx.cityIds().filter(id => O().SETS[t.set].has(id)).length + (ant.grado >= 3 ? 2 : 1);
+            if (c <= O().SETS[t.set].size) voci.push({ tmpl: 'cittaRegioneCount', arg: { set: t.set }, n: c,
+                testo: x => x === 1 ? `Fonda una Città fra le province ${t.luogo}.` : `Abbi ${x} Città fra le province ${t.luogo}.`,
+                check: x => `Città ${t.luogo} ≥ ${x}` });
+        }
+        if (ant.grado >= 2) voci.push(B.popolarita('', Math.min(5, Math.max(4, (misuraDi({ tmpl: 'popolarita', arg: {} }, ctx) || 0)))));
+        return aggiungi(it, voci, `Hai ${ant.n} province che la storia non ti dava ancora, e vanno governate: ` +
+            elencoFrasi(voci.map(v => minuscola(v.testo(v.n)))) + '.');
+    }
+    function presidiate(ctx, soglia) { return ctx.ownedIds().filter(id => ctx.soldiersOn(id) >= soglia).length; }
+    function elencoFrasi(a) { return a.length > 1 ? a.slice(0, -1).join(', ') + ' e ' + a[a.length - 1] : a[0]; }
+    // Il Secondario di chi ha corso troppo: legare le terre nuove alla Capitale e
+    // tenere quieto il regno, due cose insieme (tre al grado massimo).
+    function governoConquiste(ctx, ant, grado) {
+        const liv = k => misuraDi({ tmpl: k, arg: {} }, ctx) || 0;
+        const libere = Math.max(0, ctx.provCount() - ctx.connectedCount());
+        // (la Popolarità, dal grado 2, la chiede già il Primario)
+        const voci = [B.collegate('', ctx.connectedCount() + Math.max(2, Math.min(3 + ant.grado * 2, libere)))];
+        const scelte = ['sicurezza', 'benessere'].concat(ant.grado < 2 ? ['popolarita'] : []).filter(k => liv(k) < 5).sort((a, b) => liv(a) - liv(b));
+        scelte.slice(0, ant.grado >= 3 ? 2 : 1).forEach(k => voci.push(B[k]('', Math.min(5, Math.max(3, liv(k) + (grado >= 2 ? 2 : 1))))));
+        const capo = voci[0];
+        const it = compila(Object.assign({}, capo, { tipo: 'crescita', titolo: ant.teatro ? ant.teatro.titolo : 'Il peso delle conquiste' }),
+            capo.n, misuraDi(capo, ctx));
+        if (voci.length < 2) return it;
+        const resto = voci.slice(1), out = aggiungi(it, resto, '');
+        out.descrizione = it.descrizione.replace(/\.$/, '') + ', e ' + elencoFrasi(resto.map(v => minuscola(v.testo(v.n)))) + '.';
+        return out;
     }
 
     // ---------- l'assegnazione del ciclo ----------
@@ -588,6 +847,9 @@
         const cap = trovato.cap;
         const seme = (opts.solo && opts.solo.seme) || 1;
         const r = rng(hash(seme + '|' + name + '|' + ciclo));
+        // Dal ciclo II tutto si misura sui risultati del ciclo prima (gradoDi).
+        const scala = ciclo >= 2, tettoGrado = opts.solo && opts.solo.livello === 'difficile' ? 3 : 2;   // al Normale niente doppio Secondario
+        const grado = scala ? Math.min(tettoGrado, gradoDi(opts.esito)) : 0;
         const info = { ciclo, eventi: opts.eventi || [], turno: opts.turno | 0 };
 
         // 1. PRIMARIO: l'obbligatoria vince; se no una mira a caso fra quelle che si possono dare.
@@ -602,19 +864,42 @@
         // Un capitolo scritto a mano (secondari e terziari elencati) ha soglie fisse
         // anche per le mire: vale per i cicli I–II e per i primi due dei regni nati dopo.
         const aMano = !!(cap.secondari || cap.terziari);
-        for (const m of ordine) { primario = istanzia(aMano ? Object.assign({}, m, { fisso: true }) : m, ctx, ciclo, info, opts); if (primario) break; }
+        for (const m0 of ordine) {
+            const m = scala && !m0.fisso ? rincaraPresidio(m0, ctx, LEVE[grado]) : m0;
+            primario = istanzia(aMano ? Object.assign({}, m, { fisso: true }) : m, ctx, ciclo, info, opts);
+            if (primario) break;
+        }
         if (!primario) {
             // Riserva: espandersi di 3 province (tutte le mire sono già compiute o impossibili).
-            const k = ctx.provCount() + 3;
+            const k = ctx.provCount() + 3 + grado * 2;
             primario = compila({ tipo: 'espansione', titolo: 'Allargare il regno', tmpl: 'provCount', arg: {},
                 testo: x => `Possiedi ${x} province.`, check: x => `province ≥ ${x}` }, k, ctx.provCount());
         }
 
+        // Chi ha corso avanti alla storia governa quel che ha preso; gli altri crescono.
+        const ant = scala ? anticipo(name, ctx, trovato.c) : { grado: 0 };
+        if (ant.grado) {
+            // Mire del secolo tutte compiute: niente «allargare il regno», il
+            // Primario è tenere insieme le conquiste.
+            if (primario.tmpl === 'provCount') {
+                const n = Math.min(ctx.provCount(), presidiate(ctx, 3 + ciclo) + 4);
+                const v = rincaraPresidio(B.guarnigioni('Tenere l’impero', n, 3 + ciclo), ctx, LEVE[grado]);
+                primario = compila(v, v.n, misuraDi(v, ctx));
+            }
+            primario = pesoConquiste(primario, ctx, ant, ciclo, grado);
+        } else if (scala) primario = esigiCrescita(primario, ctx, grado, opts.esito);
+
         // 2–3. SECONDARIO e TERZIARIO: a mano ai cicli I–II, generati dal III.
-        let secondario = null, terziario = null;
+        let secondario = ant.grado ? governoConquiste(ctx, ant, grado) : null, terziario = null;
         if (cap.secondari || cap.terziari) {
-            for (const v of shuffle(cap.secondari || [], r)) { secondario = istanzia(Object.assign({}, v, { fisso: true }), ctx, ciclo, info, opts); if (secondario) break; }
-            for (const v of shuffle(cap.terziari || [], r)) { terziario = istanzia(Object.assign({}, v, { fisso: true }), ctx, ciclo, info, opts); if (terziario) break; }
+            if (!secondario) for (const v of shuffle(cap.secondari || [], r)) { secondario = istanzia(Object.assign({}, scala ? rincaraSecondario(v, ctx, grado) : v, { fisso: true }), ctx, ciclo, info, opts); if (secondario) break; }
+            for (const v0 of shuffle(cap.terziari || [], r)) {
+                // Il tesoro resta una spesa da ~4 turni di entrate (il Terziario è il
+                // più facile), ma di entrate VERE: 1000 monete non sono niente per chi
+                // ne incassa 600 a turno.
+                const v = scala && v0.tmpl === 'oro' ? Object.assign({}, v0, { n: Math.max(v0.n,
+                    Math.round((ctx.monete * 0.5 + (ctx.entrate ? ctx.entrate() : 100) * 4) / 100) * 100) }) : v0;
+                terziario = istanzia(Object.assign({}, v, { fisso: true }), ctx, ciclo, info, opts); if (terziario) break; }
         }
         const titoli = shuffle(cap.titoli || [], r);
         // Il secolo dopo chiede una spesa grossa: il Terziario la prepara.
@@ -625,12 +910,22 @@
             terziario = compila(v, 1, 0);
         }
         if (!secondario) {
-            const v = secondarioGenerato(ctx, ciclo, r);
+            const v = secondarioGenerato(ctx, ciclo, r, grado);
             v.titolo = titoli[0] || 'Il buon governo';
             secondario = compila(v, v.n, misuraDi(v, ctx));
         }
+        if (grado === 3 && !ant.grado) {
+            // In coppia solo governo e uomini: niente decreti né scambi, che
+            // dipendono da altri.
+            let b = null;
+            for (let k = 0; k < 8 && !b; k++) {
+                const v = secondarioGenerato(ctx, ciclo, r, 0, secondario.tmpl);
+                if (v && v.tmpl !== 'politica' && v.tmpl !== 'rottaCommerciale') b = compila(v, v.n, misuraDi(v, ctx));
+            }
+            if (b && secondario.tmpl !== 'tutti') secondario = unisci(secondario, b);
+        }
         if (!terziario) {
-            const v = terziarioGenerato(ctx, ciclo, r);
+            const v = terziarioGenerato(ctx, ciclo, r, grado);
             v.titolo = titoli[1] || 'Il tesoro del regno';
             terziario = compila(v, v.n, misuraDi(v, ctx));
         }
@@ -643,11 +938,11 @@
             ciclo, capitolo: opts.capitolo | 0 || ciclo,
             intensita: opts.intensita || 'avanzare',
             epoca: anno + '-' + (anno + 99), tema: cap.tema,
-            generatoAl: opts.turno | 0 || 0, solo: true, items
+            generatoAl: opts.turno | 0 || 0, solo: true, grado, anticipo: ant.grado || 0, items
         };
     }
 
-    const api = { MAZZI, B, SE, PREP, NOMI, has, generate, capitoloDi, bersagliFede, prepDelProssimo };
+    const api = { MAZZI, B, SE, PREP, NOMI, has, generate, capitoloDi, bersagliFede, prepDelProssimo, anticipo, CASA, TEATRI };
     root.ObiettiviSolo = api;
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

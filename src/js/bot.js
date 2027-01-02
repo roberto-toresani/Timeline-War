@@ -153,8 +153,34 @@
         return DOC() ? DOC().of(player) : null;
     }
 
+    // I regni solo IA, fuori dalla gara per la vittoria.
+    const diContorno = p => !!p && /Etiopia|Mali/.test(p.name);
+    // SINGLE PLAYER (regola dell'utente, 2027-01-02): «tutti i regni devono essere
+    // agguerriti, espandersi e conquistare velocemente ma saggiamente. L'unico
+    // approccio mercante che tollero è il Portogallo. Francia, Sacro Romano
+    // Impero, Russia e Selgiuchidi super espansivi». Il carattere sorteggiato
+    // vale ancora per scegliere fra Equilibrato e Guerrafondaio; i Chiusi e i
+    // Mercanti giocano da Equilibrati. Si decide alla LETTURA, non alla partenza:
+    // così vale anche per le partite già cominciate. Online non cambia niente, e
+    // restano com'erano i regni di contorno e i popoli d'America.
+    const SUPER = ['Regno di Francia', 'Sacro Romano Impero', "Kievan Ru's", 'Sultanato Selgiuchide'];
+    const MERCANTI = ['Regno di Portogallo'];
+    function inSolitaria() { return !!(R().solo && R().solo()) && !root.__simBotVecchi; }
+    function isSuper(player) { return !!player && SUPER.indexOf(player.name) >= 0 && inSolitaria(); }
+    function strategyKey(player) {
+        const k = player && player.bot;
+        if (!k || !STRATEGIES[k]) return null;
+        if (!inSolitaria() || diContorno(player) || (DOC() && (DOC().of(player.name) || {}).gruppo)) return k;
+        if (MERCANTI.indexOf(player.name) >= 0) return 'opportunista';
+        // I super espansivi non sono Guerrafondai: la prova ha mostrato che Francia e
+        // Impero si dissanguavano fra loro con le terre libere accanto. Base
+        // Equilibrata, più spinta (hardProfile).
+        if (SUPER.indexOf(player.name) >= 0) return 'espansione';
+        return k === 'predone' ? k : 'espansione';
+    }
     function strategyOf(player) {
-        return (player && player.bot && STRATEGIES[player.bot]) || null;
+        const k = strategyKey(player);
+        return k ? STRATEGIES[k] : null;
     }
     function isBot(player) { return !!strategyOf(player); }
     function labelOf(player) {
@@ -302,6 +328,14 @@
     }
     function defenseFloor(player, id, salvo) {
         const info = enemyThreatInfo(player, id, salvo);
+        // DIFFICILE (recensione dell'utente, 2027-01-02: "come se tutti stessero
+        // dormendo"): davanti a un grosso esercito ogni confine pretendeva 12-16
+        // uomini, e l'intera leva finiva in presidi che non potevano attaccare.
+        // Qui il presidio è un velo; gli uomini servono a colpire.
+        if (isHard(player) && !diContorno(player)) {
+            if (info.regni && isCrucial(id)) return Math.min(HARD.PRESIDIO_RISORSA, Math.max(CRUCIAL_MIN, Math.ceil(info.max * 0.6)));
+            return info.max < 2 ? 0 : Math.min(HARD.PRESIDIO, Math.ceil(info.max * 0.5));
+        }
         if (info.regni && isCrucial(id)) {
             const base = Math.max(CRUCIAL_MIN, info.max);
             return info.guerra ? base : Math.min(CRUCIAL_CAP, base);
@@ -314,6 +348,9 @@
     // armi devono trovarla sguarnita. È l'unico numero che survey, gli attacchi e
     // gli spostamenti usano come "quanti restano comunque qui".
     function holdFloor(player, id, salvo) {
+        // Banco di prova (driver/simula-reazione.js): il regno che imita il
+        // giocatore spavaldo conquista e lascia un uomo solo dietro di sé.
+        if (root.__simSpavaldo && root.__simSpavaldo === player.name) return GR().MIN_GARRISON;
         return Math.max(raidFloor(id, salvo), defenseFloor(player, id, salvo));
     }
 
@@ -419,7 +456,7 @@
     function guardWanted(st, s) {
         if (s && s._grazia) return s.guardiaCapitale;     // single player, grazia: vedi gracePush
         // DIFFICILE (risposta 9): prima 10 uomini fissi in Capitale, poi i confini.
-        if (s && s._hard) return Math.max(HARD.GUARDIA, st ? st.piano.soldiers : 0);
+        if (s && s._hard) return Math.max(s._guardia || HARD.GUARDIA, Math.min(HARD.GUARDIA, st ? st.piano.soldiers : 0));
         return Math.max(GUARD_FLOOR, st ? st.piano.soldiers : (s.guardiaCapitale || 6));
     }
     // La guardia che la Capitale vuole DAVVERO: quella che ottimizza la Popolarità
@@ -570,6 +607,11 @@
     function profileAllows(player, s, doc, t) {
         const g = s.guerra || 'conviene';
         if (g === 'conviene' || g === 'sempre') return true;
+        // DIFFICILE: riprendersi il proprio, cogliere una provincia sguarnita e
+        // frenare un vicino che dilaga è di tutti i caratteri, anche del Chiuso
+        // e del Mercante.
+        if (s._hard && t.owner && t.owner !== 'Neutrale' &&
+            (lostProvince(player, t.id) || troopsAt(t.id) <= HARD.SGUARNITA || isOverlord(player, t.owner))) return true;
         // SINGLE PLAYER (regola dell'utente, 2026-12-09): le simulazioni hanno
         // mostrato Chiusi e Mercanti fermi a 3-4 province per otto secoli, con la
         // mappa vuota e gli obiettivi irraggiungibili. In solitaria:
@@ -838,6 +880,7 @@
                 }
                 if (!profileAllows(player, s, doc, t)) return;
                 const premio = 1 + ringBonus(player, st, t) + resourceBonus(player, st, t)
+                    + (s._hard ? lostProvince(player, n) * 2 : 0)
                     + retakeBonus(player, t) + grudgeAgainst(player, n) * 1.5
                     + objectiveAttackWeight(og, n) + (doc ? DOC().metaWeight(doc, n) : 0);
                 const peso = (chi ? s.pesoGiocatori : s.pesoNeutrali)
@@ -858,6 +901,15 @@
 
         const piano = [];
 
+        // DIFFICILE — LA RICONQUISTA prima di tutto: gli uomini vanno accanto
+        // alla provincia perduta, finché bastano a riprenderla.
+        if (s._hard) {
+            const r = retakeFront(player, s, pool);
+            const n = r ? Math.min(r.n, pool, roomAt(r.id)) : 0;
+            if (n > 0) { piano.push({ id: r.id, n }); pool -= n; }
+        }
+        if (!pool) return piano;
+
         // PRIMA DI TUTTO: la guardia della Capitale. La Popolarità (§8) conta i
         // soldati OLTRE i cinque presenti nella Capitale, e ogni livello perso
         // costa reclute e risorse a ogni turno: riempire la guardia vale più di
@@ -872,6 +924,16 @@
             const manca = capitalGuard(player, s, st, cap) - troopsAt(cap.id);
             const n = Math.min(Math.max(0, manca), pool, roomAt(cap.id));
             if (n > 0) { piano.push({ id: cap.id, n }); pool -= n; }
+        }
+        if (!pool) return piano;
+
+        // DIFFICILE: l'uomo che posa la strada verso la prima Pietra (o il Legno).
+        if (s._hard && st) {
+            const l = firstLink(player, st);
+            if (l && troopsAt(l.a) - holdFloor(player, l.a) < 1 && roomAt(l.a) > 0) {
+                const n = Math.min(pool, 1 + Math.max(0, holdFloor(player, l.a) - troopsAt(l.a)));
+                piano.push({ id: l.a, n }); pool -= n;
+            }
         }
         if (!pool) return piano;
 
@@ -1032,10 +1094,12 @@
         const gratis = (player.stradeGratis || 0) > 0;
         const serve = GR().COSTS.strada.soldati || 1;
         const candidate = [];
+        const prime = isHard(player) ? ['pietra', 'legno'].filter(k => wantsLink(player, st, k)) : [];
+        const linkBonus = id => prime.indexOf(R().resourceKeyOf(pathOf(id))) >= 0 ? 4 : 0;
         mie.forEach(meta => {
             if (collegate.has(meta)) return;
             const u = unitsAt(meta) || {};
-            const valore = roadWorth(st, meta) + (u.citta ? 1.5 : 0);
+            const valore = roadWorth(st, meta) + (u.citta ? 1.5 : 0) + (isHard(player) ? linkBonus(meta) : 0);
             if (valore <= 0) return;
             // BFS dalla meta, solo su province mie, fino a toccare la rete.
             const prima = new Map([[meta, null]]);
@@ -1371,6 +1435,59 @@
     }
     function annoDel(turno) { return 1000 + (Math.max(1, turno || 1) - 1) * 10; }
 
+    // Gli intenti degli ultimi messaggi spontanei: due di fila uguali no.
+    let ultimiIntenti = [];
+    const unaDi = a => a[Math.floor(Math.random() * a.length)];
+    // Un torto subito non aspetta il suo turno di parola: passa davanti alla
+    // regola «uno per giro» (recensione dell'utente, 2027-01-02: presa la Capitale
+    // di Francia, la Francia è rimasta muta).
+    const URGENTI = ['iniziativa_capitale', 'iniziativa_torto', 'iniziativa_ripresa'];
+    // Da dove attacca il discorso: cambia a ogni messaggio, così due lettere
+    // sullo stesso fatto non cominciano uguali.
+    const TAGLI = ['comincia dal fatto, senza saluti né appellativi', 'comincia con una domanda diretta',
+        'comincia dal luogo e da chi ci vive', 'una sola frase, secca', 'comincia da ciò che si dice a corte o fra la tua gente',
+        'comincia da ciò che farai o non farai tu', 'tono trattenuto: di\' meno di quello che pensi'];
+
+    // Cosa deve FARE il messaggio, per l'IA: un atteggiamento, mai una frase (le
+    // ricopiava alla lettera). Se ne estrae uno a caso. Le frasi di `testo` sono
+    // il ripiego quando l'IA non risponde.
+    const CONSEGNE = {
+        iniziativa_capitale: [
+            'Ha la tua Capitale. Minaccialo apertamente: verrai a prendertela con le armi.',
+            'Ha la tua Capitale. Sfidalo: chiedigli quanti uomini è disposto a perdere per tenerla.',
+            'Ha la tua Capitale. Sei gelido: poche parole, nessun insulto, si capisce che la guerra continua.',
+            'Ha la tua Capitale. Racconta che cosa è successo in città il giorno della caduta e che cosa giura adesso la corte.'],
+        iniziativa_torto: [
+            'Minaccia precisa: quella provincia te la riprendi.',
+            'Sarcasmo sulla sua impresa: che bravura, prendersela con quella provincia.',
+            'Sfida: gli uomini che ha lasciato là non basteranno.',
+            'Accusa diretta: pretendi che spieghi perché ha attaccato proprio te.',
+            'Avvertimento calmo: quella terra gli costerà più di quanto rende.',
+            'Riferisci che cosa si dice di lui fra la gente di quella provincia.'],
+        iniziativa_ripresa: [
+            'Hai appena preso la provincia: annunciaglielo da vincitore, con gusto.',
+            'Hai appena preso la provincia: diglielo senza enfasi, come una cosa ovvia.',
+            'Hai appena preso la provincia: consigliagli di non riprovarci.'],
+        iniziativa_timore: [
+            'Ha fatto cadere la Capitale di un altro regno vicino a te: chiedigli se il prossimo sei tu.',
+            'Ha fatto cadere la Capitale di un altro regno vicino a te: avvertilo che da te troverà le mura piene.'],
+        iniziativa_confine: [
+            'Ha quasi svuotato una provincia al tuo confine: faglielo notare con malizia.',
+            'Ha quasi svuotato una provincia al tuo confine: chiedigli se è distrazione o invito.'],
+        iniziativa_potenza: [
+            'È molto più grande di te e confina con te: chiedigli dove intende fermarsi.',
+            'È molto più grande di te e confina con te: digli che i grandi regni cadono dai confini.'],
+        iniziativa_aiuto: [
+            'Un altro regno ti ha attaccato: raccontaglielo e chiedi da che parte sta.',
+            'Un altro regno ti ha attaccato: mettilo in guardia, e chiedigli che ne pensa.'],
+        iniziativa_scambio: ['Proponi lo scambio scritto nei fatti, da mercante a mercante. La proposta è in arrivo.',
+            'Spiega che cosa ti manca e che cosa dai in cambio, in una riga. La proposta è in arrivo.'],
+        iniziativa_patto: ['Proponi un patto di non belligeranza: conviene a tutti e due. L\'araldo è in arrivo.',
+            'Proponi di non farvi la guerra, senza troppi giri. L\'araldo è in arrivo.'],
+        iniziativa_saluto: ['Primo contatto: di\' chi sei e che cosa pensi di questo nuovo vicino.',
+            'Primo contatto: fagli una domanda sul suo regno.']
+    };
+
     // Il MOTIVO per cui questo regno scriverebbe a questo umano, adesso: intento,
     // sostanza da dire, promesse davvero mantenibili, fatti veri, peso del dado.
     function reachOutReason(player, umano) {
@@ -1378,10 +1495,83 @@
         const T = (intento, testo, promesse, fatti, peso) => ({ intento, testo, promesse: promesse || [], fatti: fatti || [], peso });
         const motivi = [];
         const torti = torriRecenti(player, umano, 1);
-        if (torti.length) {
-            motivi.push(T('iniziativa_torto', nome + ', non dimentichiamo il vostro attacco. Ci rivedremo al confine.', [],
-                ['Nel ' + annoDel(torti[0].turno) + ' ' + nome + ' ci ha attaccati a ' + nomeProv(torti[0].prov) +
-                 (torti[0].esito === 'presa' ? ' e ce l\'ha presa.' : ', ma l\'abbiamo respinto.')], 0.6));
+        const nostre = lostProvinces(player).filter(x => ownerAt(x.id) === nome);
+        const quando = id => { const a = (player.aggressioni || []).filter(x => x && x.chi === nome && x.prov === id && x.esito === 'presa').pop(); return a ? a.turno || 0 : 0; };
+        const fresca = id => oggi - quando(id) <= 1;
+        const restano = E().ownedPaths(player.name).length;
+        // LA CAPITALE: il torto massimo. Subito, e poi ogni tanto finché la tiene.
+        const cap = nostre.find(x => x.peso >= 3);
+        if (cap) {
+            const dove = nomeProv(cap.id);
+            motivi.push(T('iniziativa_capitale', unaDi([
+                dove + ' era la nostra Capitale. Finché ci sono i vostri uomini, fra noi non c\'è pace.',
+                'Ci avete tolto ' + dove + ' e con lei la corona. Verremo a riprenderla.',
+                'Godetevi ' + dove + ', finché dura. Il nostro popolo non la considera vostra.',
+                'Avete preso la nostra Capitale, ' + nome + '. Non pensate che la questione sia chiusa.']), [],
+                ['Nel ' + annoDel(quando(cap.id)) + ' ' + nome + ' ci ha preso ' + dove + ', che era la nostra Capitale, e la tiene ancora.',
+                 'Ci restano ' + restano + ' province.'], fresca(cap.id) ? 1 : 0.6));
+        }
+        const altreNostre = nostre.filter(x => x.peso < 3);
+        if (torti.length || altreNostre.length) {
+            const t0 = torti[torti.length - 1], resp = t0 && t0.esito !== 'presa';
+            const nomi = altreNostre.slice(0, 3).map(x => nomeProv(x.id)).join(', ');
+            const dove = t0 ? nomeProv(t0.prov) : nomi;
+            const fatti = torti.slice(-3).map(a => 'Nel ' + annoDel(a.turno) + ' ' + nome + ' ci ha attaccati a ' + nomeProv(a.prov) +
+                (a.esito === 'presa' ? ' e ce l\'ha presa.' : ', ma l\'abbiamo respinto.'));
+            if (nomi) fatti.push(nome + ' tiene ancora ' + nomi + ', che erano nostre.');
+            motivi.push(T('iniziativa_torto', unaDi(resp ? [
+                'I vostri uomini sono ancora a terra davanti a ' + dove + '. Ne mandate altri?',
+                dove + ' ha retto. La prossima volta veniamo noi.',
+                'Avete provato a prendere ' + dove + '. Ce ne ricorderemo.'] : [
+                dove + ' non è vostra, qualunque bandiera ci abbiate messo.',
+                'Chi prende ' + dove + ' si prende anche noi come nemici.',
+                'Vi siete serviti da soli a ' + dove + '. Torneremo a parlarne, e non per lettera.',
+                'A ' + dove + ' c\'è gente nostra sotto i vostri soldati. Non la lasciamo lì.']), [], fatti,
+                torti.length ? 0.85 : 0.3));
+        }
+        // CI SIAMO RIPRESI IL NOSTRO (o gli abbiamo tolto del suo).
+        const colpi = (umano.aggressioni || []).filter(a => a && a.chi === player.name && a.esito === 'presa' &&
+            oggi - (a.turno || 0) <= 1 && ownerAt(a.prov) === player.name);
+        if (colpi.length) {
+            const c = colpi[colpi.length - 1], dove = nomeProv(c.prov);
+            const era = (player.aggressioni || []).some(a => a && a.prov === c.prov && a.chi === nome && a.esito === 'presa');
+            motivi.push(T('iniziativa_ripresa', unaDi(era ? [
+                dove + ' è di nuovo nostra. Era solo questione di tempo.',
+                'Le campane di ' + dove + ' suonano per noi, stanotte. Riportate a casa i vostri.'] : [
+                dove + ' è caduta. Dovevate difenderla meglio.',
+                'Da oggi a ' + dove + ' si risponde a noi.']), [],
+                ['Nel ' + annoDel(c.turno) + (era ? ' ci siamo ripresi ' + dove + ', che ' + nome + ' ci aveva tolto.'
+                    : ' abbiamo preso ' + dove + ' a ' + nome + '.')], 0.75));
+        }
+        // HA FATTO CADERE UNA CAPITALE ALTRUI: chi gli sta vicino se ne accorge.
+        const caduto = R().players().find(p => p.id !== player.id && p.id !== umano.id && (p.rancore || [])
+            .some(g => g && g.chi === nome && g.peso >= 3 && oggi - (g.turno || 0) <= 2));
+        if (caduto && confinaCon(player, umano)) {
+            motivi.push(T('iniziativa_timore', unaDi([
+                'Dopo ' + caduto.name + ', a chi tocca?',
+                'Abbiamo saputo di ' + caduto.name + '. Qui si rinforzano le mura.']), [],
+                [nome + ' ha preso la Capitale di ' + caduto.name + '.', 'Confiniamo con ' + nome + '.'], 0.4));
+        }
+        // UN CONFINE LASCIATO VUOTO: lo si nota, e lo si dice.
+        const vuote = [];
+        E().ownedPaths(player.name).forEach(p => E().landNeighbors(p.id).forEach(n => {
+            if (ownerAt(n) === nome && troopsAt(n) <= 2 && troopsAt(p.id) >= 5 && vuote.indexOf(n) < 0) vuote.push(n);
+        }));
+        const inPace = !!(D && D.grantsNonAggression && D.grantsNonAggression(player, umano));
+        if (vuote.length && !inPace) {
+            const dove = nomeProv(vuote[0]);
+            motivi.push(T('iniziativa_confine', unaDi([
+                'A ' + dove + ' vediamo pochi fuochi accesi la notte. Siete sicuri di volerla?',
+                'Chi avete lasciato a guardia di ' + dove + '? Dalle nostre torri non si vede nessuno.']), [],
+                [nome + ' ha lasciato a ' + dove + ' solo ' + (troopsAt(vuote[0]) === 1 ? 'un uomo' : troopsAt(vuote[0]) + ' uomini') + ', al nostro confine.'], 0.35));
+        }
+        // È DIVENTATO TROPPO GRANDE.
+        if (isOverlord(player, nome) && confinaCon(player, umano)) {
+            const sue = E().ownedPaths(nome).length;
+            motivi.push(T('iniziativa_potenza', unaDi([
+                'Ogni anno i vostri confini sono più vicini ai nostri. Dove pensate di fermarvi?',
+                sue + ' province, e ancora non vi bastano?']), [],
+                [nome + ' ha ' + sue + ' province, noi ' + restano + '.'], 0.3));
         }
         // Un terzo ci ha appena attaccati: da che parte sta il giocatore?
         const altri = (player.aggressioni || []).filter(a => a && a.chi !== nome && oggi - (a.turno || 0) <= 1);
@@ -1389,7 +1579,10 @@
             const x = altri[0].chi, xp = R().players().find(p => p.name === x);
             const fatti = [x + ' ci ha attaccati a ' + nomeProv(altri[0].prov) + ' in questo giro.'];
             if (xp) fatti.push(confinaCon(umano, xp) ? nome + ' confina con ' + x + '.' : nome + ' non confina con ' + x + '.');
-            motivi.push(T('iniziativa_aiuto', nome + ', ' + x + ' ci ha attaccati. Da che parte state?', [], fatti, 0.45));
+            motivi.push(T('iniziativa_aiuto', unaDi([
+                nome + ', ' + x + ' ci ha attaccati. Da che parte state?',
+                'Si combatte a ' + nomeProv(altri[0].prov) + ': è opera di ' + x + '. Voi che ne pensate?',
+                x + ' ci è addosso. Oggi a noi, domani a chi?']), [], fatti, 0.45));
         }
         // Uno scambio che ci conviene davvero adesso (lo stesso calcolo del turno).
         if (GA().hasMarket(player) && GA().canTradeWith(player, umano)) {
@@ -1403,7 +1596,8 @@
                 const fatti = [];
                 if (da) fatti.push('Ci serve ' + da + '.');
                 if (per) fatti.push('In cambio possiamo dare ' + per + '.');
-                motivi.push(T('iniziativa_scambio', nome + ', abbiamo una proposta di scambio per voi: ve la manderemo al nostro turno.',
+                motivi.push(T('iniziativa_scambio', (da ? unaDi(['Ci serve ' + da + '.', 'Cerchiamo ' + da + '.', 'I nostri magazzini chiedono ' + da + '.']) : 'Avremmo uno scambio da fare.') +
+                    (per ? ' In cambio ' + unaDi(['possiamo darvi ', 'offriamo ', 'c\'è ']) + per + '.' : '') + ' Vi mandiamo la proposta.',
                     ['proposta_scambio'], fatti, 0.35));
             }
         }
@@ -1411,7 +1605,8 @@
         if (D && D.pactsWith && !D.pactsWith(player, umano.id).length && confinaCon(player, umano) && !torti.length) {
             const st = strategyOf(player);
             if (st && wouldAcceptPact(player, st, umano, 'nonBelligeranza')) {
-                motivi.push(T('iniziativa_patto', nome + ', siamo vicini: vi proponiamo un patto di non belligeranza. Al nostro turno vi manderemo l\'araldo.',
+                motivi.push(T('iniziativa_patto', unaDi(['Abbiamo entrambi altro da fare che guardarci dal confine. Vi mandiamo un araldo: un patto di non belligeranza.',
+                    nome + ', meglio vicini tranquilli che nemici stanchi. L\'araldo vi porterà un patto di non belligeranza.']),
                     ['araldo_patto'], ['Confiniamo con ' + nome + ' e non abbiamo patti con lui.'], 0.25));
             }
         }
@@ -1420,11 +1615,13 @@
             motivi.push(T('iniziativa_saluto', 'Salute a voi, ' + nome + '. Ora che le nostre terre si toccano, sarà bene conoscerci.', [],
                 ['Siamo appena entrati in contatto con ' + nome + '.'], 0.35));
         }
-        if (!motivi.length) {
-            motivi.push(T('iniziativa_circostanza', 'Le vostre insegne si muovono, ' + nome + '. Vi osserviamo con interesse.', [], [], 0.12));
-        }
-        motivi.sort((a, b) => b.peso - a.peso);
-        const m = motivi[0];
+        // Le chiacchiere di circostanza, senza un fatto dietro, non si scrivono
+        // più: erano quelle che suonavano tutte uguali.
+        const urgente = x => URGENTI.indexOf(x.intento) >= 0 && x.peso >= 0.75;
+        const nuovi = motivi.filter(x => urgente(x) || ultimiIntenti.indexOf(x.intento) < 0);
+        nuovi.sort((a, b) => b.peso - a.peso);
+        const m = nuovi[0];
+        if (m) m.urgente = urgente(m);
         if (!m || Math.random() > m.peso) return null;
         if (m.intento === 'iniziativa_scambio') GA().queueChatRequest(player, umano.id, 'scambio');
         if (m.intento === 'iniziativa_patto') GA().queueChatRequest(player, umano.id, 'nonBelligeranza');
@@ -1436,8 +1633,11 @@
         if (!player || !E().ownedPaths(player.name).length) return;
         if (DOC().faithless && DOC().faithless(player)) return;      // l'Orda tace
         const oggi = R().turn();
-        if (iniziativaGiro === oggi) return;
-        if (oggi - (player.ultimaIniziativa == null ? -99 : player.ultimaIniziativa) < INIZIATIVA_PAUSA) return;
+        // Un fatto grave e fresco passa davanti alla regola «uno per giro»; solo la
+        // Capitale perduta accorcia anche la pausa del singolo regno.
+        const silenzio = oggi - (player.ultimaIniziativa == null ? -99 : player.ultimaIniziativa);
+        const fermo = iniziativaGiro === oggi || silenzio < INIZIATIVA_PAUSA;
+        if (silenzio < 2) return;
         const umani = R().players().filter(p => p.id !== player.id && !isBot(p) &&
             E().ownedPaths(p.name).length && inContatto(player, p));
         if (!umani.length) return;
@@ -1445,13 +1645,16 @@
         let scelto = null;
         umani.forEach(u => {
             let d = null;
-            try { d = reachOutReason(player, u); } catch (e) { d = null; }
+            if (fermo && !torriRecenti(player, u, 1).length && !torriRecenti(u, player, 1).length) return;
+            try { d = reachOutReason(player, u); } catch (e) { console.warn('[iniziativa]', e && e.message); d = null; }
+            if (d && fermo && !(d.urgente && (silenzio >= INIZIATIVA_PAUSA || d.intento === 'iniziativa_capitale'))) d = null;
             if (d && (!scelto || d.peso > scelto.dec.peso)) scelto = { u, dec: d };
         });
         if (!scelto) return;
         iniziativaGiro = oggi;
         player.ultimaIniziativa = oggi;
         const dec = scelto.dec, umano = scelto.u;
+        ultimiIntenti = ultimiIntenti.concat([dec.intento]).slice(-2);
         const chiave = ('bot-ini-' + player.id + '-t' + oggi).replace(/[^A-Za-z0-9_-]/g, '_');
         const invia = t => MultiplayerSync.sendChat({
             testo: t || dec.testo, regno: player.name, colore: player.color, aid: player.id,
@@ -1462,7 +1665,14 @@
             // Il profilo di voce (js/voce.js) viaggia sul record del giocatore:
             // anche quando apre lui, il bot gli parla nella sua lingua.
             dec.profilo = umano.voce || null;
-            ia.reply(player, umano, { testo: '', iniziativa: true, regno: umano.name }, dec, [], 'privato')
+            dec.sostanza = CONSEGNE[dec.intento] ? unaDi(CONSEGNE[dec.intento]) : undefined;
+            dec.taglio = unaDi(TAGLI);
+            // Il filo già scambiato fra i due, e le lettere che gli altri regni
+            // gli hanno appena mandato: servono a non ripetere le stesse formule.
+            const tutti = root.ChatStoria ? root.ChatStoria() : [];
+            const filo = tutti.filter(x => x && ((x.regno === umano.name && x.to === player.name) || (x.regno === player.name && x.to === umano.name)));
+            dec.altriMessaggi = tutti.filter(x => x && x.bot && x.to === umano.name && x.regno !== player.name).slice(-5).map(x => x.testo);
+            ia.reply(player, umano, { testo: '', iniziativa: true, regno: umano.name }, dec, filo, 'privato')
                 .then(invia).catch(() => invia(null));
         } else invia(null);
     }
@@ -1899,7 +2109,7 @@
         // contento: a Popolarità bassa non dà niente di più del moderato e in
         // compenso costa un decreto in più ogni ciclo.
         const pop = (st && st.piano && st.piano.pop) || null;
-        let voluto = POLICY_BY_PROFILE[player.bot] !== undefined ? POLICY_BY_PROFILE[player.bot] : 0;
+        let voluto = POLICY_BY_PROFILE[strategyKey(player)] !== undefined ? POLICY_BY_PROFILE[strategyKey(player)] : 0;
         // DIFFICILE (risposta 15): niente decreti prima di avere almeno 6
         // reclute e 3 risorse a turno; poi in guerra la nobiltà (più soldati,
         // un cavaliere a turno), in pace il popolo.
@@ -2001,14 +2211,18 @@
         const dai = GR().RES.slice()
             .sort((a, b) => ((scorte[b] || 0) - need[b] * 4) - ((scorte[a] || 0) - need[a] * 4))[0];
         if (!dai) return null;
-        const avanzo = (scorte[dai] || 0) - 2;            // due non si toccano
+        // Due non si toccano — ma la prima Pietra, che apre la cava, e il Legno di
+        // chi ha davanti solo il mare valgono più della scorta (Difficile).
+        const urge = !!(s && s._hard) && ((wantsLink(player, st, 'pietra') && !(scorte.pietra > 0)) ||
+            (need.legno >= 2));
+        const avanzo = (scorte[dai] || 0) - (urge ? 0 : 2);
         if (avanzo < GR().TRADE_RATE) return null;
 
         const prendi = GR().RES.filter(k => k !== dai)
             .sort((a, b) => need[b] - need[a])[0];
         if (!prendi || need[prendi] <= 0) return null;
         // Non si baratta per pareggiare due scorte già simili: sarebbe solo attrito.
-        if ((scorte[prendi] || 0) >= (scorte[dai] || 0) - GR().TRADE_RATE) return null;
+        if (!urge && (scorte[prendi] || 0) >= (scorte[dai] || 0) - GR().TRADE_RATE) return null;
 
         const n = Math.min(3, Math.floor(avanzo / GR().TRADE_RATE));
         return n > 0 ? { dai, prendi, n } : null;
@@ -2091,7 +2305,7 @@
         // bloccato sull'isola. Con questa, banca e carovane glielo procurano.
         if (wantsSea(player)) {
             const serveLegno = (GR().COSTS[BOAT] || {}).legno || 3;
-            if ((scorte.legno || 0) < serveLegno) need.legno = Math.max(need.legno, 0.9);
+            if ((scorte.legno || 0) < serveLegno) need.legno = Math.max(need.legno, s && s._hard && landlocked(player) ? 2 : 0.9);
         }
 
         // ...e così la nave che fa della Capitale un emporio di ROTTA NAVALE.
@@ -2578,11 +2792,15 @@
                 // attaccarla mai. La Capitale non scende comunque sotto la guardia
                 // che le chiede la Popolarità.
                 const salvo = t.viaMare ? null : t.id;
-                const suolo = (cap && cap.id === p.id)
-                    ? Math.max(guardiaPiano, holdFloor(player, p.id, salvo))
+                // Per riprendersi il proprio si va con tutti: resta il minimo
+                // (in Capitale una guardia ridotta).
+                const mia = s._hard && lostProvince(player, t.id) > 0;
+                const suolo = mia ? retakeKeep(player, p.id, cap)
+                    : (cap && cap.id === p.id)
+                    ? (capitalSortie(player, s, t, cap) ? 2 : Math.max(guardiaPiano, holdFloor(player, p.id, salvo)))
                     : holdFloor(player, p.id, salvo);
                 const tetto = Math.max(0, Math.min(p.spare, p.truppe - suolo));
-                const disponibili = Math.max(0, tetto - s.riservaCasa) + rinforzo;
+                const disponibili = Math.max(0, tetto - (mia ? 0 : s.riservaCasa)) + rinforzo;
                 if (disponibili < 1) return;
                 // Sbarco (§9.2): non partono tutti i disponibili, parte quel che
                 // sta sullo scafo. Il bot deve fare il conto con lo stesso tetto
@@ -2755,6 +2973,9 @@
             if (!monete) return;
             if (type === 'capitale' && R().getCapitalPathFor(player)) return;
             if (type === 'mercato' && GA().hasMarket(player)) return;
+            // DIFFICILE: senza i 3 uomini per il Mercato l'oro non si congela — serve a
+            // crescere, e il Mercato verrà (marketMuster quando la cassa basta a tutto).
+            if (type === 'mercato' && s._hard && s.guerra !== 'risorse' && !siteFor(player, 'mercato', s, og)) return;
             if (GR().RES.some(k => (cost[k] || 0) > (scorte[k] || 0))) return;
             if (!riserva || monete < riserva) riserva = monete;
         });
@@ -2823,7 +3044,7 @@
     function characterMercPlan(player, s, st, og) {
         if (!s.mercLibero && !s.mercDifesa) return null;
         const prezzo = (GR().costFor ? GR().costFor('mercenario', player) : GR().COSTS.mercenario).monete || 100;
-        const libere = (player.monete || 0) - coinReserve(player, s, og) - (s.mercLibero ? MERC_FREE_BUFFER : 0);
+        const libere = (player.monete || 0) - coinReserve(player, s, og) - (s.mercLibero && !s._hard ? MERC_FREE_BUFFER : 0);
         let n = Math.min(s.mercenari || 0, Math.floor(Math.max(0, libere) / prezzo));
         if (n < 1) return null;
         const prov = survey(player);
@@ -3307,9 +3528,14 @@
             kingdomStrength(mitt) < kingdomStrength(player) * 1.3) return false;
         // DIFFICILE (risposta 20): chi ci ha attaccato non ha pace per 5 turni,
         // o finché non abbiamo ripreso il nostro — salvo che ci schiacci.
+        // Con chi ci tiene la Capitale o una Città, mai: schiacciati o no.
+        if (!amico && isHard(player) && lostProvinces(player).some(x => x.peso >= 2 && ownerAt(x.id) === mitt.name)) return false;
         if (!amico && isHard(player) && hardGrudge(player, mitt) &&
-            kingdomStrength(mitt) < kingdomStrength(player) * 1.5) return false;
+            kingdomStrength(mitt) < kingdomStrength(player) * 2.5) return false;
         if (amico) return true;
+        // DIFFICILE: chi ha già la pace con mezzo mondo non ne ottiene altra, se
+        // no basta un giro di araldi per non avere più frontiere.
+        if (isHard(player) && D().partnersOf(mitt, R().players()).length >= HARD.AMICI_MAX) return false;
         const preda = isJuicyPrey(player, s, mitt);
         const forte = kingdomStrength(mitt) >= kingdomStrength(player) * 0.6;
         const alleanza = D().costsPrestige(tipo);
@@ -3600,7 +3826,10 @@
 
     function warPlan(player, s) {
         if (!warsOn()) return null;
-        const key = strategyOf(player);
+        // `strategyOf` torna l'OGGETTO, non la chiave: i confronti qui sotto non
+        // scattavano mai e nessuno dichiarava guerra per carattere. Corretto nel
+        // single player; online resta com'è finché l'utente non decide.
+        const key = inSolitaria() ? strategyKey(player) : strategyOf(player);
         const t = R().turn();
         const mie = GA().warsOf(player);
 
@@ -3710,9 +3939,11 @@
         GA().warTargets(player).forEach(p => {
             if (!botBorders(player, p) || hasPactWith(player, p) || isDoctrineFriend(player, p)) return;
             const nemicoDoc = !!(DOC() && doc && DOC().isEnemy(doc, p.name));
-            if (key !== 'predone' && !nemicoDoc) return;
+            // DIFFICILE: la guerra si dichiara anche per riavere una Capitale o una Città.
+            const sacrosanta = !!(s && s._hard) && lostProvinces(player).some(x => x.peso >= 2 && ownerAt(x.id) === p.name);
+            if (key !== 'predone' && !isSuper(player) && !nemicoDoc && !sacrosanta) return;
             const ratio = kingdomStrength(player) / Math.max(1, kingdomStrength(p));
-            if (ratio < WAR_DECLARE_RATIO) return;
+            if (ratio < (s && s._hard ? (sacrosanta ? 1.1 : isSuper(player) ? HARD.GUERRA_SUPER : HARD.GUERRA) : WAR_DECLARE_RATIO)) return;
             const score = ratio + (nemicoDoc ? 2 : 0) + (holdsGrudge(player, p) ? 1 : 0);
             if (!preda || score > preda.score) preda = { kind: 'dichiara', toId: p.id, score };
         });
@@ -3825,7 +4056,12 @@
         COLPO: 0.64,           // (1) il colpo decisivo: oltre quella provincia il nemico non ha rinforzi
         LEVA: 0.65,            // (4) la provincia che fa scattare +1 recluta (multiplo di 3)
         MARE: 0.78,            // (7) sbarco: almeno 78%
-        SPIANATA: 0.85,        // (3) "strada spianata": il secondo assalto dello stesso esercito
+        SPIANATA: 0.75,        // (3) "strada spianata": il secondo assalto dello stesso esercito
+        NEUTRALI: -0.05,       // le terre di nessuno non contrattaccano: ci si concede di più
+        SOGLIA_SUPER: 0.67,    // Francia, Sacro Romano Impero, Rus', Selgiuchidi
+        ATTACCHI_SUPER: 8,
+        GUERRA: 1.5,           // quanto più forti per dichiarare guerra…
+        GUERRA_SUPER: 1.25,    // …e per i quattro super espansivi
         SCONFITTA: 3,          // (4) uomini persi in un assalto respinto = grossa sconfitta
         INIZIO: 20,            // (3)(4) le "prime fasi": i primi due cicli
         GUARDIA: 10,           // (9) uomini fissi in Capitale
@@ -3843,15 +4079,89 @@
         FRONTE: 1.25,          // (28) il fronte scelto per il ciclo
         AZZARDO: 0.08,         // (30) probabilità per turno di un assalto azzardato
         AZZARDO_SCONTO: 0.07,  // (30) di quanto scende la soglia per quell'assalto
+        // Recensione dell'utente dopo la prima partita vera (2027-01-02)
+        PRESIDIO: 4,           // tetto del presidio su un confine qualunque
+        PRESIDIO_RISORSA: 6,   // …e su risorse, Città e Mercati
+        SGUARNITA: 2,          // fino a 2 uomini una provincia nemica è un'occasione
+        PESO_SGUARNITA: 1.6,   // quanto pesa in più
+        RIPRESA: 0.60,         // soglia per riprendersi una provincia perduta
+        RIPRESA_CAPITALE: 0.52,// …e la Capitale: ci si prova appena è più sì che no
+        RIPRESA_GUARDIA: 3,    // uomini che restano in Capitale quando si va a riprendere il proprio
+        RIPRESA_TURNI: 15,     // per quanto una provincia qualunque resta "nostra"
+        ATTACCHI: 5,           // attacchi per turno, almeno
+        EGEMONE: 1.5,          // un vicino con 1,5× le nostre province (e almeno 12) fa paura
+        PESO_EGEMONE: 1.4,
+        AMICI_MAX: 2,          // chi ha già 2 patti non ne ottiene altri: niente pace universale
         ESTRO: 0.15            // (30) ±15% sul punteggio: due partite non sono uguali
     };
     function isHard(player) {
+        if (root.__simSpavaldo && player && root.__simSpavaldo === player.name) return false;
         if (root.__botDifficile === true) return true;
         // Banco di prova: un elenco di NOMI di regno rende Difficili solo quelli.
         if (Array.isArray(root.__botDifficile)) return !!player && root.__botDifficile.indexOf(player.name) >= 0;
         if (root.__simBotVecchi) return false;
         const so = R().solo && R().solo();
         return !!(so && so.livello === 'difficile');
+    }
+    // Quanto brucia una provincia perduta che il colpevole tiene ancora: 3 la
+    // Capitale, 2 una Città, 1 tutto il resto. 0 = non è nostra. La Capitale, le
+    // Città e le risorse non si dimenticano mai; le altre per RIPRESA_TURNI.
+    function lostProvince(player, provId) {
+        const chi = ownerAt(provId);
+        if (chi === player.name) return 0;
+        const g = (player.rancore || []).find(x => x && x.prov === provId && x.chi === chi);
+        if (g) return Math.max(1, g.peso || 1);
+        // Passata intanto a un terzo, o tornata terra di nessuno: resta nostra.
+        const ora = R().turn();
+        const a = (player.aggressioni || []).find(x => x && x.esito === 'presa' && x.prov === provId &&
+            ora - (x.turno || 0) <= HARD.RIPRESA_TURNI);
+        return !a ? 0 : (a.chi === chi ? Math.max(1, a.peso || 1) : 1);
+    }
+    function lostProvinces(player) {
+        const ids = new Set();
+        (player.rancore || []).forEach(g => g && ids.add(g.prov));
+        (player.aggressioni || []).forEach(a => { if (a && a.esito === 'presa') ids.add(a.prov); });
+        return Array.from(ids).map(id => ({ id, peso: lostProvince(player, id) }))
+            .filter(x => x.peso > 0).sort((a, b) => b.peso - a.peso);
+    }
+    // Quanti uomini restano comunque quando si va a riprendersi il proprio.
+    function retakeKeep(player, provId, cap) {
+        return cap && cap.id === provId ? HARD.RIPRESA_GUARDIA : GR().MIN_GARRISON;
+    }
+    // Un regno CONFINANTE che dilaga. Vale per chiunque, umano o IA, e solo per
+    // chi lo tocca: non è una lega contro il giocatore (risposta 21).
+    function isOverlord(player, nome) {
+        const lui = E().ownedPaths(nome).length;
+        return lui >= 12 && lui >= E().ownedPaths(player.name).length * HARD.EGEMONE;
+    }
+    // Dove ammassare per la riconquista: la provincia nostra accanto a quella
+    // perduta (prima la Capitale) e quanti uomini servono. Se la leva di oggi
+    // non basta se ne mettono comunque due terzi: si riprova il turno dopo.
+    function retakeFront(player, s, pool) {
+        let attesa = null;
+        const cap = R().getCapitalPathFor(player);
+        for (const l of lostProvinces(player)) {
+            const soglia = l.peso >= 3 ? HARD.RIPRESA_CAPITALE : HARD.RIPRESA;
+            let best = null;
+            E().landNeighbors(l.id).forEach(n => {
+                if (ownerAt(n) !== player.name) return;
+                const t = GA().attackTargets(player, n).find(x => x.id === l.id && !x.viaMare);
+                if (!t) return;
+                const ora = Math.max(0, troopsAt(n) - retakeKeep(player, n, cap));
+                const tetto = Math.min(pool, roomAt(n));
+                let serve = null;
+                for (let add = 0; add <= tetto; add++) {
+                    if (ora + add > 0 && winProb(ora + add, t, n) >= soglia + 0.05) { serve = add; break; }
+                }
+                const c = { id: n, serve, ora };
+                if (!best || (c.serve !== null && (best.serve === null || c.serve < best.serve)) ||
+                    (c.serve === null && best.serve === null && c.ora > best.ora)) best = c;
+            });
+            if (!best) continue;
+            if (best.serve !== null) return { id: best.id, n: Math.min(pool, best.serve + (l.peso >= 2 ? 2 : 0)) };
+            if (!attesa) attesa = { id: best.id, n: Math.ceil(pool * 0.67) };
+        }
+        return attesa;
     }
     function playerByName(name) { return R().players().find(p => p.name === name) || null; }
     function hardIncome(player) {
@@ -3967,6 +4277,16 @@
         const neutrale = !t.owner || t.owner === 'Neutrale';
         const presto = R().turn() <= HARD.INIZIO;
         let soglia = s.soglia;
+        const perduta = lostProvince(player, t.id);
+        const sguarnita = !neutrale && (t.troops || 0) <= HARD.SGUARNITA;
+        // LA RICONQUISTA (recensione dell'utente, 2027-01-02): "cercare in tutti i
+        // modi di riconquistarla". Niente veti — né "la terrò?", né lo stesso
+        // esercito due volte, né la sconfitta di prima: solo una soglia bassa.
+        if (perduta && !(t.patto && !t.consenso)) {
+            soglia = perduta >= 3 ? HARD.RIPRESA_CAPITALE : HARD.RIPRESA;
+            if (t.viaMare) soglia += 0.05;
+            return { soglia, peso: hardJitter(player, t.id) * (1 + perduta) };
+        }
         // (1) terreno e mura
         if (t.terreno === 'aperto') soglia += HARD.APERTO;
         else if (t.terreno === 'chiuso') soglia += HARD.CHIUSO;
@@ -3976,6 +4296,7 @@
         const mie = E().ownedPaths(player.name).length;
         const leva = neutrale && !t.viaMare && (mie + 1) % 3 === 0 &&
             E().landNeighbors(t.id).every(n => { const w = ownerAt(n); return !w || w === player.name; });
+        if (neutrale && s.guerra !== 'risorse' && !diContorno(player)) soglia += HARD.NEUTRALI;
         if (leva) soglia = Math.min(soglia, HARD.LEVA);
         // (4) dopo una grossa sconfitta, nei primi cicli, si attacca solo la leva
         if (turnMemo.fermo && !leva) return null;
@@ -3985,15 +4306,13 @@
         // (7) dal mare: solo neutrali o una risorsa sguarnita, e almeno il 78%
         if (t.viaMare) {
             const risorsaSguarnita = !!R().resourceKeyOf(pathOf(t.id)) && (t.troops || 0) <= 2;
-            if (!neutrale && !risorsaSguarnita) return null;
+            if (!neutrale && !risorsaSguarnita && !sguarnita) return null;
             soglia = Math.max(soglia, HARD.MARE);
         }
         // (1) il colpo decisivo
         if (!neutrale && !t.viaMare && lastStand(player, t)) soglia = Math.min(soglia, HARD.COLPO);
         // (5) una Capitale nemica solo se poi la si tiene
         if (!neutrale && u.capitale && !holdable(player, t, forza)) return null;
-        // (20) riprendersi il proprio solo se lo si tiene, se no ci si fortifica
-        if (!neutrale && retakeBonus(player, t) > 0 && !holdable(player, t, forza)) return null;
         // (8)(19) il tradimento
         if (t.patto && !t.consenso && !betrayalWorth(player, st, t, forza)) return null;
         // (30) l'assalto azzardato del turno
@@ -4005,6 +4324,8 @@
             const a = faithFamilyOf(player), b = altro ? faithFamilyOf(altro) : null;
             if (a && b) peso *= (a === b ? HARD.FEDE_STESSA : HARD.FEDE_ALTRA);
             if (t.owner === cycleFront(player)) peso *= HARD.FRONTE;
+            if (sguarnita) peso *= HARD.PESO_SGUARNITA;
+            if (isOverlord(player, t.owner)) peso *= HARD.PESO_EGEMONE;
         }
         return { soglia: Math.max(0.55, Math.min(0.95, soglia)), peso };
     }
@@ -4051,31 +4372,134 @@
     }
 
     // Il profilo del turno, col Difficile posato sopra il carattere.
+    // Uomini da tenere in Capitale: 3 se nessun regno è a due province di
+    // distanza, 5 se è vicino, da 6 a 10 se confina, secondo quanto è armato.
+    function hardGuard(player) {
+        const cap = R().getCapitalPathFor(player);
+        if (!cap) return HARD.GUARDIA;
+        const nemico = id => { const w = ownerAt(id); return !!w && w !== player.name; };
+        const vic = Array.from(E().landNeighbors(cap.id));
+        if (vic.some(nemico)) return Math.max(4, Math.min(HARD.GUARDIA, Math.ceil(enemyThreat(player, cap.id) * 1.2) + 1));
+        return vic.some(v => Array.from(E().landNeighbors(v)).some(nemico)) ? 5 : 3;
+    }
+
+    // LA SORTITA DALLA CAPITALE: se nessun regno confina con la Capitale, la terra
+    // di nessuno accanto si prende con la sua guarnigione (ne restano 2, e i
+    // superstiti sono alla porta). Prima otto uomini stavano a guardare tre
+    // neutrali per dieci turni (2027-01-02).
+    function capitalSortie(player, s, t, cap) {
+        if (!s || !s._hard || s.guerra === 'risorse' || diContorno(player) || t.viaMare) return false;
+        if (t.owner && t.owner !== 'Neutrale') return false;
+        // Un vicino con pochi uomini non ferma la sortita: 2 in casa bastano a tenerlo.
+        return enemyThreat(player, cap.id) <= 2;
+    }
+
+    // ---------- LA PRIMA PIETRA E IL PRIMO LEGNO ----------
+    // (2027-01-02) L'Inghilterra passava la partita con 40 uomini fermi sull'isola:
+    // niente Pietra → niente strade → niente Legno → niente nave. Chi non ha
+    // ancora la risorsa sulla rete la collega per prima.
+    function wantsLink(player, st, key) {
+        if (!st) return false;
+        if (key === 'legno' && !wantsSea(player)) return false;
+        return !Array.from(st.collegate).some(id => R().resourceKeyOf(pathOf(id)) === key) &&
+            E().ownedPaths(player.name).some(p => R().resourceKeyOf(p) === key);
+    }
+    // La strada che la collega subito: { a (sulla rete), b } o null.
+    function firstLink(player, st) {
+        for (const key of ['pietra', 'legno']) {
+            if (!wantsLink(player, st, key)) continue;
+            for (const p of E().ownedPaths(player.name)) {
+                if (R().resourceKeyOf(p) !== key) continue;
+                const a = Array.from(E().landNeighbors(p.id)).filter(n => st.collegate.has(n))
+                    .sort((x, y) => troopsAt(y) - troopsAt(x))[0];
+                if (a) return { a, b: p.id, key };
+            }
+        }
+        return null;
+    }
+    // Un regno senza più confini di terra: davanti ha solo il mare.
+    function landlocked(player) { return survey(player).every(p => !p.fronte); }
+
+    // Il Mercato si paga con 3 uomini su una provincia: un regno piccolo non li
+    // metteva mai insieme, e teneva da parte le 600 monete per tutta la partita.
+    // Chi ha oro abbastanza li assolda. { provId, n } o null.
+    function marketMuster(player, s, st, og) {
+        if (!s || !s._hard || !st || GA().hasMarket(player) || siteFor(player, 'mercato', s, og)) return null;
+        const costo = GR().COSTS.mercato, prezzo = GR().costFor('mercenario', player).monete || 100;
+        const sito = survey(player).filter(p => {
+            const u = unitsAt(p.id) || {};
+            return !(u.capitale || u.citta || u.fortezza);
+        }).map(p => ({ id: p.id, minaccia: p.minaccia, regno: kingdomBorder(player, p.id),
+            n: Math.max(1, costo.soldati + Math.max(1, p.presidio) - p.truppe) }))
+            .filter(p => p.n <= roomAt(p.id) && (player.monete || 0) >= costo.monete + p.n * prezzo)
+            .sort((a, b) => (a.regno - b.regno) || (a.n - b.n) || (a.minaccia - b.minaccia))[0];
+        return sito ? { provId: sito.id, n: sito.n } : null;
+    }
+
+    // Quante terre di nessuno toccano il regno (via terra).
+    function freeNeighbours(player) {
+        const v = new Set();
+        E().ownedPaths(player.name).forEach(p => E().landNeighbors(p.id).forEach(n => {
+            const w = ownerAt(n);
+            if (!w || w === 'Neutrale') v.add(n);
+        }));
+        return v.size;
+    }
+
     function hardProfile(player, s) {
         if (!s || !isHard(player)) return s;
         const o = Object.assign({}, s, { _hard: true });
+        const contorno = diContorno(player), mercante = s.guerra === 'risorse';
         // (1) soglia 72%, appena mossa dal carattere (il Guerrafondaio ~70%,
         // il Chiuso ~74%) — (30) i regni restano diversi
         o.soglia = Math.max(0.68, Math.min(0.8, HARD.SOGLIA + (s.soglia - 0.65) * 0.25));
-        o.popTarget = Math.max(s.popTarget || 3, HARD.POP);        // (14)
+        // La guardia segue il PERICOLO: dieci uomini fermi in Capitale erano un
+        // terzo dell'esercito, anche senza un nemico in vista (2027-01-02).
+        o._super = isSuper(player);
+        o._guardia = s._grazia ? undefined : hardGuard(player);
+        o.popTarget = mercante ? HARD.POP : 3;                      // (14)
         o.mercatoDa = 1;                                            // (16)
         o.mercenari = Math.max(s.mercenari || 0, 3);                // (13)
         o.cavalieri = Math.max(s.cavalieri || 0, 3);                // (13)
+        // I regni di contorno (solo IA, fuori dalla gara) restano al loro passo: con
+        // l'Africa vuota davanti, l'Etiopia arrivava a 55 province al turno 28.
+        if (!diContorno(player)) o.maxAttacchi = Math.max(s.maxAttacchi || 0, HARD.ATTACCHI);
+        else if (E().ownedPaths(player.name).length >= 25) o.maxAttacchi = 1;
+        o.pesoGiocatori = Math.max(s.pesoGiocatori || 0, 1);
         o.tradimento = Math.max(s.tradimento || 0, 0.5);            // (19) filtrato da betrayalWorth
         // (18) un buono stratega si fa amici tutti i vicini; il Guerrafondaio
         // per necessità, ma non più "mai"
-        o.diplomazia = s.guerra === 'sempre' ? 'bisogno' : 'pace';
-        o.pattiMax = Math.max(s.pattiMax || 0, 3);
+        // (2027-01-02) …ma la pace con tutti li addormentava: ora solo per bisogno.
+        o.diplomazia = mercante ? 'pace' : 'bisogno';
+        o.pattiMax = mercante ? 3 : o._super ? 1 : 2;
+        if (!mercante && !contorno) {
+            // L'oro che avanza diventa uomini sulla punta di lancia.
+            o.mercLibero = true;
+            o.mercenari = Math.max(o.mercenari, o._super ? 6 : 4);
+            o.riservaCasa = 0;
+            o.impegno = 1;
+            o.avanzata = Math.max(s.avanzata || 0, 0.9);
+            o.dispiegamento = 'punta';
+            // Prima le terre di nessuno, finché ce n'è al confine: costano meno e
+            // non si vendicano. Poi i regni.
+            const libere = freeNeighbours(player);
+            o.pesoNeutrali = libere ? 2 : 1.3;
+            o.pesoGiocatori = libere ? 0.8 : 1.5;
+            if (o._super) {
+                o.soglia = HARD.SOGLIA_SUPER;
+                o.maxAttacchi = HARD.ATTACCHI_SUPER;
+            }
+        }
         // (11) la Fortezza dal ciclo IV
         if (R().turn() >= HARD.FORTEZZA_DA && (s.build || []).indexOf('fortezza') < 0) {
             o.build = (s.build || []).concat(['fortezza']);
         }
         // (20) la vendetta calibrata: si spende, si ammassa sulla punta, si colpisce
-        if (recentAggressions(player).some(a => a.esito === 'presa')) {
+        if (lostProvinces(player).length) {
             o._vendetta = true;
             o.dispiegamento = 'punta';
-            o.maxAttacchi = Math.max(s.maxAttacchi || 0, 3);
-            o.mercenari = Math.max(o.mercenari, 5);
+            o.maxAttacchi = Math.max(o.maxAttacchi, 6);
+            o.mercenari = Math.max(o.mercenari, 8);
         }
         return o;
     }
@@ -4104,7 +4528,7 @@
         return Object.assign({}, s, {
             _grazia: true, guardiaCapitale: 2, riservaCasa: 0,
             soglia: Math.min(s.soglia, 0.6), maxAttacchi: Math.max(s.maxAttacchi, 4),
-            pesoNeutrali: Math.max(s.pesoNeutrali, 1.3)
+            pesoNeutrali: Math.max(s.pesoNeutrali, 2), pesoGiocatori: Math.min(s.pesoGiocatori, 0.8)
         });
     }
 
@@ -4283,6 +4707,13 @@
                 yield GA().moveCapital(player, trasloco.provId);
                 st = popState(player, s, og);
             }
+        }
+
+        const muratori = GA().phaseOf(player) === 'costruisci' ? marketMuster(player, s, st, og) : null;
+        for (let k = 0; muratori && k < muratori.n; k++) {
+            const r = GA().recruit(player, muratori.provId, 'mercenario');
+            if (!r || !r.ok) break;
+            yield r;
         }
 
         for (const type of s.build) {
